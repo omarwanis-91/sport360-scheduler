@@ -8625,12 +8625,12 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 .scheduler-toolbar .month-corner { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .scheduler-toolbar .month-corner select { width:auto; max-width:100%; min-width:0; flex:1 1 auto; }
 .scheduler-date-actions { margin-inline-start:auto; display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-.scheduler-toolbar :is(#cancel-scheduler-edit,#save-scheduler-edit,#month-start-range,#toggle-day-off-type) {
+.scheduler-toolbar :is(#cancel-scheduler-edit,#save-scheduler-edit,#month-start-range,#toggle-day-off-type,#toggle-override-effects) {
   display:inline-flex; align-items:center; justify-content:center; gap:5px;
 }
-.scheduler-toolbar :is(#cancel-scheduler-edit,#save-scheduler-edit,#month-start-range,#toggle-day-off-type) svg,
+.scheduler-toolbar :is(#cancel-scheduler-edit,#save-scheduler-edit,#month-start-range,#toggle-day-off-type,#toggle-override-effects) svg,
 .day-lead-edit-label svg { width:14px; height:14px; flex:none; }
-#toggle-day-off-type[aria-pressed="true"] {
+:is(#toggle-day-off-type,#toggle-override-effects)[aria-pressed="true"] {
   color: #ffd0dc;
   border-color: #a64a60;
   background: #361d27;
@@ -9335,4 +9335,5 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 
 .scheduler-shell.hide-override-effects .shift-cell.source-override { outline:none; }
 .scheduler-shell.hide-override-effects .shift-cell.source-override small::after { display:none; }
-#toggle-override-effects[aria-pressed="false"] { color:var(--muted); }
+:is(#toggle-day-off-type,#toggle-override-effects)[aria-pressed="false"] { color:var(--muted); }
+.scheduler-toolbar :is(#toggle-day-off-type,#toggle-override-effects) { line-height:1; }

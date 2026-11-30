@@ -110,10 +110,20 @@ test('override effects toggle hides only the red outline and dot and survives vi
   const cell=page.locator('.shift-cell[data-profile-id="emp-003"][data-date="2026-11-30"]');
   const toggle=page.getByRole('button',{name:'Override Effects',exact:true});
   await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await expect(toggle.locator('svg circle')).toHaveCount(1);
+  const dayOff=page.getByRole('button',{name:'Day Off Type',exact:true});
+  expect(await toggle.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await dayOff.evaluate(el=>getComputedStyle(el).backgroundColor));
+  const geometry=async(button)=>button.evaluate(el=>{
+    const icon=el.querySelector('svg').getBoundingClientRect(),label=el.querySelector('span').getBoundingClientRect();
+    return {gap:label.left-icon.right,alignment:Math.abs((icon.top+icon.height/2)-(label.top+label.height/2))};
+  });
+  expect((await geometry(toggle)).gap).toBe((await geometry(dayOff)).gap);
+  expect((await geometry(toggle)).alignment).toBeLessThan(1);
   await expect(cell).toHaveCSS('outline-style','solid');
   const rail=await cell.evaluate(el=>getComputedStyle(el,'::before').backgroundColor);
   await toggle.press('Space');
   await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await expect(toggle.locator('svg circle')).toHaveCount(0);
   await expect(cell).toHaveCSS('outline-style','none');
   await page.screenshot({path:'test-results/scheduler-override-effects-hidden.png'});
   expect(await cell.locator('small').evaluate(el=>getComputedStyle(el,'::after').display)).toBe('none');
@@ -125,6 +135,9 @@ test('override effects toggle hides only the red outline and dot and survives vi
   await page.getByRole('button',{name:'Scheduler',exact:true}).click();
   await expect(toggle).toHaveAttribute('aria-pressed','false');
   await toggle.click();await expect(cell).toHaveCSS('outline-style','solid');
+  await expect(toggle.locator('svg circle')).toHaveCount(1);
+  await expect(toggle).toHaveCSS('background-color',await dayOff.evaluate(el=>getComputedStyle(el).backgroundColor));
+  await page.screenshot({path:'test-results/scheduler-toggles-visible.png',animations:'disabled'});
   expect(await cell.locator('small').evaluate(el=>getComputedStyle(el,'::after').display)).not.toBe('none');
   expect(await page.evaluate(()=>localStorage.getItem('sport360-scheduler-state'))).toBe(before);
 });

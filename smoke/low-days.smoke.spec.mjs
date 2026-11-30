@@ -201,7 +201,7 @@ test("the Scheduler can hide and restore day-off details while cells stay action
     localStorage.setItem(key, JSON.stringify(state));
   });
   await page.reload();
-  const toggle = page.getByRole("button", { name: "Toggle Day Off Type" });
+  const toggle = page.getByRole("button", { name: "Day Off Type", exact: true });
   const annual = shift(page, "2026-11-12");
   const offDays = [
     annual, shift(page, "2026-11-13"), shift(page, "2026-11-14"),
@@ -211,13 +211,15 @@ test("the Scheduler can hide and restore day-off details while cells stay action
     hatch: getComputedStyle(cell).backgroundImage,
     rail: getComputedStyle(cell, "::before").backgroundColor
   }));
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle.locator("svg circle")).toHaveCount(1);
   await expect(toggle.locator("svg")).toBeVisible();
   await expect(annual.locator(".shift-label")).toBeVisible();
   const decoration = await annualDecoration();
   expect(decoration.hatch).toContain("repeating-linear-gradient");
   await toggle.press("Space");
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle.locator("svg circle")).toHaveCount(0);
   await expect(toggle).toBeFocused();
   for (const cell of offDays) {
     await expect(cell.locator(".shift-icon")).toBeHidden();
@@ -233,9 +235,10 @@ test("the Scheduler can hide and restore day-off details while cells stay action
   await annual.click();
   await expect(page.getByRole("dialog")).toContainText("Annual");
   await page.locator("#close-drawer").click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle.locator("svg circle")).toHaveCount(1);
   for (const cell of offDays) await expect(cell.locator(".shift-label")).toBeVisible();
 });
 
