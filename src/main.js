@@ -4,7 +4,7 @@ import { appConfig } from "./config.js";
 import { createSupabaseStore } from "./supabaseStore.js";
 import { annualYear, annualCharges, annualBalanceImpact, deductDemoAnnual, propagateDemoAnnualCarry } from "./annualBalances.mjs";
 import { assignableDepartments, derivedProfileTitle, isDepartmentContainer, profileSchedulePlacement, profileTeamIds } from "./profileStructure.mjs";
-import { analyticsRange, resolveAnalyticsDays, aggregateAnalytics, analyticsCsv, analyticsPeople } from "./analyticsLogic.mjs";
+import { analyticsRange, analyticsTrackingStart, resolveAnalyticsDays, aggregateAnalytics, analyticsCsv, analyticsPeople } from "./analyticsLogic.mjs";
 import { availableReplacementDates, bookDemoLowDay, cairoDate, canConfirmWorkedDay, clearDemoWorkedDay, confirmDemoLowDay, holidayAllocation, lowDayStatus, saveDemoHoliday, saveDemoHolidaySelection, workedDayCredit } from "./lowDays.mjs";
 import { renderAnalyticsDashboard, bindAnalyticsProbe } from "./analyticsView.mjs";
 import {
@@ -99,6 +99,7 @@ const ui = {
   peopleDepartmentId: "all",
   peopleView: "default",
   teamTab: "hierarchy",
+  teamDepartmentsOpen: false,
   teamTabAnimate: false,
   collapsedTeamDepartmentIds: [],
   teamTreeCollapsed: false,
@@ -139,7 +140,7 @@ const ui = {
   notice: "",
   noticeKind: "info",
   rolePreview: null,
-  analytics: { month:todayIso.slice(0,7), period:"month", customMonths:null, departmentId:"all", hierarchy:"all",
+  analytics: { month:todayIso.slice(0,7), period:"month", customMonths:null, includeEarlier:false, departmentId:"all", hierarchy:"all",
     key:"", status:"idle", snapshot:null, days:null, model:null, error:"", token:0, sort:{key:"name",direction:"asc"} },
   rolePreviewDraftRole: "lead",
   rolePreviewDraftDepartmentId: "",
@@ -148,15 +149,15 @@ const ui = {
   mutation: { key: "", status: "idle", message: "" }
 };
 
-const successNotices = [];
+const noticeQueue = [];
 let nextNoticeId = 0;
 
 function notify(message, kind = "info") {
-  if (kind === "success" && !(dataStore?.mode === "supabase" && (!dataStore.session || ui.authMode !== "sign-in"))) {
+  if (!(dataStore?.mode === "supabase" && (!dataStore.session || ui.authMode !== "sign-in"))) {
     const id = ++nextNoticeId;
-    successNotices.unshift({ id, message });
-    successNotices.splice(4);
-    setTimeout(() => dismissSuccessNotice(id), 10000);
+    noticeQueue.unshift({ id, message, kind, entered:false });
+    noticeQueue.splice(4);
+    setTimeout(() => dismissQueuedNotice(id), kind === "error" ? 8000 : 6000);
     ui.notice = "";
     render();
     return;
@@ -166,10 +167,10 @@ function notify(message, kind = "info") {
   render();
 }
 
-function dismissSuccessNotice(id) {
-  const index = successNotices.findIndex((notice) => notice.id === id);
+function dismissQueuedNotice(id) {
+  const index = noticeQueue.findIndex((notice) => notice.id === id);
   if (index < 0) return;
-  successNotices.splice(index, 1);
+  noticeQueue.splice(index, 1);
   const item = document.querySelector(`[data-success-notice="${id}"]`);
   if (!item) return;
   item.classList.add("is-dismissing");
@@ -913,6 +914,11 @@ function audit(action, entityType, entityId, detail) {
   if (dataStore?.mode === "supabase") void dataStore.insertAudit(entry);
 }
 
+function profileName(profile, fallback = "Employee") {
+  const flag = countryFlag(profile?.basedIn);
+  return `${escapeHtml(profile?.name || fallback)}${flag ? `<span class="profile-name-flag" aria-hidden="true" title="Based in ${countryLabel(profile.basedIn)}">${flag}</span>` : ""}${profile?.remainingVacationDays < 0 ? '<span class="annual-name-warning" aria-hidden="true" title="Negative Annual balance">!</span>' : ""}`;
+}
+
 function avatar(profile) {
   if (!profile) return "<span>?</span>";
   if (profile.photo) return `<img src="${escapeHtml(profile.photo)}" alt="">`;
@@ -1127,16 +1133,21 @@ function showFatalError(error) {
 
 function renderAppNotice() {
   if (dataStore?.mode === "supabase" && !dataStore.session) return "";
-  if (!ui.notice && !successNotices.length) return "";
+  if (!ui.notice && !noticeQueue.length) return "";
   return `<div class="app-notice-stack">
     ${ui.notice ? `<div class="app-notice ${ui.noticeKind || "info"}" role="status">
       <span>${escapeHtml(ui.notice)}</span>
       <button type="button" class="icon-button" id="dismiss-notice" aria-label="Dismiss notice" title="Dismiss notice">${icons.close}</button>
     </div>` : ""}
-    ${successNotices.map(({ id, message }, index) => `<div class="notice-toast success ${!ui.notice && index === 0 ? "app-notice" : ""}" data-success-notice="${id}" role="status">
-      <span>${escapeHtml(message)}</span>
-      <button type="button" class="icon-button" data-dismiss-success="${id}" aria-label="Dismiss success notice">${icons.close}</button>
-    </div>`).join("")}
+    ${noticeQueue.map((notice, index) => {
+      const entering = !notice.entered;
+      notice.entered = true;
+      return `<div class="notice-toast ${notice.kind} ${entering ? "is-entering" : ""} ${!ui.notice && index === 0 ? "app-notice" : ""}" data-success-notice="${notice.id}" role="${notice.kind === "error" ? "alert" : "status"}">
+        <span>${escapeHtml(notice.message)}</span>
+        <button type="button" class="icon-button" ${!ui.notice && index === 0 ? 'id="dismiss-notice"' : ""} data-dismiss-success="${notice.id}" aria-label="Dismiss notice">${icons.close}</button>
+      </div>`;
+    }).join("")}
+
   </div>`;
 }
 
@@ -1404,7 +1415,14 @@ function analyticsContext() {
   if(a.departmentId!=="all"&&!departments.some(d=>d.id===a.departmentId))a.departmentId="all";
   const preview=isRolePreviewActive();
   const departmentId=preview?ui.rolePreview.departmentId:a.departmentId==="all"?null:a.departmentId;
-  const range=analyticsRange(a.month,a.period,a.customMonths);
+  if(!a.includeEarlier) {
+    if(a.month<analyticsTrackingStart.slice(0,7)) a.month=analyticsTrackingStart.slice(0,7);
+    if(a.customMonths) {
+      a.customMonths.start=a.customMonths.start<"2026-11"?"2026-11":a.customMonths.start;
+      a.customMonths.end=a.customMonths.end<a.customMonths.start?a.customMonths.start:a.customMonths.end;
+    }
+  }
+  const range=analyticsRange(a.month,a.period,a.customMonths,{includeEarlier:a.includeEarlier});
   const lastYear=Number(range.end.slice(0,4));
   const years=Array.from({length:lastYear-range.year+1},(_,index)=>range.year+index);
   const params={departmentId,directOnly:preview};
@@ -1440,16 +1458,16 @@ function renderAnalytics() {
   const a=ui.analytics,context=analyticsContext();
   if(a.key!==context.key)void loadAnalytics(context);
   const {range}=context;
-  a.model=a.status==="ready"?aggregateAnalytics(a.snapshot,a.days,a.month,a.period,a.customMonths):null;
+  a.model=a.status==="ready"?aggregateAnalytics(a.snapshot,a.days,a.month,a.period,a.customMonths,{includeEarlier:a.includeEarlier}):null;
   if(a.model) {
     const levels=new Map(state.profiles.map(profile=>[profile.id,profile.seniorityLevel]));
     for(const person of a.model.people) person.seniorityLevel=normalizeHierarchyLevel(levels.get(person.id));
   }
   const entering=a.justLoaded;a.justLoaded=false;
-  const months=(selected)=>Array.from({length:12},(_,index)=>{const id=String(index+1).padStart(2,"0");return `<option value="${id}" ${selected===id?"selected":""}>${new Date(2026,index,1).toLocaleDateString("en-GB",{month:"long"})}</option>`;}).join("");
-  const years=(selected)=>Array.from({length:101},(_,index)=>2000+index).map(year=>`<option value="${year}" ${selected===String(year)?"selected":""}>${year}</option>`).join("");
+  const months=(selected,year)=>Array.from({length:12},(_,index)=>{const id=String(index+1).padStart(2,"0");return `<option value="${id}" ${selected===id?"selected":""} ${!a.includeEarlier&&year==="2026"&&id<"11"?"disabled":""}>${new Date(2026,index,1).toLocaleDateString("en-GB",{month:"long"})}</option>`;}).join("");
+  const years=(selected)=>Array.from({length:101},(_,index)=>2000+index).map(year=>`<option value="${year}" ${selected===String(year)?"selected":""} ${!a.includeEarlier&&year<2026?"disabled":""}>${year}</option>`).join("");
   const monthFields=(label,name,month)=>`<fieldset class="analytics-range-endpoint"><legend>${label}</legend>
-    <select name="${name}Month" aria-label="${label} month">${months(month.slice(5))}</select>
+    <select name="${name}Month" aria-label="${label} month">${months(month.slice(5),month.slice(0,4))}</select>
     <select name="${name}Year" aria-label="${label} year">${years(month.slice(0,4))}</select>
   </fieldset>`;
   const custom=a.period==="custom";
@@ -1459,16 +1477,18 @@ function renderAnalytics() {
     <button class="ghost" type="submit">Apply range</button>
   </form>`:"";
   const controls=`<div class="analytics-controls"><label>Team<select id="analytics-department">${isRolePreviewActive()?"":'<option value="all">All teams</option>'}${context.departments.map(d=>`<option value="${d.id}" ${a.departmentId===d.id||isRolePreviewActive()?"selected":""}>${escapeHtml(d.name)}</option>`).join("")}</select></label>
-    ${custom?"":`<label>Month<select id="analytics-month">${months(a.month.slice(5))}</select></label><label>Year<select id="analytics-year">${years(a.month.slice(0,4))}</select></label>`}
+    ${custom?"":`<label>Month<select id="analytics-month">${months(a.month.slice(5),a.month.slice(0,4))}</select></label><label>Year<select id="analytics-year">${years(a.month.slice(0,4))}</select></label>`}
     <label>Period<select id="analytics-period">${[["month","Month"],["quarter","Quarter"],["year","Year"],["custom","Custom"]].map(([id,label])=>`<option value="${id}" ${a.period===id?"selected":""}>${label}</option>`).join("")}</select></label>
     ${rangeControls}
     <div class="analytics-utility">
+      <button class="ghost" id="analytics-earlier-history" aria-pressed="${a.includeEarlier}" title="Explicitly include dates before this app began tracking">${icons.scheduler} Earlier history</button>
       <button class="ghost" id="analytics-refresh" title="Reload saved Analytics data">${icons.rotations} Refresh</button>
       <button class="ghost" id="analytics-export" ${a.model?"":"disabled"}>${icons.upload} CSV</button>
     </div></div>`;
   const scope=context.params.departmentId?context.departments.find(d=>d.id===context.params.departmentId)?.name:"All teams";
   return `${renderTopbar("Analytics",`${escapeHtml(scope)} · ${range.label} · Planned from saved schedules`,controls)}
-    ${a.status==="error"?`<section class="empty-state analytics-error" role="alert"><strong>Analytics could not load</strong><span>${escapeHtml(a.error)}</span><span>For a new deployment, apply migration 034 and audit 022 first.</span><button class="primary" id="analytics-retry">Retry</button></section>`:a.model?renderAnalyticsDashboard(a.model,{sort:a.sort,hierarchy:a.hierarchy,levels:seniorityLevels,entering}):'<section class="analytics-loading" role="status" aria-live="polite"><span>Loading schedule analytics…</span><div></div><div></div><div></div></section>'}`;
+    <p class="analytics-tracking-note">${a.includeEarlier ? "Earlier history included by request." : "Tracking begins 1 November 2026. Earlier dates are excluded from totals, charts and recorded-schedule coverage."}</p>
+    ${a.status==="error"?`<section class="empty-state analytics-error" role="alert"><strong>Analytics could not load</strong><span>${escapeHtml(a.error)}</span><span>For a new deployment, apply migration 034 and audit 022 first.</span><button class="primary" id="analytics-retry">Retry</button></section>`:a.model?renderAnalyticsDashboard(a.model,{sort:a.sort,hierarchy:a.hierarchy,levels:seniorityLevels,entering,personLabel:p=>profileName(byId(state.profiles,p.id)||p)}):'<section class="analytics-loading" role="status" aria-live="polite"><span>Loading schedule analytics…</span><div></div><div></div><div></div></section>'}`;
 }
 
 function bindAnalyticsEvents() {
@@ -1479,7 +1499,7 @@ function bindAnalyticsEvents() {
     document.querySelector(selector)?.addEventListener("change",event=>{
       if(!event.target.value||!event.target.checkValidity())return;
       if(field==="period"&&event.target.value==="custom"&&!a.customMonths) {
-        const {start,end}=analyticsRange(a.month,a.period);
+        const {start,end}=analyticsRange(a.month,a.period,undefined,{includeEarlier:a.includeEarlier});
         a.customMonths={start:start.slice(0,7),end:end.slice(0,7)};
       }
       if(field==="monthPart") a.month=`${a.month.slice(0,4)}-${event.target.value}`;
@@ -1488,11 +1508,15 @@ function bindAnalyticsEvents() {
       updateAndFocus(selector);
     });
   }
+  document.querySelector("#analytics-earlier-history")?.addEventListener("click",()=>{a.includeEarlier=!a.includeEarlier;updateAndFocus("#analytics-earlier-history");});
   const rangeForm=document.querySelector("#analytics-custom-range");
   if(rangeForm) {
     const {startMonth,startYear,endMonth,endYear}=rangeForm.elements;
     const updateRangeLimits=()=>{
-      for(const option of endYear.options) option.disabled=option.value<startYear.value;
+      const minimumMonth=!a.includeEarlier&&startYear.value==="2026"?"11":"01";
+      for(const option of startMonth.options) option.disabled=option.value<minimumMonth;
+      if(startMonth.value<minimumMonth)startMonth.value=minimumMonth;
+      for(const option of endYear.options) option.disabled=option.value<startYear.value || (!a.includeEarlier && option.value<"2026");
       if(endYear.value<startYear.value) endYear.value=startYear.value;
       const earliestMonth=endYear.value===startYear.value?startMonth.value:"01";
       for(const option of endMonth.options) option.disabled=option.value<earliestMonth;
@@ -1581,7 +1605,7 @@ function renderProfilePage() {
           <div class="avatar xlarge">${avatar(profile)}</div>
           <div>
             <span class="eyebrow">${profile.userId ? roleForProfile(profile) : "Unclaimed"}</span>
-            <h2>${profile.name}</h2>
+            <h2>${profileName(profile)}</h2>
             <p>${profile.employeeId} - ${profile.email}</p>
           </div>
         </article>
@@ -1634,7 +1658,7 @@ function renderProfileHero(profile) {
       <div class="avatar xlarge">${avatar(profile)}</div>
       <div>
         <span class="eyebrow">${role}</span>
-        <h2>${profile.name}</h2>
+        <h2>${profileName(profile)}</h2>
         <p>${profile.employeeId} - ${profile.title} - ${departmentSummary}</p>
         <div class="profile-tags">
           <span>${role}</span>
@@ -1992,7 +2016,7 @@ function renderProfileRow(profile, dates) {
     <button class="employee-cell" data-open-drawer="person" data-profile-id="${profile.id}">
       <div class="avatar">${avatar(profile)}</div>
       <div>
-        <strong>${profile.name}</strong>
+        <strong>${profileName(profile)}</strong>
         <span>${escapeHtml(profile.title)}</span>
       </div>
     </button>
@@ -2060,7 +2084,7 @@ function renderRequestRow(request) {
     <button class="request-row" data-open-drawer="request-detail" data-request-id="${request.id}">
       <div class="avatar">${avatar(profile)}</div>
       <div>
-        <strong>${profile.name}</strong>
+        <strong>${profileName(profile)}</strong>
         <span>${department?.name || "Unassigned"} · ${request.startDate} to ${request.endDate}</span>
       </div>
       <mark class="${request.status}">${request.status}</mark>
@@ -2121,7 +2145,8 @@ function renderTeam() {
   const teamCredits = showAlerts ? teamLowDayCredits(profiles) : [];
   const alertTeams = selectedDepartment ? departments.filter((team) => departmentScopeIds(selectedDepartment.id).includes(team.id)) : departments;
   const holidayAlerts = showAlerts ? unevenHolidayAllocations(alertTeams, profiles) : [];
-  const alertCount = teamCredits.filter((credit) => ["due", "overdue"].includes(lowDayStatus(credit))).length + holidayAlerts.length;
+  const annualAlerts = showAlerts ? negativeAnnualBalances(profiles) : [];
+  const alertCount = annualAlerts.length + teamCredits.filter((credit) => ["due", "overdue"].includes(lowDayStatus(credit))).length + holidayAlerts.length;
   const panelMotion = ui.teamTabAnimate ? " team-panel-enter" : "";
   ui.teamTabAnimate = false;
   const actions = `
@@ -2138,19 +2163,16 @@ function renderTeam() {
     ${renderTopbar("Team", "People, hierarchy, and departments in one operational workspace.", actions)}
     ${renderPendingOnboarding()}
     <section class="team-workspace">
-      <aside class="team-department-rail" aria-label="Team departments">
-        <div class="team-rail-head">
-          <span class="eyebrow">Departments</span>
-          <strong>${departments.length}</strong>
-        </div>
-        ${renderTeamDepartmentTree(departments, selectedDepartment?.id)}
-      </aside>
+      <details class="team-department-picker" ${ui.teamDepartmentsOpen ? "open" : ""}>
+        <summary>${icons.departments}<span>Browse departments</span><strong>${escapeHtml(selectedDepartment?.name || "All teams")}</strong>${icons.chevron}</summary>
+        <div class="team-department-browser">${renderTeamDepartmentTree(departments, selectedDepartment?.id)}</div>
+      </details>
       <div class="team-workspace-main">
         ${renderTeamDepartmentOverview(selectedDepartment, departments, profiles)}
         <div class="team-tabs" role="tablist" aria-label="Team workspace">
-          <button role="tab" id="team-hierarchy-tab" data-team-tab="hierarchy" aria-selected="${activeTab === "hierarchy"}" aria-controls="team-hierarchy-panel" tabindex="${activeTab === "hierarchy" ? 0 : -1}">Hierarchy</button>
-          <button role="tab" id="team-directory-tab" data-team-tab="directory" aria-selected="${activeTab === "directory"}" aria-controls="team-directory-panel" tabindex="${activeTab === "directory" ? 0 : -1}">Directory</button>
-          ${showAlerts ? `<button role="tab" id="team-alerts-tab" data-team-tab="alerts" aria-selected="${activeTab === "alerts"}" aria-controls="team-alerts-panel" tabindex="${activeTab === "alerts" ? 0 : -1}">Alerts${alertCount ? ` <span class="low-day-alert-count">${alertCount}</span>` : ""}</button>` : ""}
+          <button role="tab" id="team-hierarchy-tab" data-team-tab="hierarchy" aria-selected="${activeTab === "hierarchy"}" aria-controls="team-hierarchy-panel" tabindex="${activeTab === "hierarchy" ? 0 : -1}">${icons.hierarchy || icons.people}Hierarchy</button>
+          <button role="tab" id="team-directory-tab" data-team-tab="directory" aria-selected="${activeTab === "directory"}" aria-controls="team-directory-panel" tabindex="${activeTab === "directory" ? 0 : -1}">${icons.people}Directory</button>
+          ${showAlerts ? `<button role="tab" id="team-alerts-tab" data-team-tab="alerts" aria-selected="${activeTab === "alerts"}" aria-controls="team-alerts-panel" tabindex="${activeTab === "alerts" ? 0 : -1}">${icons.activity}Alerts${alertCount ? ` <span class="low-day-alert-count">${alertCount}</span>` : ""}</button>` : ""}
         </div>
         ${activeTab === "hierarchy" ? `<section class="team-structure-panel${panelMotion}" id="team-hierarchy-panel" role="tabpanel" aria-labelledby="team-hierarchy-tab">
           <div class="team-section-head">
@@ -2164,7 +2186,7 @@ function renderTeam() {
             ${renderHierarchyDepartment(hierarchySection, levels)}
           </div>
           ${profiles.some(canEditHierarchy) && !isRolePreviewActive() ? `<p class="hint hierarchy-edit-hint">Drag between positions, or use a person's position menu. Structure changes are limited to Admin and team managers with Lead access.</p>` : ""}
-        </section>` : activeTab === "alerts" ? renderTeamAlerts(teamCredits, holidayAlerts, panelMotion) : `<section class="team-directory-panel${panelMotion}" id="team-directory-panel" role="tabpanel" aria-labelledby="team-directory-tab">
+        </section>` : activeTab === "alerts" ? renderTeamAlerts(teamCredits, holidayAlerts, panelMotion, annualAlerts) : `<section class="team-directory-panel${panelMotion}" id="team-directory-panel" role="tabpanel" aria-labelledby="team-directory-tab">
           <div class="team-section-head">
             <div>
               <span class="eyebrow">People</span>
@@ -2405,7 +2427,7 @@ function renderPersonCard(profile, department = byId(state.departments, profile.
   return `
     <button class="person-card" data-open-drawer="person" data-profile-id="${profile.id}">
       <div class="avatar large">${avatar(profile)}</div>
-      <strong>${profile.name}</strong>
+      <strong>${profileName(profile)}</strong>
       <span>${escapeHtml(teamJobTitle(profile))}</span>
       <em class="department-name">${escapeHtml(profileDepartmentNames(profile).join(" · ") || "Unassigned")}</em>
       <mark class="${profile.userId ? "claimed" : "unclaimed"}">${profile.userId ? roleForProfile(profile) : "Unclaimed"}</mark>
@@ -2418,7 +2440,7 @@ function renderPersonKanbanCard(profile, department = byId(state.departments, pr
     <button class="person-kanban-card" data-open-drawer="person" data-profile-id="${profile.id}">
       <div class="avatar">${avatar(profile)}</div>
       <div>
-        <strong>${profile.name}</strong>
+        <strong>${profileName(profile)}</strong>
         <span>${escapeHtml(teamJobTitle(profile))}</span>
       </div>
       <mark class="${profile.userId ? "claimed" : "unclaimed"}">${profile.userId ? roleForProfile(profile) : "Unclaimed"}</mark>
@@ -2432,7 +2454,7 @@ function renderPersonListRow(profile) {
     <button class="person-list-row" data-open-drawer="person" data-profile-id="${profile.id}">
       <div class="avatar">${avatar(profile)}</div>
       <div class="person-list-name">
-        <strong>${profile.name}</strong>
+        <strong>${profileName(profile)}</strong>
         <span>${profile.email}</span>
       </div>
       <span>${escapeHtml(teamJobTitle(profile))}</span>
@@ -2449,7 +2471,7 @@ function renderPersonTile(profile) {
     <button class="person-tile" data-open-drawer="person" data-profile-id="${profile.id}">
       <div class="avatar">${avatar(profile)}</div>
       <div>
-        <strong>${profile.name}</strong>
+        <strong>${profileName(profile)}</strong>
         <span>${escapeHtml(teamJobTitle(profile))}</span>
       </div>
       <em>${escapeHtml(profileDepartmentNames(profile).join(" · ") || "Unassigned")}</em>
@@ -2587,7 +2609,7 @@ function renderDepartmentFocusPanel(department, dates) {
             ${visibleMembers.length ? visibleMembers.map((profile) => `
               <button type="button" data-open-drawer="person" data-profile-id="${profile.id}">
                 <div class="avatar">${avatar(profile)}</div>
-                <strong>${profile.name}</strong>
+                <strong>${profileName(profile)}</strong>
                 ${normalizeHierarchyLevel(profile.seniorityLevel) === "manager" ? `<span class="department-manager-icon" title="Manager">${icons.lead}</span>` : ""}
               </button>
             `).join("") : `<p>No people in this department.</p>`}
@@ -2825,7 +2847,7 @@ function renderRotationRow(profile) {
   const personContent = `
     <div class="avatar">${avatar(profile)}</div>
     <div class="rotation-person-meta">
-      <strong>${profile.name}</strong>
+      <strong>${profileName(profile)}</strong>
       <span>${rotation ? `Effective ${rotation.effectiveStart}${draft?.effectiveStart ? " · Personal date" : ""}` : "Missing weekly pattern"}</span>
       ${draft ? `<span class="rotation-dirty-marker" title="Unsaved rotation changes">${icons.activity} ${draft.action === "reset" ? "Reset pending" : draft.action === "move" ? "Date correction pending" : "Edited"}</span>` : ""}
     </div>
@@ -2932,7 +2954,7 @@ function renderHierarchyPerson(profile, activeDepartmentId) {
     <button class="hierarchy-person" data-open-drawer="person" data-profile-id="${profile.id}" draggable="${editable}" ${editable ? `data-hierarchy-drag="${profile.id}" title="Drag ${escapeHtml(profile.name)} to another hierarchy level"` : ""}>
       <div class="avatar">${avatar(profile)}</div>
       <div>
-        <strong>${profile.name}</strong>
+        <strong>${profileName(profile)}</strong>
         <span>${escapeHtml(teamJobTitle(profile))}</span>
       </div>
       <div class="hierarchy-departments">
@@ -3565,12 +3587,26 @@ function unevenHolidayAllocations(departments, profiles) {
   return alerts;
 }
 
-function renderTeamAlerts(credits, holidayAlerts, motion) {
+function negativeAnnualBalances(profiles) {
+  return profiles.filter(profile=>isAdmin() || canManageProfileDepartment(profile)).map(profile=>{
+    const year=profile.annualBalanceYear || annualYear();
+    const balances=(state.annualBalances || []).filter(balance=>balance.profileId===profile.id && balance.year>=year && balance.remaining<0)
+      .map(({year,remaining})=>({year,remaining}));
+    if(profile.remainingVacationDays<0 && !balances.some(balance=>balance.year===year)) balances.push({year,remaining:profile.remainingVacationDays});
+    return {profile,balances:balances.sort((a,b)=>b.year-a.year)};
+  }).filter(item=>item.balances.length).sort((a,b)=>a.profile.name.localeCompare(b.profile.name));
+}
+
+function renderTeamAlerts(credits, holidayAlerts, motion, annualAlerts = []) {
   const people = [...new Set(credits.map((credit) => credit.profileId))].map((id) => byId(state.profiles, id))
     .filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   const selected = people.some(({ id }) => id === ui.lowDayPerson) ? ui.lowDayPerson : "";
   const filtered = selected ? credits.filter(({ profileId }) => profileId === selected) : credits;
+  const attention = annualAlerts.length + credits.filter(credit=>["due","overdue"].includes(lowDayStatus(credit))).length + holidayAlerts.length;
+  const scope = byId(state.departments,ui.peopleDepartmentId)?.name || "All teams";
   return `<section class="team-directory-panel${motion}" id="team-alerts-panel" role="tabpanel" aria-labelledby="team-alerts-tab">
+    <header class="team-view-heading"><span class="team-view-icon" aria-hidden="true">${icons.activity}</span><div><h2>Team alerts</h2><p>${escapeHtml(scope)} · Annual balances, replacement deadlines and public holidays</p></div><span class="team-alert-summary ${attention ? "attention" : "clear"}">${attention ? `${attention} need attention` : "No urgent alerts"}</span></header>
+    ${annualAlerts.length ? `<section class="annual-balance-alerts" aria-label="Negative Annual balances"><h2>Negative Annual balances</h2><div class="annual-alert-grid">${annualAlerts.map(({profile,balances})=>`<button class="annual-balance-alert" data-open-drawer="person" data-profile-id="${profile.id}"><div class="avatar">${avatar(profile)}</div><div><strong>${profileName(profile)}</strong>${balances.map(balance=>`<span>${balance.year} Annual · <b>${balance.remaining} days</b></span>`).join("")}</div><small>View profile</small></button>`).join("")}</div></section>` : ""}
     ${holidayAlerts.length ? `<section class="holiday-alerts" aria-label="Uneven public holidays">
       <h2>Uneven public holidays</h2>
       ${holidayAlerts.map(({ team, name, groups }) => `<div class="calendar-workflow-row">
@@ -3596,7 +3632,7 @@ function renderReplacementCard(credit) {
   const status = lowDayStatus(credit);
   const date = (label, value, icon) => `<div>${icon}<span><small>${label}</small><time datetime="${value}">${formatDate(value)} ${value.slice(0, 4)}</time></span></div>`;
   return `<article class="replacement-card ${status}">
-    <header><div class="avatar">${avatar(profile)}</div><strong>${escapeHtml(profile?.name || "Employee")}</strong>
+    <header><div class="avatar">${avatar(profile)}</div><strong>${profileName(profile)}</strong>
       <span class="low-day-state ${status}">${lowDayLabels[status]}</span></header>
     <div class="replacement-card-dates">
       ${date(credit.holidayName ? escapeHtml(credit.holidayName) : "Worked", credit.workedDate, icons.activity)}
@@ -3645,7 +3681,7 @@ function lowDayWorkDrawer() {
   const selected = ui.drawer.workStatus || shift.id;
   const choices = ["morning", "midday", "night", "ground"].map((id) => byId(state.statuses, id)).filter((item) => item?.kind === "working");
   return `<form class="drawer-form" id="low-day-work-form">
-    <div class="detail-line"><span>Employee</span><strong>${escapeHtml(profile.name)}</strong></div>
+    <div class="detail-line"><span>Employee</span><strong>${profileName(profile)}</strong></div>
     <div class="detail-line"><span>Worked date</span><strong>${date}</strong></div>
     <div class="detail-line"><span>Reason</span><strong>${escapeHtml(holiday?.name || displayStatusLabel(shift))}</strong></div>
     <div class="detail-line"><span>Take replacement by</span><strong>${addDays(date, state.lowDayExpiryDays || 30)}</strong></div>
@@ -3672,7 +3708,7 @@ function lowDayBookingDrawer() {
   const status = lowDayStatus(credit);
   return `<form class="drawer-form" id="low-day-book-form">
     ${renderLowDayRow(credit)}
-    <div class="detail-line"><span>Employee</span><strong>${escapeHtml(profile.name)}</strong></div>
+    <div class="detail-line"><span>Employee</span><strong>${profileName(profile)}</strong></div>
     <div class="detail-line"><span>Earned for</span><strong>${credit.holidayName ? "Holiday days owed"
       : credit.reason === "public_holiday" ? "Public holiday work" : "Working a day off"}</strong></div>
     ${dates.length ? `<label>Replacement date<select name="date" required><option value="">Choose working day</option>
@@ -3951,7 +3987,7 @@ function coverageGroup(label, entries) {
         <button class="coverage-person" data-open-drawer="shift" data-profile-id="${profile.id}" data-date="${ui.drawer.date}">
           <div class="avatar">${avatar(profile)}</div>
           <div>
-            <strong>${profile.name}</strong>
+            <strong>${profileName(profile)}</strong>
             <span>${displayStatusLabel(schedule)}</span>
           </div>
         </button>
@@ -3985,7 +4021,7 @@ function shiftDrawer() {
       <div class="person-summary">
         <div class="avatar large">${avatar(profile)}</div>
         <div class="person-summary-copy">
-          <strong>${profile.name}</strong>
+          <strong>${profileName(profile)}</strong>
           <span>${formatDay(ui.drawer.date)} ${formatDate(ui.drawer.date)}</span>
           <small>${displayScheduleSource(schedule.source)}</small>
         </div>
@@ -4049,7 +4085,7 @@ function personDrawer() {
     <div class="drawer-stack">
       <div class="person-summary">
         <div class="avatar large">${avatar(profile)}</div>
-        <div><strong>${profile.name}</strong><span>${profile.employeeId} · ${profile.title}</span></div>
+        <div><strong>${profileName(profile)}</strong><span>${profile.employeeId} · ${profile.title}</span></div>
       </div>
       <div class="detail-line"><span>Departments</span><strong>${departmentSummary}</strong></div>
       <div class="detail-line"><span>Email</span><strong>${profile.email}</strong></div>
@@ -4129,7 +4165,7 @@ function profileDrawer() {
           <header><h3 id="profile-identity-title">Profile</h3></header>
           <div class="profile-identity-grid">
             <div class="photo-uploader ${editIdentity ? "" : "disabled"}" id="photo-dropzone">
-              <div class="avatar large" id="photo-preview">${avatar(profile)}</div>
+              <div class="avatar large" id="photo-preview">${avatar({...profile,photo:ui.pendingPhotoDataUrl || profile?.photo})}</div>
               <div><strong>${profile?.photo ? "Change photo" : "Add photo"}</strong><span>${editIdentity ? "Choose or drop an image." : "Managed by the profile owner."}</span></div>
               <input id="photo-input" type="file" accept="image/*" aria-label="Profile photo" ${editIdentity ? "" : "disabled"}>
               <input name="photoRef" type="hidden" value="${escapeHtml(profile?.photoRef || profile?.photo || "")}">
@@ -4217,7 +4253,7 @@ function departmentDrawer() {
             <button type="button" class="department-member" data-open-drawer="person" data-profile-id="${profile.id}">
               <div class="avatar">${avatar(profile)}</div>
               <div>
-                <strong>${profile.name}</strong>
+                <strong>${profileName(profile)}</strong>
                 <span>${profile.title} · ${profile.userId ? roleForProfile(profile) : "Unclaimed"}</span>
               </div>
             </button>
@@ -4252,7 +4288,7 @@ function departmentMemberDrawer() {
               <input type="checkbox" name="profileId" value="${profile.id}">
               <div class="avatar">${avatar(profile)}</div>
               <div>
-                <strong>${profile.name}</strong>
+                <strong>${profileName(profile)}</strong>
                 <span>${profile.title} · ${profile.email}</span>
               </div>
             </label>
@@ -4320,7 +4356,7 @@ function calendarDayDrawer() {
       <div class="person-summary">
         <div class="avatar large">${avatar(profile)}</div>
         <div class="person-summary-copy">
-          <strong>${profile.name}</strong>
+          <strong>${profileName(profile)}</strong>
           <span>${profile.title}</span>
         </div>
       </div>
@@ -4402,7 +4438,7 @@ function requestDetailDrawer() {
       <div class="person-summary approval-person">
         <div class="avatar large">${avatar(profile)}</div>
         <div>
-          <strong>${profile.name}</strong>
+          <strong>${profileName(profile)}</strong>
           <span class="approval-title">${profile.title}</span>
           <span>${department?.name || "No department"}</span>
         </div>
@@ -4478,7 +4514,7 @@ function renderVacationTeamImpact(request, requestedProfile, department, impact)
           ${team.map((profile) => `
             <div class="leave-impact-person ${profile.id === requestedProfile.id ? "requested" : ""}">
               <div class="avatar">${avatar(profile)}</div>
-              <span>${profile.name}</span>
+              <span>${profileName(profile)}</span>
             </div>
             ${impact.rows.map((row) => {
               const presentation = shiftPresentation(profile, row.date, department.id);
@@ -4578,7 +4614,7 @@ function renderBulkShiftRow(profile, date, canEdit) {
       <div class="bulk-shift-row-head">
         <div class="avatar">${avatar(profile)}</div>
         <div class="bulk-person">
-          <strong>${profile.name}</strong>
+          <strong>${profileName(profile)}</strong>
           <span>${profile.title}</span>
         </div>
         <div class="bulk-current ${sourceClass}">
@@ -4986,6 +5022,7 @@ function bindProfileModal() {
 }
 
 function bindEvents() {
+  document.querySelector(".team-department-picker")?.addEventListener("toggle",event=>{ui.teamDepartmentsOpen=event.currentTarget.open;});
   bindProfileModal();
   bindAnalyticsEvents();
   document.querySelectorAll("[data-exit-role-preview]").forEach((button) => {
@@ -5312,7 +5349,7 @@ function bindEvents() {
     ui.rotationLeadDraftPattern = null;
     ui.rolePreview = null;
     ui.holidaySelection = null;
-    successNotices.length = 0;
+    noticeQueue.length = 0;
     state.currentUserId = event.target.value;
     const firstDepartment = visibleDepartments()[0];
     ui.selectedDepartmentId = firstDepartment?.id || "";
@@ -5326,12 +5363,13 @@ function bindEvents() {
 
   document.querySelector("#reset-demo")?.addEventListener("click", resetDemo);
   document.querySelector("#sign-out")?.addEventListener("click", signOut);
-  document.querySelector("#dismiss-notice")?.addEventListener("click", () => {
+  document.querySelector("#dismiss-notice")?.addEventListener("click", (event) => {
+    if(event.currentTarget.dataset.dismissSuccess) return;
     ui.notice = "";
     document.querySelector(".app-notice")?.remove();
   });
   document.querySelectorAll("[data-dismiss-success]").forEach((button) =>
-    button.addEventListener("click", () => dismissSuccessNotice(Number(button.dataset.dismissSuccess))));
+    button.addEventListener("click", () => dismissQueuedNotice(Number(button.dataset.dismissSuccess))));
   document.querySelector("#shift-form")?.addEventListener("submit", saveShiftOverride);
   document.querySelector("#scheduler-low-days")?.addEventListener("click", () => {
     ui.activeView = "team";
@@ -5737,7 +5775,7 @@ function bindAuthEvents() {
 async function signOut() {
   invalidateAnalytics();
   ui.holidaySelection = null;
-  successNotices.length = 0;
+  noticeQueue.length = 0;
   await runMutation("sign-out", {
     pending: "Signing out...",
     success: "Signed out.",
@@ -6236,7 +6274,7 @@ async function saveProfile(event) {
   )) { notify("Annual balance changed. Refresh before editing so approved leave is preserved.", "error"); return; }
   await runMutation("profile-save", {
     pending: ui.pendingPhotoFile ? "Uploading photo and saving profile..." : "Saving profile...",
-    success: existing ? "Profile saved." : "Profile created.",
+    success: result => `${existing ? "Profile saved." : "Profile created."}${result?.refreshFailed ? " Refresh to update the rest of the workspace." : ""}`,
     failure: "The profile could not be saved."
   }, async () => {
     let uploadedPhoto = null;
@@ -6253,7 +6291,7 @@ async function saveProfile(event) {
         } else if (canEditOwnIdentity) await dataStore.updateOwnProfile(profile);
       } else if (existing) {
         const saved=await dataStore.updateProfile({ ...profile, ...annualExpectation },schedulePlacement);
-        if(saved)Object.assign(profile,saved,{departmentIds});
+        if(saved)Object.assign(profile,saved,{departmentIds,photo:uploadedPhoto?.url || saved.photo || profile.photo});
       }
       else {
         const saved=await dataStore.createProfile(profile,schedulePlacement);
@@ -6293,9 +6331,10 @@ async function saveProfile(event) {
       audit(existing ? "profile.updated" : "profile.created", "profile", profile.id, profile.email);
     }
     await saveState();
-    if (dataStore.mode === "supabase") await reloadState({ preserveDepartment: true });
+    const refreshed = dataStore.mode !== "supabase" || await reloadState({ preserveDepartment: true, background: true });
     ui.drawer = canViewProfile(profile) ? { type: "person", profileId: profile.id } : null;
     render();
+    return { refreshFailed: !refreshed };
   });
 }
 
@@ -6973,24 +7012,31 @@ async function saveStatus(event) {
 async function reloadState(options = {}) {
   invalidateAnalytics();
   const previousDepartmentId = ui.selectedDepartmentId;
-  ui.loading = true;
-  ui.error = "";
-  render();
+  if (!options.background) {
+    ui.loading = true;
+    ui.error = "";
+    render();
+  }
   try {
     state = await dataStore.load();
     normalizeStateForUi();
     ui.selectedDepartmentId = options.preserveDepartment && visibleDepartments().some(department => department.id === previousDepartmentId)
       ? previousDepartmentId : state.departments[0]?.id;
     syncHierarchyDepartmentSelection();
+    return true;
   } catch (error) {
-    ui.error = error.message || "Unable to load live scheduler data.";
-    if (/session|jwt|invalid|expired/i.test(ui.error)) {
+    const message = error.message || "Unable to load live scheduler data.";
+    if (!options.background) ui.error = message;
+    if (/session|jwt|invalid|expired/i.test(message)) {
       await dataStore.signOut();
       dataStore.session = null;
     }
+    return false;
   } finally {
-    ui.loading = false;
-    render();
+    if (!options.background) {
+      ui.loading = false;
+      render();
+    }
   }
 }
 

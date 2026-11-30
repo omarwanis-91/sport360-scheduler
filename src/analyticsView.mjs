@@ -81,13 +81,13 @@ function weekdays(model) {
 function monthly(model) {
   const max=Math.max(1,...model.months.map(m=>m.vacation+m.sick));
   const crossYear=model.range.start.slice(0,4)!==model.range.end.slice(0,4);
-  return `<section class="analytics-panel analytics-monthly">${head(model.custom?'Leave by month':`Leave by month · ${model.range.year}`,`${model.custom?'Selected dates':'Full calendar year'} · Annual and Sick person-days`,`<div class="analytics-inline-legend"><span><i class="analytics-dot leave"></i>Annual</span><span><i class="analytics-dot sick"></i>Sick</span></div>`)}
+  return `<section class="analytics-panel analytics-monthly">${head(model.custom?'Leave by month':`Leave by month · ${model.range.year}`,`${model.custom?'Selected dates':model.trackingStart&&model.range.year===2026?'Recorded since November 2026':'Full calendar year'} · Annual and Sick person-days`,`<div class="analytics-inline-legend"><span><i class="analytics-dot leave"></i>Annual</span><span><i class="analytics-dot sick"></i>Sick</span></div>`)}
     <div class="analytics-month-bars${model.custom?' custom':''}" style="--month-count:${model.months.length}">${model.months.map(m=>`<button type="button" data-analytics-month="${m.month}" class="analytics-month ${m.month>=model.range.start.slice(0,7)&&m.month<=model.range.end.slice(0,7)?'selected':''}" aria-label="${m.label} ${m.month.slice(0,4)}: ${m.known?`${m.vacation} Annual, ${m.sick} Sick days`:'no saved schedule'}. Show full month."><span class="analytics-month-value">${m.known?m.vacation+m.sick:'—'}</span><span class="analytics-month-column"><i class="sick" style="height:${m.sick/max*100}%;--glow:${flareAlpha(m.sick/max)}"></i><i class="leave" style="height:${m.vacation/max*100}%;--glow:${flareAlpha(m.vacation/max)}"></i></span><span>${m.label}${crossYear?` ’${m.month.slice(2,4)}`:''}</span></button>`).join('')}</div>
     <output id="analytics-month-output" class="analytics-month-output"></output>
     <p class="analytics-footnote">Select a month to inspect it. Manual Annual balance deductions have no dates and are excluded.</p></section>`;
 }
 
-function people(model,{sort,hierarchy,levels}) {
+function people(model,{sort,hierarchy,levels,personLabel=p=>esc(p.name)}) {
   const metrics=[['working','Work'],...shiftSeries.map(s=>[s.id,s.label]),['vacation','Annual'],['sick','Sick'],['empty','Unknown']];
   const columns=[['name','Person'],['seniorityLevel','Position'],...metrics];
   const rows=analyticsPeople(model.people,hierarchy,sort,levels);
@@ -108,7 +108,7 @@ function people(model,{sort,hierarchy,levels}) {
     </select></label><span class="analytics-count" role="status">${rows.length} ${rows.length===1?'person':'people'}</span></div>`;
   return `<section class="analytics-panel analytics-people">${head('People breakdown','Click a column header to sort.',controls)}
     <div class="analytics-table-scroll"><table><caption class="sr-only">Person-days in the selected period by person and position.</caption><thead><tr>${columns.map(([key,label])=>`<th scope="col" aria-sort="${sort.key===key?(sort.direction==='asc'?'ascending':'descending'):'none'}"><button type="button" data-analytics-sort="${key}">${label}${sort.key===key?sort.direction==='asc'?' ↑':' ↓':''}</button></th>`).join('')}</tr></thead><tbody>
-    ${rows.map(p=>`<tr><th scope="row"><strong>${esc(p.name)}</strong><small>${esc(p.departmentIds.map(id=>model.departments.find(d=>d.id===id)?.name).filter(Boolean).join(' · ')||'Unassigned')}</small></th>
+    ${rows.map(p=>`<tr><th scope="row"><strong>${personLabel(p)}</strong><small>${esc(p.departmentIds.map(id=>model.departments.find(d=>d.id===id)?.name).filter(Boolean).join(' · ')||'Unassigned')}</small></th>
       <td class="analytics-person-position">${positions.get(p.seniorityLevel)}</td>${metrics.map(([key])=>valueCell(key,p[key])).join('')}</tr>`).join('')||`<tr><td class="analytics-people-empty" colspan="${columns.length}">No people match this scope and hierarchy filter.</td></tr>`}</tbody></table></div>
     <p class="analytics-footnote analytics-extreme-legend"><span class="analytics-extreme highest">Highest</span><span class="analytics-extreme lowest">Lowest</span> nonzero counts in each column</p></section>`;
 }

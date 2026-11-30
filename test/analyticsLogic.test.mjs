@@ -49,7 +49,7 @@ test('unknown dates are gaps, never implicit off days; averages exclude unknown 
   const m=model(s,{departmentId:'ops'});
   assert.equal(m.knownDays,2);assert.equal(m.average,.5);assert.equal(m.totals.empty,28);assert.equal(m.coverage,7);
   assert.equal(m.weekdays[0].average,.5);assert.equal(m.weekdays[1].average,null);
-  assert.equal(m.months[0].known,0);assert.equal(m.months[10].known,2);
+  assert.equal(m.months[0].month,"2026-11");assert.equal(m.months[0].known,2);
 });
 test('monthly leave comes only from dated records; pending, rejected and opening deductions are excluded',()=>{
   const s=fixture();s.profiles[1].remainingVacationDays=0;
@@ -58,7 +58,7 @@ test('monthly leave comes only from dated records; pending, rejected and opening
     {id:'rejected',profileId:'emp-002',startDate:'2026-11-09',endDate:'2026-11-10',status:'rejected'}];
   const m=model(s,{departmentId:'ops'});
   assert.equal(m.pending,1);assert.equal(m.totals.vacation,1);assert.equal(m.totals.sick,0);
-  assert.equal(m.months[10].vacation,1);assert.equal(m.months[11].sick,1);
+  assert.equal(m.months[0].vacation,1);assert.equal(m.months[1].sick,1);
 });
 test('month, quarter and year ranges include leap days and reject invalid input',()=>{
   assert.equal(analyticsRange('2024-02').end,'2024-02-29');
@@ -94,4 +94,15 @@ test('CSV includes exact filtered totals and neutralizes spreadsheet formulas in
   assert.ok(csv.startsWith('\uFEFF"Person"'));assert.ok(csv.includes('"\'=HYPERLINK(""x"")"'));
   assert.equal(csv.split('\r\n').length,2);
   s.profiles[1].name='  =SUM(1,2)';assert.ok(analyticsCsv(model(s,{departmentId:'ops'})).includes('"\'  =SUM(1,2)"'));
+});
+
+test('tracking starts November 2026 by default, with an explicit earlier-history override',()=>{
+ const snapshot=scope(fixture(),{departmentId:'ops'}),days=resolveAnalyticsDays(snapshot);
+ const current=aggregateAnalytics(snapshot,days,'2026-11','year');
+ assert.equal(current.range.start,'2026-11-01');assert.equal(current.daily.length,61);
+ assert.deepEqual(current.months.map(m=>m.month),['2026-11','2026-12']);
+ const earlier=aggregateAnalytics(snapshot,days,'2026-11','year',undefined,{includeEarlier:true});
+ assert.equal(earlier.range.start,'2026-01-01');assert.equal(earlier.daily.length,365);
+ assert.equal(earlier.months.length,12);
+ assert.throws(()=>analyticsRange('2026-10','month',undefined,{includeEarlier:false}),/tracking starts/);
 });

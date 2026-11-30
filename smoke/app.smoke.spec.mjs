@@ -513,6 +513,7 @@ test("creation opens centered while editing stays in the right sidebar", async (
   await page.getByRole("textbox", { name: "Department name", exact: true }).fill("Motion Graphics");
   await page.getByRole("combobox", { name: "Parent department", exact: true }).selectOption("");
   await page.getByRole("button", { name: "Create Department", exact: true }).click();
+  await page.locator('.team-department-picker summary').click();
   const subDepartmentOption = page.locator(".team-department-option").filter({ hasText: "Motion Graphics" });
   await expect(page.locator('#team-department-tree-root').getByRole("button", { name: /Motion Graphics/ })).toBeVisible();
   await expect(subDepartmentOption).toContainText("0");

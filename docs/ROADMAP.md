@@ -124,7 +124,9 @@ Feature development normally freezes after Phase 3 while this production hardeni
 - ✅ Daily lead selection, replacement prompts, and individual public holiday shift edits shipped in PR #44 after migration 039 and all five audit 028 checks passed.
 - ✅ User confirmed migration 040 and audit 029 passed before merging PR #45.
 - ✅ User confirmed migration 042 and audit 031 passed before merging PR #51.
-- ⏳ Country-scoped holidays, signed Annual carry, chosen charging years and negative balance flags are prepared. Apply migration 043 and pass audit 032 before releasing the matching client; verify profile, holiday and approval flows afterward.
+- ✅ Migration 043 and all five audit 032 checks were confirmed before PR #52 merged on 2026-11-30. Country-scoped holidays and signed Annual carry are live.
+- ⏳ Verify profile preview sizing, inline country flags, background refresh, prominent Team navigation, negative balance alerts and animated notices after the UI follow-up releases.
+- ⏳ Verify the 1 November 2026 Analytics reporting floor and explicit Earlier history opt-in. Investigate the reported post-approval balance reset without altering the user's corrected balance; awaiting the read-only incident report.
 - ⏳ Deploy the role-scoped UI and verify Admin, Lead, and Employee boundaries in production.
 - ⏳ Complete the first real employee submission and Admin link-or-create round trip in production.
 - ⏳ Verify production auth redirects, backup/export procedure, migration log, audit retention, health checks, and rollback instructions.

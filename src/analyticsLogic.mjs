@@ -50,12 +50,12 @@ export function scopedAnalyticsState(state, { year, departmentId=null, directOnl
 const isAnalyticsMonth=month=>/^\d{4}-(0[1-9]|1[0-2])$/.test(month)&&month>='2000-01'&&month<='2100-12';
 const analyticsMonthLabel=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric'});
 
-export function analyticsRange(month, period='month', customMonths) {
+function calendarAnalyticsRange(month, period='month', customMonths) {
   if (period === 'custom') {
     const { start, end } = customMonths || {};
     if (!isAnalyticsMonth(start) || !isAnalyticsMonth(end) || end < start) throw new Error('Choose a valid start and end month.');
-    const first=analyticsRange(start);
-    const last=analyticsRange(end);
+    const first=calendarAnalyticsRange(start);
+    const last=calendarAnalyticsRange(end);
     return {year:first.year,start:first.start,end:last.end,label:start===end?first.label:`${first.label} to ${last.label}`};
   }
   if (!isAnalyticsMonth(month)) throw new Error('Choose a month between 2000 and 2100.');
@@ -66,6 +66,16 @@ export function analyticsRange(month, period='month', customMonths) {
   const label=period==='year'?`${year}`:period==='quarter'?`Q${Math.floor((m-1)/3)+1} · ${year}`:
     analyticsMonthLabel.format(new Date(year,m-1,1));
   return {year,start,end,label};
+}
+
+export const analyticsTrackingStart = '2026-11-01';
+export function analyticsRange(month, period='month', customMonths, {includeEarlier=true}={}) {
+  const range=calendarAnalyticsRange(month,period,customMonths);
+  if(!includeEarlier && range.start<analyticsTrackingStart) {
+    if(range.end<analyticsTrackingStart) throw new Error('Analytics tracking starts on 1 November 2026. Enable earlier history to inspect older dates.');
+    return {...range,year:2026,start:analyticsTrackingStart,label:`${range.label} · from 1 Nov 2026`};
+  }
+  return range;
 }
 
 export function resolveAnalyticsDays(snapshot) {
@@ -81,8 +91,8 @@ export function resolveAnalyticsDays(snapshot) {
   return result;
 }
 
-export function aggregateAnalytics(snapshot, days, month, period='month', customMonths) {
-  const range=analyticsRange(month,period,customMonths);
+export function aggregateAnalytics(snapshot, days, month, period='month', customMonths, {includeEarlier=false}={}) {
+  const range=analyticsRange(month,period,customMonths,{includeEarlier});
   const custom=period==='custom';
   const blank=()=>Object.fromEntries([...shiftSeries.map(s=>s.id),'vacation','sick','weekend','public_holiday','low_day','empty','working'].map(id=>[id,0]));
   const validIds=new Set(Object.keys(blank()));
@@ -92,7 +102,7 @@ export function aggregateAnalytics(snapshot, days, month, period='month', custom
   people.forEach(person=>{person.empty=daily.length;});
   const byDate=new Map(daily.map(d=>[d.date,d]));
   const months=[];
-  const monthStart=custom?range.start.slice(0,7):`${range.year}-01`;
+  const monthStart=custom?range.start.slice(0,7):!includeEarlier&&range.year===2026?'2026-11':`${range.year}-01`;
   const monthEnd=custom?range.end.slice(0,7):`${range.year}-12`;
   const monthLabel=new Intl.DateTimeFormat('en',{month:'short'});
   for(const date=parseDate(`${monthStart}-01`);toIso(date).slice(0,7)<=monthEnd;date.setMonth(date.getMonth()+1)) {
@@ -127,7 +137,7 @@ export function aggregateAnalytics(snapshot, days, month, period='month', custom
       min:sample.length?Math.min(...sample):null,max:sample.length?Math.max(...sample):null};
   });
   const slots=people.length*daily.length,known=slots-totals.empty;
-  return {range,custom,daily,months,weekdays,people,totals,shiftMix,slots,known,departments:snapshot.departments,knownDays:knownDays.length,
+  return {range,custom,trackingStart:includeEarlier?null:analyticsTrackingStart,daily,months,weekdays,people,totals,shiftMix,slots,known,departments:snapshot.departments,knownDays:knownDays.length,
     coverage:slots?Math.round(known/slots*100):0,
     average:knownDays.length?totals.working/knownDays.length:null,
     pending:snapshot.vacationRequests.filter(r=>r.status==='pending'&&r.startDate<=range.end&&r.endDate>=range.start).length,

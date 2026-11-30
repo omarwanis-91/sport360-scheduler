@@ -4,7 +4,10 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
-- [ ] Apply migration 043 and pass all five audit 032 checks before merging the country-holiday and Annual-carry client. Then set real profile locations, enter opening carry, and verify country scope, January charging and negative profile flags using `docs/ANNUAL_CARRY_AND_COUNTRIES.md`.
+- [ ] Verify profile preview proportions, tiny country flags, background profile saves, collapsible Team department browsing, clear active tabs, negative Annual alerts and timed notifications after the UI follow-up releases. No new migration is required.
+- [ ] Verify Analytics defaults to 1 November 2026 in month/quarter/year/custom views and CSV, with earlier history available only by explicit opt-in.
+- [ ] Investigate Abdelrahman Medhat's reported Annual balance reset after approval using the read-only incident query in `supabase/audit/033_abdelrahman_annual_balance_diagnosis.sql`. He has already been corrected manually; preserve that correction. Root cause remains unconfirmed pending the diagnosis result.
+- [ ] Set real profile locations, enter opening carry, and verify country scope and January charging using `docs/ANNUAL_CARRY_AND_COUNTRIES.md`. Migration 043 and audit 032 passed before PR #52.
 
 - [ ] Verify the centered editor and Manager-with-Lead boundaries in production. Migration 035 and all five audit 024 checks passed before merging PR #39.
 - [ ] Verify holiday setup, worked-day confirmation, booking, and role-scoped Alerts in production. Migration 036 and all five audit 025 checks passed before merging PR #41.
@@ -27,6 +30,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 - [x] Apply `024_fix_parent_department_lead_validation.sql`, run audit 012, verify the parent-department write in production, and remove the temporary verification row.
 
 ## Next
+
+- [ ] Agree configurable special leave types (Marriage, Maternity, Paternity), country eligibility, separate allowances, calendar/working-day counting, approval and evidence requirements before implementing their request workflow. These must not deduct Annual balance.
 
 - [ ] Reconcile duplicate signup and operational profiles, start scheduling from November 2026, and set each person's allowance/current Annual remainder directly through Admin Edit Profile. Skip pre-November reconstruction and historical Annual requests; follow `docs/BACKFILL.md` for the opening-balance procedure.
 - [ ] Repair Docker/WSL or use another machine so `npm.cmd run backup:manual` can create a full Supabase SQL export.
