@@ -4,6 +4,7 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Verify that Day Off Type preserves tile widths, heights, column alignment and horizontal scroll position at all three Scheduler zoom levels after the layout fix releases. No migration is required.
 - [ ] Verify Scheduler's Day Off Type and Override Effects button polish: short label, centered matching icon/text spacing, red when On, open eye when visible and crossed eye when hidden. No migration is required.
 - [ ] Verify Override Effects, clean profile headers/details, and placement in leaf/parent team filters, including a scoped Lead, after PR #54 releases. User confirmed migration 045 and all five audit 035 checks passed; memberships and daily lead eligibility must stay intact.
 - [ ] Verify Team → Alerts → replacement booking: eligible historical dates, dim disabled dates, hover/focus feedback, month navigation and coverage preview. Migration 044 and audit 034 passed before PR #53 merged; credit expiry is unchanged.
@@ -33,7 +34,7 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Next
 
-- [ ] Agree configurable special leave types (Marriage, Maternity, Paternity), country eligibility, separate allowances, calendar/working-day counting, approval and evidence requirements before implementing their request workflow. These must not deduct Annual balance.
+- [ ] Implement the Special Leave workflow after the design discussion: user chose Settings rules by leave type/country and per-occasion allowances for Marriage, Maternity and Paternity. Keep initial policy values unset for Admin configuration and usage independent of Annual/Sick. See `docs/SPECIAL_LEAVE_DESIGN.md`; no Special Leave schema or workflow is implemented yet.
 
 - [ ] Reconcile duplicate signup and operational profiles, start scheduling from November 2026, and set each person's allowance/current Annual remainder directly through Admin Edit Profile. Skip pre-November reconstruction and historical Annual requests; follow `docs/BACKFILL.md` for the opening-balance procedure.
 - [ ] Repair Docker/WSL or use another machine so `npm.cmd run backup:manual` can create a full Supabase SQL export.

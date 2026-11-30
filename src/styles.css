@@ -8989,7 +8989,8 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 }
 
 .scheduler-shell.hide-day-off-types .shift-cell.state-off:not(.empty) > * {
-  display: none;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .shift-cell:is(.state-off, .weekend, .vacation, .sick)::before,
