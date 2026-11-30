@@ -18,6 +18,13 @@ export function profileSchedulePlacement(state, profile) {
     ? profile.scheduleGroupDepartmentId : null;
 }
 
+// Display scope is separate from memberships and never grants access or lead eligibility.
+export function profileScheduleTeamIds(state, profile) {
+  if (Array.isArray(profile?.scheduleDisplayDepartmentIds)) return profile.scheduleDisplayDepartmentIds;
+  const placement=profileSchedulePlacement(state,profile);
+  return placement ? [placement] : profileTeamIds(state,profile);
+}
+
 export function derivedProfileTitle(state, profile) {
   const ids=new Set(profileTeamIds(state,profile));
   const names=state.departments.filter(d=>ids.has(d.id)).map(d=>d.name.toLowerCase().replace(/[^a-z]/g,''));

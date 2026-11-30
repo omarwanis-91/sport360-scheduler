@@ -4,10 +4,10 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
-- [ ] Apply `044_low_day_calendar_backdating.sql` and pass all five checks in `034_low_day_calendar_backdating_audit.sql` before merging the pending UI update. Verify Team → Alerts → replacement booking: eligible historical dates, dim disabled dates, hover/focus feedback, month navigation and coverage preview. Credit expiry is unchanged.
+- [ ] Apply migration 045 and pass all five audit 035 checks before merging the Scheduler display update. Verify Override Effects, clean profile headers/details, and placement in leaf/parent team filters, including a scoped Lead. Memberships and daily lead eligibility must stay intact.
+- [ ] Verify Team → Alerts → replacement booking: eligible historical dates, dim disabled dates, hover/focus feedback, month navigation and coverage preview. Migration 044 and audit 034 passed before PR #53 merged; credit expiry is unchanged.
 - [ ] Verify profile preview proportions, tiny country flags, background profile saves, collapsible Team department browsing, clear active tabs, negative Annual alerts and timed notifications after the UI follow-up releases.
 - [ ] Verify Analytics defaults to 1 November 2026 in month/quarter/year/custom views and CSV, with earlier history available only by explicit opt-in.
-- [ ] Investigate Abdelrahman Medhat's reported Annual balance reset after approval using the read-only incident query in `supabase/audit/033_abdelrahman_annual_balance_diagnosis.sql`. He has already been corrected manually; preserve that correction. Root cause remains unconfirmed pending the diagnosis result.
 - [ ] Set real profile locations, enter opening carry, and verify country scope and January charging using `docs/ANNUAL_CARRY_AND_COUNTRIES.md`. Migration 043 and audit 032 passed before PR #52.
 
 - [ ] Verify the centered editor and Manager-with-Lead boundaries in production. Migration 035 and all five audit 024 checks passed before merging PR #39.
@@ -57,6 +57,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 - [ ] Phase 6: split decisions into individual ADR files when the current log becomes difficult to scan.
 
 ## Recently Completed
+
+- [x] User set Abdelrahman Medhat's Annual investigation aside. The supplied report showed 12 → 11 after a one-day approval, then the manual 15 allowance / 5 carry / 2 remaining correction. Profile and ledger agreed; all seven function fingerprints matched the isolated test, which preserved an edited balance through approval. No live balance was changed; the missing earlier intended edit remains unproven.
 
 - [x] User confirmed migration 034 applied and all five audit 022 checks true on 2026-11-10, clearing the Analytics database gate for PR #37.
 

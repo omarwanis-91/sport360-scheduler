@@ -106,8 +106,14 @@ test('schedule placement moves a hybrid row across team groups while both Lead a
   expect(await groupFor(scheduleRow)).toBe('Field Team');
   for(const team of ['ops','support']) {
     await page.locator('#department-select').selectOption(team);
-    await expect(page.locator('.schedule-grid .shift-cell[data-profile-id="emp-005"][data-date="2026-11-12"]')).toHaveClass(/is-day-lead/);
+    await expect(scheduleRow).toHaveCount(0);
+    await expect(page.locator('.date-head[data-date="2026-11-12"]')).toHaveAccessibleName(/Lead: Layla/);
+    await page.locator('.date-head[data-date="2026-11-12"]').click();
+    await expect(page.locator('.coverage-person[data-profile-id="emp-005"]')).toHaveCount(0);
+    await page.locator('#close-drawer').click();
   }
+  await page.locator('#department-select').selectOption('field');
+  await expect(scheduleRow).toHaveCount(1);
   await openCombined('Rotations');
   const rotationRow=page.locator('.rotation-grid .employee-cell[data-rotation-person="emp-005"]');
   await expect(rotationRow).toHaveCount(1);
@@ -121,6 +127,10 @@ test('schedule placement moves a hybrid row across team groups while both Lead a
   await page.locator('#close-drawer').click();
   await openCombined('Scheduler');
   expect(await groupFor(scheduleRow)).toBe('Hybrid');
+  for(const team of ['ops','support']) {
+    await page.locator('#department-select').selectOption(team);
+    await expect(page.locator('.schedule-grid .shift-cell[data-profile-id="emp-005"][data-date="2026-11-12"]')).toHaveClass(/is-day-lead/);
+  }
   const after=await stored(page);
   const target=state=>state.profiles.find(p=>p.id==='emp-005');
   expect(target(after).departmentIds).toEqual(target(before).departmentIds);

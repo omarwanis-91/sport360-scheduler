@@ -3,7 +3,7 @@ import { seedState } from "./data.js";
 import { appConfig } from "./config.js";
 import { createSupabaseStore } from "./supabaseStore.js";
 import { annualYear, annualCharges, annualBalanceImpact, deductDemoAnnual, propagateDemoAnnualCarry } from "./annualBalances.mjs";
-import { assignableDepartments, derivedProfileTitle, isDepartmentContainer, profileSchedulePlacement, profileTeamIds } from "./profileStructure.mjs";
+import { assignableDepartments, derivedProfileTitle, isDepartmentContainer, profileSchedulePlacement, profileScheduleTeamIds, profileTeamIds } from "./profileStructure.mjs";
 import { analyticsRange, analyticsTrackingStart, resolveAnalyticsDays, aggregateAnalytics, analyticsCsv, analyticsPeople } from "./analyticsLogic.mjs";
 import { availableReplacementDates, bookDemoLowDay, cairoDate, canConfirmWorkedDay, clearDemoWorkedDay, confirmDemoLowDay, holidayAllocation, lowDayStatus, saveDemoHoliday, saveDemoHolidaySelection, workedDayCredit } from "./lowDays.mjs";
 import { renderAnalyticsDashboard, bindAnalyticsProbe } from "./analyticsView.mjs";
@@ -124,6 +124,7 @@ const ui = {
   schedulerEditMode: false,
   schedulerSort: "name-asc",
   hideDayOffTypes: false,
+  hideOverrideEffects: false,
   lowDayPerson: "",
   holidaySelection: null,
   schedulerLeadDrafts: [],
@@ -558,6 +559,11 @@ function departmentProfiles() {
     : profileDepartmentIds(profile).includes(ui.selectedDepartmentId));
 }
 
+function schedulerProfiles() {
+  const scope=new Set([ui.selectedDepartmentId,...descendantDepartmentIds(ui.selectedDepartmentId)]);
+  return departmentProfiles().filter(profile=>profileScheduleTeamIds(state,profile).some(id=>scope.has(id)));
+}
+
 function canEditPast() {
   return effectiveRole() === "admin";
 }
@@ -916,7 +922,7 @@ function audit(action, entityType, entityId, detail) {
 
 function profileName(profile, fallback = "Employee") {
   const flag = countryFlag(profile?.basedIn);
-  return `${escapeHtml(profile?.name || fallback)}${flag ? `<span class="profile-name-flag" aria-hidden="true" title="Based in ${countryLabel(profile.basedIn)}">${flag}</span>` : ""}${profile?.remainingVacationDays < 0 ? '<span class="annual-name-warning" aria-hidden="true" title="Negative Annual balance">!</span>' : ""}`;
+  return `${escapeHtml(profile?.name || fallback)}${flag ? `<span class="profile-name-flag" aria-hidden="true" title="Based in ${countryLabel(profile.basedIn)}">${flag}</span>` : ""}`;
 }
 
 function avatar(profile) {
@@ -1606,7 +1612,7 @@ function renderProfilePage() {
           <div>
             <span class="eyebrow">${profile.userId ? roleForProfile(profile) : "Unclaimed"}</span>
             <h2>${profileName(profile)}</h2>
-            <p>${profile.employeeId} - ${profile.email}</p>
+            <p>${escapeHtml(profile.email)}</p>
           </div>
         </article>
         <div class="detail-line"><span>Department</span><strong>${department?.name || "No department"}</strong></div>
@@ -1659,7 +1665,7 @@ function renderProfileHero(profile) {
       <div>
         <span class="eyebrow">${role}</span>
         <h2>${profileName(profile)}</h2>
-        <p>${profile.employeeId} - ${profile.title} - ${departmentSummary}</p>
+        <p>${escapeHtml(profile.title)} · ${escapeHtml(departmentSummary)}</p>
         <div class="profile-tags">
           <span>${role}</span>
           <span>${profile.userId ? "claimed" : "unclaimed"}</span>
@@ -1853,7 +1859,7 @@ function renderScheduler() {
   const dates = datesInRange();
   const [sortBy, direction] = ui.schedulerSort.split("-");
   const positions = ["manager", "lead", "artist"];
-  const profiles = departmentProfiles().sort((a, b) => {
+  const profiles = schedulerProfiles().sort((a, b) => {
     const positionOrder = positions.indexOf(normalizeHierarchyLevel(a.seniorityLevel)) - positions.indexOf(normalizeHierarchyLevel(b.seniorityLevel));
     const ascending = sortBy === "position" && positionOrder ? positionOrder : a.name.localeCompare(b.name);
     return direction === "desc" ? -ascending : ascending;
@@ -1896,6 +1902,7 @@ function renderScheduler() {
             <button class="ghost icon-button" id="zoom-in-range" aria-label="Zoom in" title="Zoom in" ${ui.rangeDays === 7 ? "disabled" : ""}>${icons.plus}</button>
           </div>
           <button type="button" class="ghost" id="toggle-day-off-type" aria-pressed="${ui.hideDayOffTypes}">${icons.eyeOff} Toggle Day Off Type</button>
+          <button type="button" class="ghost" id="toggle-override-effects" aria-pressed="${!ui.hideOverrideEffects}" title="Show or hide the red override outline and dot">${icons.eyeOff} Override Effects</button>
           ${!ui.holidaySelection && canManageDepartment(ui.selectedDepartmentId) ? ui.schedulerEditMode ? `
             <button class="primary" id="save-scheduler-edit" ${ui.schedulerLeadDrafts.length ? "" : "disabled"}>${icons.lead} Save</button>
             <button class="ghost" id="cancel-scheduler-edit">${icons.close} Cancel</button>
@@ -1907,7 +1914,7 @@ function renderScheduler() {
           </div>
         </div>
     </section>
-    <section class="scheduler-shell ${ui.holidaySelection ? "is-selecting-holiday" : ""} ${ui.hideDayOffTypes ? "hide-day-off-types" : ""}">
+    <section class="scheduler-shell ${ui.holidaySelection ? "is-selecting-holiday" : ""} ${ui.hideDayOffTypes ? "hide-day-off-types" : ""} ${ui.hideOverrideEffects ? "hide-override-effects" : ""}">
       <div class="schedule-grid ${schedulerRangeClass()} ${ui.schedulerEditMode ? "is-editing" : ""}" style="--days: ${dates.length}">
         ${renderSchedulerWeekBands(dates)}
         <div class="employee-head">
@@ -3766,7 +3773,7 @@ function renderHolidaySelectionBar() {
       <form id="holiday-date-range">
         <label>From<input type="date" name="startDate" value="${startDate}" required></label>
         <label>Through<input type="date" name="endDate" min="${startDate}" value="${endDate}" required></label>
-        <button class="ghost" type="submit" ${departmentProfiles().length ? "" : "disabled"}>Select Range</button>
+        <button class="ghost" type="submit" ${schedulerProfiles().length ? "" : "disabled"}>Select Range</button>
       </form>
       <div class="holiday-selection-actions">
         <output aria-live="polite">${cells.size} ${cells.size === 1 ? "shift" : "shifts"} selected</output>
@@ -3973,7 +3980,7 @@ function eventFormDrawer() {
 
 function coverageDrawer() {
   const department = byId(state.departments, ui.selectedDepartmentId);
-  const profiles = visibleProfiles().filter((profile) => profileDepartmentIds(profile).includes(ui.selectedDepartmentId));
+  const profiles = schedulerProfiles();
   const groups = coverageGroupsForDate(profiles, ui.drawer.date);
   const target = coverageTargetForDepartment(department);
   const events = scopedEvents(departmentScopeIds(department.id), ui.drawer.date, ui.drawer.date);
@@ -4101,12 +4108,11 @@ function personDrawer() {
   const isSoleAdminProfile = roleForProfile(profile) === "admin";
   const departmentSummary = profileDepartmentNames(profile).join(", ") || "Unassigned";
   const vacationRequests = vacationRequestsForProfile(profile.id).slice(0, 4);
-  const history = relatedAuditEntries((entry) => entry.entityId === profile.id || entry.detail.includes(profile.email) || entry.detail.includes(profile.name));
   return `
     <div class="drawer-stack">
       <div class="person-summary">
         <div class="avatar large">${avatar(profile)}</div>
-        <div><strong>${profileName(profile)}</strong><span>${profile.employeeId} · ${profile.title}</span></div>
+        <div><strong>${profileName(profile)}</strong><span>${escapeHtml(profile.title)}</span></div>
       </div>
       <div class="detail-line"><span>Departments</span><strong>${departmentSummary}</strong></div>
       <div class="detail-line"><span>Email</span><strong>${profile.email}</strong></div>
@@ -4134,7 +4140,6 @@ function personDrawer() {
           </button>
         `).join("") : `<p class="hint">No annual requests for this employee yet.</p>`}
       </div>
-      ${renderMiniActivity(history)}
     </div>
   `;
 }
@@ -4213,7 +4218,7 @@ function profileDrawer() {
               <option value="">Hybrid</option>
               ${teams.map(team=>`<option value="${team.id}" ${team.id===placement?"selected":""}>${escapeHtml(team.name)}</option>`).join("")}
             </select></label>
-            <p class="hint" id="profile-placement-hint">Chooses this person's group in combined schedules and rotations. Team memberships and lead coverage stay active.</p>
+            <p class="hint" id="profile-placement-hint">Chooses where this person appears in every Scheduler team view and their group in combined Rotations. Hybrid appears in each assigned team. Memberships and lead coverage stay active.</p>
           </div>` : ""}
           ${!editPosition && editTeams ? `<p class="hint">Position changes require management of all of this person’s teams.</p>` : ""}
         </section>
@@ -5116,6 +5121,11 @@ function bindEvents() {
     event.currentTarget.setAttribute("aria-pressed", String(ui.hideDayOffTypes));
     document.querySelector(".scheduler-shell").classList.toggle("hide-day-off-types", ui.hideDayOffTypes);
   });
+  document.querySelector("#toggle-override-effects")?.addEventListener("click",(event)=>{
+    ui.hideOverrideEffects=!ui.hideOverrideEffects;
+    event.currentTarget.setAttribute("aria-pressed",String(!ui.hideOverrideEffects));
+    document.querySelector(".scheduler-shell").classList.toggle("hide-override-effects",ui.hideOverrideEffects);
+  });
 
   document.querySelector("#department-select")?.addEventListener("change", (event) => {
     ui.selectedDepartmentId = event.target.value;
@@ -5875,7 +5885,7 @@ function enterHolidaySelection(batchId) {
   const profiles = batchId
     ? visibleProfiles().filter((profile) => selectedPeople.has(profile.id)
       || profileTeamIds(state, profile).some((id) => selectedTeams.has(id)))
-    : departmentProfiles();
+    : schedulerProfiles();
   ui.holidaySelection = {
     batchId, name: rows[0]?.name || "", startDate, endDate: rows.at(-1)?.date || startDate,
     days: entitlement?.days, expiryDays: entitlement?.expiryDays,
@@ -5931,12 +5941,12 @@ function bindHolidaySelection() {
   document.querySelector("#remove-holiday-selection-form")?.addEventListener("submit", (event) => void saveHolidaySelection(event, true));
   const selection = ui.holidaySelection;
   if (!selection) return;
-  const people = departmentProfiles().filter(profile=>countryEligible(profile,selection.eligibleCountries));
+  const people = schedulerProfiles().filter(profile=>countryEligible(profile,selection.eligibleCountries));
   document.querySelectorAll('[name="holidayCountry"]').forEach(input=>input.addEventListener("change",()=>{
     const fieldset=input.closest("fieldset");
     selection.eligibleCountries=[...fieldset.querySelectorAll("input:checked")].map(item=>item.value);
     selection.cells=new Set([...selection.cells].filter(key=>countryEligible(byId(state.profiles,key.split("/")[1]),selection.eligibleCountries)));
-    selection.profileIds=new Set([...selection.profileIds,...departmentProfiles().map(p=>p.id)].filter(id=>countryEligible(byId(state.profiles,id),selection.eligibleCountries)));
+    selection.profileIds=new Set([...selection.profileIds,...schedulerProfiles().map(p=>p.id)].filter(id=>countryEligible(byId(state.profiles,id),selection.eligibleCountries)));
     if(ui.drawer?.type === "holiday-selection" && !selection.cells.size) ui.drawer=null;
     renderWithScheduleScroll('[name="holidayCountry"]');
   }));

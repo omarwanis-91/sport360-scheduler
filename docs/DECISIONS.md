@@ -614,3 +614,12 @@ November 2026 is the beginning of recorded operational data. Default Analytics r
 **Status:** Accepted
 
 Replace the replacement-date dropdown with a month calendar. Eligible working dates are opaque and respond to hover and keyboard focus; ineligible dates are dim, disabled and receive no pointer interaction. Allow Admin and scoped Leads to record an eligible historical date within the credit's original reference-date-to-deadline window, including for an overdue unbooked credit. This supersedes the upcoming-only selection in D-068 without extending expiry. A date must remain strictly after the worked/holiday reference date. Already taken bookings retain their existing history protection.
+
+## D-079 - Quiet Scheduler and Consistent Placement
+
+**Date:** 2026-11-30
+**Status:** Accepted
+
+Make manual override outlines and dots independently switchable in Scheduler. Keep negative Annual warnings in Team Alerts and profile balances, removing the marker beside names. Omit internal employee codes from profile headers and Recent Activity from profile details, while retaining the separate audit page.
+
+Extend D-074's placement preference to every Scheduler team view. An explicit Motion Graphics placement hides the person's row in Video Edit, including for a viewer who cannot access Motion Graphics. Hybrid defaults to appearing in each assigned team and one Hybrid group in combined views. This is a display rule; actual memberships, permissions, individual Rotations, requests and lead eligibility remain unchanged. Return only a scoped display list and never a hidden department ID to restricted viewers.
