@@ -9251,3 +9251,17 @@ body:has(.profile-editor-modal) { overflow:hidden; }
     grid-column: auto;
   }
 }
+
+/* Location and signed Annual balances use the existing compact profile surfaces. */
+.country-flag { width:24px; height:16px; flex:none; border-radius:2px; box-shadow:0 0 0 1px #ffffff26; }
+.country-choices { display:flex; flex-wrap:wrap; gap:8px 16px; padding:12px; border:1px solid var(--border, #ffffff1a); border-radius:10px; }
+.country-choices legend { padding:0 5px; font-size:12px; color:var(--muted, #b2aeb8); }
+.country-choices label { display:flex; flex-direction:row; align-items:center; gap:7px; font-size:13px; cursor:pointer; }
+.country-choices input { width:15px; height:15px; margin:0; }
+.profile-country { display:inline-flex; gap:8px; align-items:center; font-size:12px; margin-top:8px; }
+.annual-negative { color:#dda2ab !important; font-weight:600; }
+.annual-history { margin-top:12px; padding:16px; overflow:auto; }
+.annual-history h3 { margin:0 0 12px; font-size:14px; }
+.annual-history table { width:100%; border-collapse:collapse; font-size:13px; }
+.annual-history th,.annual-history td { padding:10px 12px; text-align:right; border-bottom:1px solid #ffffff0b; white-space:nowrap; }
+.annual-history th:first-child { text-align:left; }

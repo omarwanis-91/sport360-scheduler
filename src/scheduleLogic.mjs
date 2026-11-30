@@ -1,3 +1,4 @@
+import { countryEligible } from "./countries.mjs";
 export function byId(collection = [], id) {
   return collection.find((item) => item.id === id);
 }
@@ -201,9 +202,9 @@ export function departmentLeadForDate(state, departmentId, dateIso, { useDailyOv
 }
 
 export function holidayAppliesToProfile(state, holiday, profileId) {
-  return holiday.organizationWide || (Array.isArray(holiday.profileIds)
-    ? holiday.profileIds.includes(profileId)
-    : profileDepartmentIds(byId(state.profiles, profileId)).some((id) => holiday.departmentIds.includes(id)));
+  if (Array.isArray(holiday.profileIds)) return holiday.profileIds.includes(profileId);
+  if (!holiday.batchId && !countryEligible(byId(state.profiles, profileId), holiday.eligibleCountries)) return false;
+  return holiday.organizationWide || profileDepartmentIds(byId(state.profiles, profileId)).some((id) => holiday.departmentIds.includes(id));
 }
 
 export function publicHolidayForProfile(state, profileId, dateIso) {

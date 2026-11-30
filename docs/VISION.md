@@ -55,7 +55,7 @@ Reads personal and directly assigned department schedules, rotations, profiles, 
 - Department coverage targets and warnings.
 - Versioned weekly rotations.
 - Daily manual overrides and exceptions.
-- Annual balances, automatic calendar-year renewal from each person's saved allowance, retained yearly records, and approval workflows.
+- Annual balances with signed carryover, automatic calendar-year renewal, explicitly chosen request balance years, retained yearly records, and approval workflows.
 - Profile, department, role, and membership management.
 - Activity/audit visibility.
 - Desktop-first responsive web UI.

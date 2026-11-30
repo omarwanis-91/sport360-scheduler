@@ -1,7 +1,8 @@
+import { countries, countryEligible, countryFlag, countryLabel } from "./countries.mjs";
 import { seedState } from "./data.js";
 import { appConfig } from "./config.js";
 import { createSupabaseStore } from "./supabaseStore.js";
-import { annualYear, annualBalanceImpact, deductDemoAnnual } from "./annualBalances.mjs";
+import { annualYear, annualCharges, annualBalanceImpact, deductDemoAnnual, propagateDemoAnnualCarry } from "./annualBalances.mjs";
 import { assignableDepartments, derivedProfileTitle, isDepartmentContainer, profileSchedulePlacement, profileTeamIds } from "./profileStructure.mjs";
 import { analyticsRange, resolveAnalyticsDays, aggregateAnalytics, analyticsCsv, analyticsPeople } from "./analyticsLogic.mjs";
 import { availableReplacementDates, bookDemoLowDay, cairoDate, canConfirmWorkedDay, clearDemoWorkedDay, confirmDemoLowDay, holidayAllocation, lowDayStatus, saveDemoHoliday, saveDemoHolidaySelection, workedDayCredit } from "./lowDays.mjs";
@@ -1585,7 +1586,8 @@ function renderProfilePage() {
           </div>
         </article>
         <div class="detail-line"><span>Department</span><strong>${department?.name || "No department"}</strong></div>
-        <div class="detail-line"><span>Annual</span><strong>${profile.remainingVacationDays} / ${profile.yearlyVacationDays}</strong></div>
+        <div class="detail-line"><span>Based in</span><strong class="profile-country">${countryFlag(profile.basedIn)}${countryLabel(profile.basedIn)}</strong></div>
+      <div class="detail-line"><span>Annual</span><strong class="${profile.remainingVacationDays < 0 ? "annual-negative" : ""}">${profile.remainingVacationDays} / ${profile.yearlyVacationDays+(profile.annualCarriedDays || 0)}${profile.remainingVacationDays < 0 ? " · Negative balance" : ""}</strong></div>
         <div class="detail-line"><span>Claiming</span><strong>${profile.userId ? "Account linked" : "Waiting"}</strong></div>
         </template>
         <section class="list-panel my-shifts">
@@ -1654,11 +1656,24 @@ function renderProfileQuickStats(profile) {
   const manualDays = monthDates.filter((date) => isManualOverrideSchedule(scheduleFor(profile.id, date))).length;
   return `
     <div class="profile-stat-grid">
-      <article><span>Annual</span><strong>${profile.remainingVacationDays}</strong><em>of ${profile.yearlyVacationDays}</em></article>
+      <article><span>Annual</span><strong class="${profile.remainingVacationDays < 0 ? "annual-negative" : ""}">${profile.remainingVacationDays}</strong><em>${profile.yearlyVacationDays} allowance + ${profile.annualCarriedDays || 0} carried</em></article>
       <article><span>Work days</span><strong>${workDays}</strong><em>${parseDate(monthStart).toLocaleDateString("en-US", { month: "short" })}</em></article>
       <article><span>Leave</span><strong>${leaveDays}</strong><em>${manualDays} manual</em></article>
     </div>
   `;
+}
+
+function countryChoices(name, selected, disabled = false, multiple = false) {
+  return `<fieldset class="country-choices" ${disabled ? "disabled" : ""}><legend>${multiple ? "Eligible countries" : "Based in"}</legend>
+    ${countries.map(([id,label]) => `<label><input type="${multiple ? "checkbox" : "radio"}" name="${name}" value="${id}" ${selected.includes(id) ? "checked" : ""} ${multiple ? "" : "required"}>${countryFlag(id)}<span>${label}</span></label>`).join("")}</fieldset>`;
+}
+
+function renderAnnualHistory(profile) {
+  const balances = (state.annualBalances || []).filter(b => b.profileId === profile.id).sort((a,b) => b.year-a.year);
+  if (!balances.length) return "";
+  return `<section class="annual-history list-panel"><h3>Annual balances</h3>
+    <table aria-label="Annual balances by year"><thead><tr><th>Year</th><th>Allowance</th><th>Carried in</th><th>Total entitlement</th><th>Days left</th></tr></thead>
+    <tbody>${balances.map(b => `<tr><th>${b.year}</th><td>${b.allowance}</td><td>${b.carried || 0}</td><td>${b.allowance+(b.carried || 0)}</td><td class="${b.remaining < 0 ? "annual-negative" : ""}">${b.remaining}${b.remaining < 0 ? " · Negative balance" : ""}</td></tr>`).join("")}</tbody></table></section>`;
 }
 
 function renderProfileInfoCards(profile, density = "regular") {
@@ -1677,7 +1692,7 @@ function renderProfileInfoCards(profile, density = "regular") {
       <article class="profile-info-card">
         <div class="profile-card-head"><span>Departments</span><em>${departmentSummary}</em></div>
         <strong>${profile.title}</strong>
-        <small>${profile.email}</small>
+        <small>${profile.email}</small><span class="profile-country">${countryFlag(profile.basedIn)}${countryLabel(profile.basedIn)}</span>
       </article>
       <article class="profile-info-card">
         <div class="profile-card-head"><span>Access</span><em>${profile.userId ? "linked" : "waiting"}</em></div>
@@ -1691,10 +1706,11 @@ function renderProfileInfoCards(profile, density = "regular") {
       </article>
       <article class="profile-info-card">
         <div class="profile-card-head"><span>Leave / PTO</span><em>${pendingRequests} pending</em></div>
-        <strong>${profile.remainingVacationDays} days left</strong>
+        <strong class="${profile.remainingVacationDays < 0 ? "annual-negative" : ""}">${profile.remainingVacationDays} days left${profile.remainingVacationDays < 0 ? " · Negative balance" : ""}</strong>
         <small>${requests.length ? `${requests.length} total requests visible.` : "No annual requests yet."}</small>
       </article>
     </section>
+    ${renderAnnualHistory(profile)}
   `;
 }
 
@@ -1930,7 +1946,7 @@ function renderDateHead(date, profiles) {
     : leads[0]?.profile ? `Lead: ${leads[0].profile.name.split(" ")[0]}` : leadInfo.label || "No lead";
   const holiday = holidayForDepartment(ui.selectedDepartmentId, date);
   const selected = ui.holidaySelection && profiles.length > 0
-    && profiles.every((profile) => ui.holidaySelection.cells.has(`${date}/${profile.id}`));
+    && profiles.filter(profile=>countryEligible(profile,ui.holidaySelection.eligibleCountries)).every((profile) => ui.holidaySelection.cells.has(`${date}/${profile.id}`));
   const action = ui.holidaySelection
     ? `data-holiday-date aria-pressed="${selected}" ${profiles.length ? "" : "disabled"}`
     : `data-open-drawer="${drawerType}" data-department-id="${leadDepartmentId}"`;
@@ -2002,7 +2018,7 @@ function renderShiftCell(profile, date) {
     : "calendar-day";
   const description = `${escapeHtml(profile.name)}, ${formatDate(date)}, ${escapeHtml(label)}`;
   const action = ui.holidaySelection
-    ? `data-holiday-cell aria-pressed="${ui.holidaySelection.cells.has(`${date}/${profile.id}`)}" aria-label="${description}, toggle public holiday"`
+    ? `${countryEligible(profile,ui.holidaySelection.eligibleCountries) ? "" : "disabled"} data-holiday-cell aria-pressed="${ui.holidaySelection.cells.has(`${date}/${profile.id}`)}" aria-label="${description}, toggle public holiday"`
     : `data-open-drawer="${drawerType}"${availabilityState === "state-off" ? ` aria-label="${description}"` : ""}`;
   return `
     <button class="shift-cell ${availabilityState} source-${sourceClass} ${pendingVacation ? "has-pending-vacation" : ""} ${isDayLead ? "is-day-lead" : ""} ${canAssignLead ? "can-assign-lead" : ""} ${isWeekStart(date) ? "week-start" : ""} ${visualId}" ${action} data-profile-id="${profile.id}" data-date="${date}" title="${description}">
@@ -3534,7 +3550,7 @@ function unevenHolidayAllocations(departments, profiles) {
   const alerts = [];
   for (const rows of holidayBatches().values()) {
     for (const team of teams) {
-      const people = profiles.filter((profile) => profileTeamIds(state, profile).includes(team.id));
+      const people = profiles.filter((profile) => profileTeamIds(state, profile).includes(team.id) && (rows[0].eligibleProfileIds ? rows[0].eligibleProfileIds.includes(profile.id) : countryEligible(profile,rows[0].eligibleCountries)));
       if (!rows.some((holiday) => people.some((profile) => holiday.profileIds.includes(profile.id)))) continue;
       const groups = new Map();
       for (const profile of people) {
@@ -3688,6 +3704,7 @@ function renderHolidaySelectionBar() {
       </div>
       <button type="button" class="ghost" data-open-drawer="holidays">Saved Holidays</button>
     </div>
+    ${countryChoices("holidayCountry", ui.holidaySelection.eligibleCountries || countries.map(([id])=>id), false, true)}
     <div class="holiday-selection-controls">
       <form id="holiday-date-range">
         <label>From<input type="date" name="startDate" value="${startDate}" required></label>
@@ -3746,6 +3763,7 @@ function holidaySelectionDrawer() {
   const days = selection.days ?? Math.max(1, ...allocations.map(({ daysOff }) => daysOff));
   return `<form class="drawer-form" id="save-holiday-selection-form">
     <label>Holiday name<input name="name" required maxlength="100" value="${escapeHtml(selection.name)}"></label>
+    ${countryChoices("holidayCountry", selection.eligibleCountries || countries.map(([id])=>id), false, true)}
     <div class="detail-line"><span>Selected shifts</span><strong>${selection.cells.size} across ${dates.size} ${dates.size === 1 ? "date" : "dates"}</strong></div>
     ${state.holidayEntitlementsEnabled ? `<label>Holiday days per person<input type="number" name="days" min="1" max="365" required value="${days}"></label>
       <p class="hint">Each person receives one Low Days credit per unallocated day. Use the credits by
@@ -3797,6 +3815,7 @@ function publicHolidayDrawer() {
   }
   return `<form class="drawer-form" id="public-holiday-form">
     <label>Holiday name<input name="name" maxlength="100" required value="${escapeHtml(holiday?.name || "")}"></label>
+    ${countryChoices("eligibleCountry", holiday?.eligibleCountries || countries.map(([id])=>id), false, true)}
     <label>Observed date<input name="date" type="date" required value="${holiday?.date || cairoDate()}"></label>
     <label>Schedule treatment<select name="treatment">
       <option value="off" ${holiday?.dayOff === false ? "" : "selected"}>Day off</option>
@@ -4036,7 +4055,8 @@ function personDrawer() {
       <div class="detail-line"><span>Email</span><strong>${profile.email}</strong></div>
       <div class="detail-line"><span>Hierarchy role</span><strong>${hierarchyLevelLabel(profile.seniorityLevel)}</strong></div>
       <div class="detail-line"><span>Role</span><strong>${profile.userId ? roleForProfile(profile) : "Unclaimed"}</strong></div>
-      <div class="detail-line"><span>Annual</span><strong>${profile.remainingVacationDays} / ${profile.yearlyVacationDays}</strong></div>
+      <div class="detail-line"><span>Based in</span><strong class="profile-country">${countryFlag(profile.basedIn)}${countryLabel(profile.basedIn)}</strong></div>
+      <div class="detail-line"><span>Annual</span><strong class="${profile.remainingVacationDays < 0 ? "annual-negative" : ""}">${profile.remainingVacationDays} / ${profile.yearlyVacationDays+(profile.annualCarriedDays || 0)}${profile.remainingVacationDays < 0 ? " · Negative balance" : ""}</strong></div>
       <div class="detail-line"><span>Account</span><strong>${profile.userId ? "Linked" : "Not linked"}</strong></div>
       <div class="claim-panel ${profile.userId ? "claimed" : "unclaimed"}">
         <strong>${profile.userId ? "Linked profile" : "Available for linking"}</strong>
@@ -4119,6 +4139,7 @@ function profileDrawer() {
               <label>Email<input name="email" type="email" required autocomplete="email" value="${escapeHtml(profile?.email || "")}" ${admin ? "" : "disabled"}></label>
             </div>
           </div>
+          ${countryChoices("basedIn", [profile?.basedIn], !admin)}
         </section>
         <section class="profile-editor-section" aria-labelledby="profile-team-title">
           <header><h3 id="profile-team-title">Team & position</h3></header>
@@ -4149,7 +4170,10 @@ function profileDrawer() {
         </section>
         <section class="profile-editor-section" aria-labelledby="profile-balance-title">
           <header><h3 id="profile-balance-title">${year} balance</h3><p>Available Annual days for ${year} only.</p></header>
-          <label class="profile-balance-card"><span>Annual days left<small>${year} remaining</small></span><input name="remainingVacationDays" aria-label="Annual days left" type="number" min="0" step="1" required value="${profile?.remainingVacationDays ?? profile?.yearlyVacationDays ?? 21}" ${admin ? "" : "disabled"}></label>
+          <label class="profile-balance-card"><span>Carried from ${year-1}<small>${year === 2026 ? "Opening carry · Admin entry" : "Calculated automatically"}</small></span><input name="annualCarriedDays" aria-label="Carried Annual days" type="number" step="1" required value="${profile?.annualCarriedDays || 0}" ${admin && year === 2026 ? "" : "readonly"}></label>
+          <p class="hint">Total entitlement <output id="annual-entitlement">${(profile?.yearlyVacationDays ?? 21)+(profile?.annualCarriedDays || 0)}</output> days. Days left includes carry and may be negative.</p>
+          <input type="hidden" name="expectedAnnualCarried" value="${profile?.annualCarriedDays || 0}">
+          <label class="profile-balance-card"><span>Annual days left<small>${year} remaining</small></span><input name="remainingVacationDays" aria-label="Annual days left" type="number" step="1" required value="${profile?.remainingVacationDays ?? profile?.yearlyVacationDays ?? 21}" ${admin ? "" : "disabled"}></label>
           <input type="hidden" name="annualBalanceYear" value="${year}">
           <input type="hidden" name="expectedAnnualAllowance" value="${profile?.yearlyVacationDays ?? 21}">
           <input type="hidden" name="expectedAnnualRemaining" value="${profile?.remainingVacationDays ?? 21}">
@@ -4270,6 +4294,8 @@ function requestDrawer() {
       ` : `<p class="hint">No profiles are available for annual requests with your role.</p>`}
       <label>Start date<input name="startDate" type="date" value="${startDate}" required></label>
       <label>End date<input name="endDate" type="date" value="${addDays(startDate, 1)}" required></label>
+      <label>Charge to year<select name="chargeYear">${Array.from(new Set([...(state.annualBalances || []).map(b=>b.year),annualYear(),annualYear()+1])).sort((a,b)=>b-a).map(year=>`<option value="${year}" ${year===annualYear()?"selected":""}>${year}</option>`).join("")}</select></label>
+      <p class="hint">All approved working days are deducted from the selected balance year, even when the leave dates are in another year.</p>
       <label>Reason<textarea name="reason" placeholder="Optional note"></textarea></label>
       <button class="primary wide" ${profiles.length ? "" : "disabled"}>Submit Request</button>
     </form>
@@ -4349,7 +4375,7 @@ function vacationImpactForRequest(request, profile) {
   const changedRows = rows.filter((row) => row.changesToVacation);
   const lowCoverageRows = rows.filter((row) => row.changesToVacation && row.target > 0 && row.availableAfter < row.target);
   const deductedDays = request.status === "pending" ? changedRows.length : request.deductedDays;
-  const recordedCharges = request.status !== "pending" && Object.keys(request.deductedDaysByYear || {}).length ? request.deductedDaysByYear : undefined;
+  const recordedCharges = request.status !== "pending" && Object.keys(request.deductedDaysByYear || {}).length ? request.deductedDaysByYear : annualCharges(changedRows.map(row=>row.date),request.chargeYear);
   const yearBalances = annualBalanceImpact(state, profile, changedRows.map(row => row.date), recordedCharges);
   if (request.status !== "pending") yearBalances.forEach(part => { part.after = part.before; });
   return {
@@ -4367,7 +4393,8 @@ function requestDetailDrawer() {
   const department = byId(state.departments, profile.departmentId);
   const impact = vacationImpactForRequest(request, profile);
   const approvable = request.status === "pending" && canManageProfileDepartment(profile);
-  const enoughBalance = impact.yearBalances.every(part => part.after !== null && part.after >= 0);
+  const enoughBalance = impact.yearBalances.every(part => part.after !== null);
+  const negativeBalance = impact.yearBalances.some(part => part.after < 0);
   const hasCoverageRisk = impact.lowCoverageRows.length > 0;
   const events = scopedEvents(profileTeamIds(state, profile), request.startDate, request.endDate);
   return `
@@ -4392,7 +4419,8 @@ function requestDetailDrawer() {
         <span><strong>-${part.days}</strong> scheduled work days</span>
         <span><strong>${part.after ?? "Review required"}</strong> ${request.status === "pending" ? "after decision" : "remaining"}</span>
       </div>`).join("")}
-      ${!enoughBalance ? `<p class="form-error">This request exceeds the employee's remaining annual balance.</p>` : ""}
+      ${!enoughBalance ? `<p class="form-error">The selected balance year is unavailable. Ask Admin to review it.</p>` : ""}
+      ${negativeBalance ? '<p class="annual-negative" role="status">Approval is allowed. This request leaves a negative Annual balance, flagged on the profile.</p>' : ""}
       ${hasCoverageRisk ? `<div class="approval-risk"><strong>${impact.lowCoverageRows.length} coverage risk${impact.lowCoverageRows.length === 1 ? "" : "s"}</strong><span>Approval drops available people below target on highlighted dates.</span></div>` : ""}
       <p class="hint">${escapeHtml(request.reason || "No reason provided.")}</p>
       ${events.length ? `<section class="drawer-stack" aria-labelledby="approval-events-title">
@@ -4915,6 +4943,17 @@ function bindProfileModal() {
   const modal=document.querySelector(".profile-editor-modal");
   if(!modal)return;
   const form=modal.querySelector("#profile-form");
+  const carry=form.elements.annualCarriedDays;
+  let priorCarry=Number(carry.value);
+  const updateEntitlement=()=>{ document.querySelector("#annual-entitlement").textContent=Number(form.elements.yearlyVacationDays.value)+Number(carry.value); };
+  carry.addEventListener("input",()=>{
+    if (!carry.validity.valid) return;
+    const value=Number(carry.value);
+    form.elements.remainingVacationDays.value=Number(form.elements.remainingVacationDays.value)+value-priorCarry;
+    priorCarry=value;
+    updateEntitlement();
+  });
+  form.elements.yearlyVacationDays.addEventListener("input",updateEntitlement);
   const placement=form.elements.scheduleGroupDepartmentId;
   const teamInputs=[...form.querySelectorAll('[name="departmentMembership"]')];
   if(placement) {
@@ -5730,10 +5769,12 @@ function applyAnnualBalanceResult(profile, result) {
   if (!result) return;
   const { request, balance } = result;
   state.vacationRequests = state.vacationRequests.map((item) => item.id === request.id ? request : item);
+  const previous=state.annualBalances?.find(item=>item.profileId===balance.profileId && item.year===balance.year);
+  const delta=balance.remaining-(previous?.remaining ?? balance.remaining);
   state.annualBalances = (state.annualBalances || []).filter((item) =>
     item.profileId !== balance.profileId || item.year !== balance.year);
   state.annualBalances.push(balance);
-  if (profile.annualBalanceYear === balance.year) profile.remainingVacationDays = balance.remaining;
+  propagateDemoAnnualCarry(state,profile,balance.year,delta);
 }
 
 async function confirmWorkedDay(event) {
@@ -5779,6 +5820,7 @@ function enterHolidaySelection(batchId) {
   ui.holidaySelection = {
     batchId, name: rows[0]?.name || "", startDate, endDate: rows.at(-1)?.date || startDate,
     days: entitlement?.days, expiryDays: entitlement?.expiryDays,
+    eligibleCountries: entitlement?.eligibleCountries || rows[0]?.eligibleCountries || countries.map(([id])=>id),
     profileIds: new Set(entitlement?.profileIds || (batchId ? profiles.map((profile) => profile.id) : [])),
     cells: new Set(rows.flatMap((holiday) => holiday.profileIds.map((id) => `${holiday.date}/${id}`)))
   };
@@ -5830,7 +5872,15 @@ function bindHolidaySelection() {
   document.querySelector("#remove-holiday-selection-form")?.addEventListener("submit", (event) => void saveHolidaySelection(event, true));
   const selection = ui.holidaySelection;
   if (!selection) return;
-  const people = departmentProfiles();
+  const people = departmentProfiles().filter(profile=>countryEligible(profile,selection.eligibleCountries));
+  document.querySelectorAll('[name="holidayCountry"]').forEach(input=>input.addEventListener("change",()=>{
+    const fieldset=input.closest("fieldset");
+    selection.eligibleCountries=[...fieldset.querySelectorAll("input:checked")].map(item=>item.value);
+    selection.cells=new Set([...selection.cells].filter(key=>countryEligible(byId(state.profiles,key.split("/")[1]),selection.eligibleCountries)));
+    selection.profileIds=new Set([...selection.profileIds,...departmentProfiles().map(p=>p.id)].filter(id=>countryEligible(byId(state.profiles,id),selection.eligibleCountries)));
+    if(ui.drawer?.type === "holiday-selection" && !selection.cells.size) ui.drawer=null;
+    renderWithScheduleScroll('[name="holidayCountry"]');
+  }));
   const review = document.querySelector("#save-holiday-selection-form");
   review?.elements.name.addEventListener("input", (event) => { selection.name = event.target.value; });
   review?.elements.days?.addEventListener("input", (event) => {
@@ -5857,6 +5907,7 @@ function bindHolidaySelection() {
   document.querySelectorAll("[data-holiday-date], [data-holiday-cell]").forEach((button) =>
     button.addEventListener("click", () => {
       const { date, profileId } = button.dataset;
+      if(profileId && !people.some(p=>p.id===profileId)) return;
       const keys = profileId ? [`${date}/${profileId}`] : people.map((profile) => `${date}/${profile.id}`);
       const remove = keys.every((key) => selection.cells.has(key));
       if (!remove) people.forEach(({ id }) => selection.profileIds.add(id));
@@ -5894,7 +5945,7 @@ async function saveHolidaySelection(event, remove) {
     pending: "Updating public holidays…", success: remove ? "Public holiday removed." : "Public holiday saved.",
     failure: "The public holiday could not be updated."
   }, async () => {
-    const payload = { batchId, name, cells, days, profileIds: [...(selection?.profileIds || [])] };
+    const payload = { batchId, name, cells, days, profileIds: [...(selection?.profileIds || [])], eligibleCountries:selection?.eligibleCountries };
     if (dataStore.mode === "demo") {
       const result = saveDemoHolidaySelection(state, payload, remove);
       state.publicHolidays = result.holidays;
@@ -5975,7 +6026,7 @@ async function saveHoliday(event, remove) {
   const form = new FormData(event.currentTarget);
   const organizationWide = form.get("scope") !== "teams";
   const holiday = {
-    id: ui.drawer.holidayId, name: String(form.get("name") || "").trim(), date: form.get("date"),
+    id: ui.drawer.holidayId, eligibleCountries:form.getAll("eligibleCountry"), name: String(form.get("name") || "").trim(), date: form.get("date"),
     dayOff: form.get("treatment") === "off", organizationWide,
     departmentIds: organizationWide ? [] : form.getAll("team")
   };
@@ -6170,20 +6221,19 @@ async function saveProfile(event) {
     photoRef: existing?.photoRef || form.get("photoRef") || "",
     yearlyVacationDays: hadProfileAdmin ? Number(form.get("yearlyVacationDays")) : existing.yearlyVacationDays,
     remainingVacationDays: hadProfileAdmin ? Number(form.get("remainingVacationDays")) : existing.remainingVacationDays,
+    basedIn: hadProfileAdmin ? form.get("basedIn") : existing.basedIn,
+    annualCarriedDays: hadProfileAdmin ? Number(form.get("annualCarriedDays")) : existing.annualCarriedDays || 0,
     annualBalanceYear: existing?.annualBalanceYear || annualYear(),
     userId: existing?.userId || null
   };
   if (hadProfileAdmin || dataStore.mode === "demo") profile.title=derivedProfileTitle(state,profile);
   const previousPhotoRef = existing?.photoRef || "";
   const annualExpectation = { expectedAnnualYear: Number(form.get("annualBalanceYear")),
-    expectedAnnualAllowance: Number(form.get("expectedAnnualAllowance")), expectedAnnualRemaining: Number(form.get("expectedAnnualRemaining")) };
+    expectedAnnualCarried: Number(form.get("expectedAnnualCarried")), expectedAnnualAllowance: Number(form.get("expectedAnnualAllowance")), expectedAnnualRemaining: Number(form.get("expectedAnnualRemaining")) };
   if (hadProfileAdmin && existing && dataStore.mode === "demo" && (
     annualExpectation.expectedAnnualYear !== annualYear() || annualExpectation.expectedAnnualYear !== existing.annualBalanceYear ||
-    annualExpectation.expectedAnnualAllowance !== existing.yearlyVacationDays || annualExpectation.expectedAnnualRemaining !== existing.remainingVacationDays
+    annualExpectation.expectedAnnualAllowance !== existing.yearlyVacationDays || annualExpectation.expectedAnnualRemaining !== existing.remainingVacationDays || annualExpectation.expectedAnnualCarried !== (existing.annualCarriedDays || 0)
   )) { notify("Annual balance changed. Refresh before editing so approved leave is preserved.", "error"); return; }
-  if (hadProfileAdmin && state.annualBalances?.some(b => b.profileId === profile.id && b.year > profile.annualBalanceYear && b.allowance - b.remaining > profile.yearlyVacationDays)) {
-    notify("Allowance cannot be lower than already approved future-year Annual.", "error"); return;
-  }
   await runMutation("profile-save", {
     pending: ui.pendingPhotoFile ? "Uploading photo and saving profile..." : "Saving profile...",
     success: existing ? "Profile saved." : "Profile created.",
@@ -6203,7 +6253,7 @@ async function saveProfile(event) {
         } else if (canEditOwnIdentity) await dataStore.updateOwnProfile(profile);
       } else if (existing) {
         const saved=await dataStore.updateProfile({ ...profile, ...annualExpectation },schedulePlacement);
-        if(saved)Object.assign(profile,{title:saved.title,employeeId:saved.employeeId});
+        if(saved)Object.assign(profile,saved,{departmentIds});
       }
       else {
         const saved=await dataStore.createProfile(profile,schedulePlacement);
@@ -6228,6 +6278,10 @@ async function saveProfile(event) {
     }
 
     if (hadProfileAdmin || canEditProfileHierarchy) profile.scheduleGroupDepartmentId=profileSchedulePlacement(state,profile);
+    if (dataStore.mode === "demo" && existing) {
+      const balance=state.annualBalances?.find(b=>b.profileId===profile.id && b.year===profile.annualBalanceYear);
+      if(balance) { const delta=profile.remainingVacationDays-balance.remaining; Object.assign(balance,{remaining:profile.remainingVacationDays,allowance:profile.yearlyVacationDays,carried:profile.annualCarriedDays}); propagateDemoAnnualCarry(state,profile,balance.year,delta); }
+    }
     if (existing) Object.assign(existing, profile);
     else state.profiles.push(profile);
     if (uploadedPhoto && previousPhotoRef && previousPhotoRef !== uploadedPhoto.reference) {
@@ -6239,6 +6293,7 @@ async function saveProfile(event) {
       audit(existing ? "profile.updated" : "profile.created", "profile", profile.id, profile.email);
     }
     await saveState();
+    if (dataStore.mode === "supabase") await reloadState({ preserveDepartment: true });
     ui.drawer = canViewProfile(profile) ? { type: "person", profileId: profile.id } : null;
     render();
   });
@@ -6507,7 +6562,7 @@ async function saveVacationRequest(event) {
     profileId: form.get("profileId"),
     startDate: form.get("startDate"),
     endDate: form.get("endDate"),
-    reason: form.get("reason"),
+    reason: form.get("reason"), chargeYear:Number(form.get("chargeYear")),
     status: "pending",
     requestedAt: new Date().toISOString(),
     decidedBy: null,
@@ -6557,7 +6612,7 @@ async function decideRequest(requestId, decision) {
     }
 
     const changedOverrides = [];
-    if (decision === "approved") request.deductedDaysByYear = deductDemoAnnual(state, profile, eligibleDates);
+    if (decision === "approved") request.deductedDaysByYear = deductDemoAnnual(state, profile, eligibleDates, request.chargeYear);
     request.status = decision;
     request.decidedBy = currentUser().id;
     request.decidedAt = new Date().toISOString();

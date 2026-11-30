@@ -580,3 +580,13 @@ Clear Override can reverse a worked shift and its unused credit together. Restor
 **Status:** Accepted
 
 Use Hybrid as the default group for people shared by multiple teams in a combined schedule. Allow an authorized profile editor to put their row in one assigned team’s group for capacity planning. Actual memberships continue to drive individual team access, lead coverage, and schedule calculations.
+
+
+## D-075 - Country Holiday Eligibility and Signed Annual Carry
+
+**Date:** 2026-11-30
+**Status:** Accepted; migration 043 and audit 032 required before client release
+
+Admin sets each profile's Based in using KSA, UAE or Egypt with flags. Holiday selection and entitlement review use selected eligible countries, preventing credits for people outside the holiday's country scope. All three countries means everyone; existing profiles remain unset until Admin supplies their actual location. Preserve saved allocation/roster snapshots and existing unrestricted holiday scope.
+
+Supersede D-064's no-carry and mandatory calendar-year charging rules. Admin enters opening 2025-to-2026 carry separately from allowance and reconciled remaining days. Automatically carry the full signed remainder into every following Cairo year with no cap or expiry. Retain advance reservations; repeating renewal must not duplicate carry. Requests explicitly select Charge to year, defaulting to the current Cairo year; January 2027 can charge 2026. Legacy requests retain their original allocation. Later earlier-year deductions and refunds adjust subsequent renewed carry, preventing duplicate availability. Permit negative remainders, visibly flag them on profiles, and retain non-negative allowance. Keep balance/location editing Admin-only and request decisions within existing scope.

@@ -637,6 +637,7 @@ test("admins can assign hierarchy roles and weekly or daily department leads", a
   await expect(page.getByRole("combobox", { name: "Position", exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Department role", exact: true })).toHaveCount(0);
   await page.getByRole("combobox", { name: "Position", exact: true }).selectOption("lead");
+  await page.locator('[name="basedIn"][value="EGY"]').check();
   await page.getByRole("button", { name: "Save Profile", exact: true }).click();
   await page.getByRole("button", { name: "Edit Profile", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Position", exact: true })).toHaveValue("lead");
@@ -752,6 +753,7 @@ test("profile title and multiple department memberships persist in the UI", asyn
 
   await expect(page.locator("[name=title], [name=employeeId]")).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Customer Support", exact: true }).check();
+  await page.locator('[name="basedIn"][value="EGY"]').check();
   await page.getByRole("button", { name: "Save Profile", exact: true }).click();
 
   await expect(page.getByText("SCH-001 · Manager", { exact: true })).toBeVisible();
@@ -792,6 +794,7 @@ test("unified Team workspace groups people as managers, leads, and artists", asy
   await page.getByRole("button", { name: "My Profile", exact: true }).click();
   await page.getByRole("button", { name: "Edit My Profile", exact: true }).click();
   await page.getByRole("checkbox", { name: "Customer Support", exact: true }).check();
+  await page.locator('[name="basedIn"][value="EGY"]').check();
   await page.getByRole("button", { name: "Save Profile", exact: true }).click();
 
   await page.getByRole("button", { name: "Team", exact: true }).click();

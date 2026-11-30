@@ -1,3 +1,4 @@
+import { countryEligible } from "./countries.mjs";
 import { addDays, datesBetween, holidayAppliesToProfile, publicHolidayForProfile, scheduleFor } from "./scheduleLogic.mjs";
 
 const cairoCalendar = new Intl.DateTimeFormat("en-CA", {
@@ -48,7 +49,7 @@ export function confirmDemoLowDay(state, { profileId, date, statusId, note }) {
   const request = prior?.statusId === "vacation" && state.vacationRequests.find((item) =>
     item.profileId === profileId && item.status === "approved" && item.deductedDays > 0
     && date >= item.startDate && date <= item.endDate && prior.note === `Vacation request ${item.id}`);
-  const year = Number(date.slice(0, 4));
+  const year = request?.chargeYear || Number(date.slice(0, 4));
   const charge = request?.deductedDaysByYear?.[year];
   const legacy = request && !Object.keys(request.deductedDaysByYear || {}).length;
   let refund;
@@ -78,9 +79,9 @@ export function clearDemoWorkedDay(state, credit) {
   let refund;
   if (credit.annualRequestId) {
     const request = state.vacationRequests.find((item) => item.id === credit.annualRequestId && item.status === "approved");
-    const year = Number(credit.workedDate.slice(0, 4));
+    const year = request?.chargeYear || Number(credit.workedDate.slice(0, 4));
     const balance = state.annualBalances?.find((item) => item.profileId === credit.profileId && item.year === year);
-    if (!request || !balance?.remaining) throw new Error("The original Annual request or its available balance could not be restored.");
+    if (!request || !balance) throw new Error("The original Annual request or its available balance could not be restored.");
     const charges = request.deductedDaysByYear || {};
     refund = { request: { ...request, deductedDays: request.deductedDays + 1,
       deductedDaysByYear: Object.keys(charges).length ? { ...charges, [year]: (charges[year] || 0) + 1 } : charges },
@@ -128,7 +129,7 @@ export function holidayAllocation(cells, profileIds, days) {
   return [...datesByPerson].map(([profileId, dates]) => ({ profileId, daysOff: dates.size, owed: Math.max(0, days - dates.size) }));
 }
 
-export function saveDemoHolidaySelection(state, { batchId, name, cells, days, profileIds }, remove) {
+export function saveDemoHolidaySelection(state, { batchId, name, cells, days, profileIds, eligibleCountries }, remove) {
   if (batchId && !state.publicHolidays.some((holiday) => holiday.batchId === batchId)) {
     throw new Error("This holiday is no longer available.");
   }
@@ -140,6 +141,8 @@ export function saveDemoHolidaySelection(state, { batchId, name, cells, days, pr
     if (priorCredits.some((credit) => credit.replacementDate)) throw new Error("This holiday has booked replacement days. Cancel upcoming bookings before removing it.");
     return { holidays: existing, batchId, entitlements, credits };
   }
+  profileIds = profileIds.filter(id => countryEligible(state.profiles.find(p => p.id === id), eligibleCountries));
+  if(cells.some(cell => !profileIds.includes(cell.profileId))) throw new Error("A selected person is not based in an eligible country.");
   const selectedByDate = new Map();
   for (const { profileId, date } of cells) {
     if (existing.some((holiday) => holiday.date === date && holiday.dayOff && holidayAppliesToProfile(state, holiday, profileId))) {
@@ -156,7 +159,7 @@ export function saveDemoHolidaySelection(state, { batchId, name, cells, days, pr
   const referenceDate = [...selectedByDate.keys()].sort().at(-1);
   const dueDate = addDays(referenceDate, expiryDays);
   if (days) {
-    entitlements.push({ batchId: batch, days, profileIds, expiryDays });
+    entitlements.push({ batchId: batch, days, profileIds, expiryDays, eligibleCountries });
     for (const { profileId, owed } of holidayAllocation(cells, profileIds, days)) {
       for (let number = 1; number <= owed; number++) {
         const prior = priorCredits.find((credit) => credit.profileId === profileId && credit.holidayCreditNumber === number);
@@ -171,9 +174,9 @@ export function saveDemoHolidaySelection(state, { batchId, name, cells, days, pr
       throw new Error("This change would remove a booked replacement day. Cancel the booking first.");
     }
   }
-  const saved = [...selectedByDate].map(([date, profileIds]) => ({
-    id: crypto.randomUUID(), batchId: batch, date, name, dayOff: true,
-    organizationWide: false, departmentIds: [], profileIds: [...profileIds]
+  const saved = [...selectedByDate].map(([date, selectedIds]) => ({
+    id: crypto.randomUUID(), batchId: batch, eligibleCountries, eligibleProfileIds: profileIds, date, name, dayOff: true,
+    organizationWide: false, departmentIds: [], profileIds: [...selectedIds]
   }));
   return { holidays: [...existing, ...saved].sort((first, second) => first.date.localeCompare(second.date)),
     batchId: batch, entitlements, credits };
