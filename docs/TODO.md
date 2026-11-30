@@ -4,7 +4,7 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
-- [ ] Apply migration 045 and pass all five audit 035 checks before merging the Scheduler display update. Verify Override Effects, clean profile headers/details, and placement in leaf/parent team filters, including a scoped Lead. Memberships and daily lead eligibility must stay intact.
+- [ ] Verify Override Effects, clean profile headers/details, and placement in leaf/parent team filters, including a scoped Lead, after PR #54 releases. User confirmed migration 045 and all five audit 035 checks passed; memberships and daily lead eligibility must stay intact.
 - [ ] Verify Team → Alerts → replacement booking: eligible historical dates, dim disabled dates, hover/focus feedback, month navigation and coverage preview. Migration 044 and audit 034 passed before PR #53 merged; credit expiry is unchanged.
 - [ ] Verify profile preview proportions, tiny country flags, background profile saves, collapsible Team department browsing, clear active tabs, negative Annual alerts and timed notifications after the UI follow-up releases.
 - [ ] Verify Analytics defaults to 1 November 2026 in month/quarter/year/custom views and CSV, with earlier history available only by explicit opt-in.

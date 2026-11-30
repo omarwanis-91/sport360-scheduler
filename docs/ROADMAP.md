@@ -128,7 +128,7 @@ Feature development normally freezes after Phase 3 while this production hardeni
 - ⏳ Verify profile preview sizing, inline country flags, background refresh, prominent Team navigation, negative balance alerts and animated notices after the UI follow-up releases.
 - ⏳ Verify the 1 November 2026 Analytics reporting floor and explicit Earlier history opt-in. The Annual diagnosis showed the recorded one-day deduction and correction; user set the investigation aside without a live-data change.
 - ✅ Migration 044 and all five audit 034 checks were confirmed before PR #53 merged. Verify the replacement calendar's historical dates and unchanged expiry in production.
-- ⏳ Apply migration 045 and pass all five audit 035 checks before releasing Scheduler placement filtering, the override-display toggle and quieter profile details. Verify restricted-view redaction and intact memberships/lead eligibility.
+- ✅ User confirmed migration 045 and all five audit 035 checks passed for PR #54. Scheduler placement filtering, the override-display toggle and quieter profile details are cleared for merge after CI passes; production display verification remains open.
 - ⏳ Deploy the role-scoped UI and verify Admin, Lead, and Employee boundaries in production.
 - ⏳ Complete the first real employee submission and Admin link-or-create round trip in production.
 - ⏳ Verify production auth redirects, backup/export procedure, migration log, audit retention, health checks, and rollback instructions.

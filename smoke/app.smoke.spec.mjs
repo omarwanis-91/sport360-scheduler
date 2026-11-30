@@ -757,7 +757,9 @@ test("profile title and multiple department memberships persist in the UI", asyn
   await page.locator('[name="basedIn"][value="EGY"]').check();
   await page.getByRole("button", { name: "Save Profile", exact: true }).click();
 
-  await expect(page.getByText("SCH-001 · Manager", { exact: true })).toBeVisible();
+  const profileDetails = page.getByRole("dialog", { name: "Employee Profile", exact: true });
+  await expect(profileDetails.locator(".person-summary > div:not(.avatar) > span")).toHaveText("Manager");
+  await expect(profileDetails).not.toContainText("SCH-001");
   await page.getByRole("button", { name: "Edit Profile", exact: true }).click();
   await expect(page.locator("#profile-title-preview")).toHaveText("Manager");
   await expect(page.getByRole("checkbox", { name: "Customer Support", exact: true })).toBeChecked();
