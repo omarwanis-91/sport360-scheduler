@@ -185,6 +185,7 @@ test("a saved holiday can be overridden for one shift and removed directly from 
 });
 
 test("the Scheduler can hide and restore day-off details while cells stay actionable", async ({ page }) => {
+  await page.emulateMedia({reducedMotion:"reduce"});
   await page.evaluate(() => {
     const key = "sport360-scheduler-state";
     const state = JSON.parse(localStorage.getItem(key));
@@ -217,10 +218,20 @@ test("the Scheduler can hide and restore day-off details while cells stay action
   await expect(annual.locator(".shift-label")).toBeVisible();
   const decoration = await annualDecoration();
   expect(decoration.hatch).toContain("repeating-linear-gradient");
+  const layout=()=>page.locator('.scheduler-shell').evaluate(shell=>{
+    const grid=shell.querySelector('.schedule-grid');
+    return {columns:getComputedStyle(grid).gridTemplateColumns,scrollWidth:shell.scrollWidth,scrollLeft:shell.scrollLeft,
+      cells:[...grid.querySelectorAll('.date-head,.shift-cell')].map(cell=>({width:cell.getBoundingClientRect().width,height:cell.getBoundingClientRect().height}))};
+  });
+  await page.locator('.scheduler-shell').evaluate(shell=>shell.scrollLeft=180);
+  const visibleLayout=await layout();
+  await page.screenshot({path:'test-results/day-off-layout-visible.png',animations:'disabled'});
   await toggle.press("Space");
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(toggle.locator("svg circle")).toHaveCount(0);
   await expect(toggle).toBeFocused();
+  expect(await layout()).toEqual(visibleLayout);
+  await page.screenshot({path:'test-results/day-off-layout-hidden.png',animations:'disabled'});
   for (const cell of offDays) {
     await expect(cell.locator(".shift-icon")).toBeHidden();
     await expect(cell.locator(".shift-label")).toBeHidden();
@@ -236,10 +247,24 @@ test("the Scheduler can hide and restore day-off details while cells stay action
   await expect(page.getByRole("dialog")).toContainText("Annual");
   await page.locator("#close-drawer").click();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  const afterDrawer=await layout();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(toggle.locator("svg circle")).toHaveCount(1);
   for (const cell of offDays) await expect(cell.locator(".shift-label")).toBeVisible();
+  expect(await layout()).toEqual(afterDrawer);
+  for(const zoom of ['50%','200%']) {
+    if(zoom==='50%')await page.getByRole('button',{name:'Zoom out',exact:true}).click();
+    else {
+      await page.getByRole('button',{name:'Zoom in',exact:true}).click();
+      await page.getByRole('button',{name:'Zoom in',exact:true}).click();
+    }
+    await expect(page.getByLabel('Schedule zoom level',{exact:true})).toHaveText(zoom);
+    await page.locator('.scheduler-shell').evaluate(shell=>shell.scrollLeft=100);
+    const before=await layout();
+    await toggle.click();expect(await layout()).toEqual(before);
+    await toggle.click();expect(await layout()).toEqual(before);
+  }
 });
 
 test("employees see their own Low Days and cannot manage holiday selections", async ({ page }) => {
