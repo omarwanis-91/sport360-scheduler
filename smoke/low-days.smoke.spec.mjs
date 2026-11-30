@@ -51,9 +51,9 @@ test("a worked day earns one credit and a booking can be cancelled without losin
   await expect(page.getByRole("tabpanel", { name: "Alerts" })).toContainText("No open or upcoming");
   await page.locator("#team-department-select").selectOption("ops");
   await page.getByRole("button", { name: /Manage replacement day for Omar/ }).click();
-  const picker = page.getByLabel("Replacement date");
-  await expect(picker.locator('option[value="2026-11-18"]')).toHaveCount(0);
-  await picker.selectOption("2026-11-11");
+  const picker = page.getByRole("region",{name:"Replacement date",exact:true});
+  await expect(picker.locator('[data-low-day-date="2026-11-18"]')).toBeDisabled();
+  await picker.locator('[data-low-day-date="2026-11-11"]').click();
   await expect(page.locator("#low-day-coverage")).toContainText("coverage:");
   await page.getByRole("button", { name: "Save Replacement Day" }).click();
   await expect(page.getByRole("tabpanel", { name: "Alerts" })).toContainText("Booked");

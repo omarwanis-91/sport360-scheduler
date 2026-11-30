@@ -3706,17 +3706,38 @@ function lowDayBookingDrawer() {
   if (!credit || !canManageLowDay(profile)) return '<p class="hint">This credit is unavailable.</p>';
   const dates = availableReplacementDates(state, credit);
   const status = lowDayStatus(credit);
+  const selected = ui.drawer.bookingDate ?? credit.replacementDate ?? "";
+  const first = addDays(credit.workedDate, 1);
+  const firstMonth = first.slice(0, 7), lastMonth = credit.dueDate.slice(0, 7);
+  const initial = (selected || (todayIso < first ? first : todayIso > credit.dueDate ? credit.dueDate : todayIso)).slice(0, 7);
+  const month = ui.drawer.bookingMonth || initial;
+  const monthStart = `${month}-01`;
+  const offset = weekdayIndex(monthStart);
+  const count = dateDiff(monthStart, `${addMonths(month, 1)}-01`);
+  const eligible = new Set(dates);
+  const dateLabel = (date) => parseDate(date).toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
   return `<form class="drawer-form" id="low-day-book-form">
     ${renderLowDayRow(credit)}
     <div class="detail-line"><span>Employee</span><strong>${profileName(profile)}</strong></div>
     <div class="detail-line"><span>Earned for</span><strong>${credit.holidayName ? "Holiday days owed"
       : credit.reason === "public_holiday" ? "Public holiday work" : "Working a day off"}</strong></div>
-    ${dates.length ? `<label>Replacement date<select name="date" required><option value="">Choose working day</option>
-      ${dates.map((date) => `<option value="${date}" ${date === (ui.drawer.bookingDate || credit.replacementDate) ? "selected" : ""}>${formatDay(date)} ${date}</option>`).join("")}
-    </select></label>
+    <input type="hidden" name="date" value="${escapeHtml(selected)}">
+    <section class="replacement-calendar" aria-label="Replacement date">
+      <header class="calendar-head"><strong aria-live="polite">${formatMonthYear(monthStart)}</strong><div class="calendar-nav">
+        <button type="button" class="icon-button" data-low-day-month="${addMonths(month,-1)}" aria-label="Previous replacement month" ${month <= firstMonth ? "disabled" : ""}>${icons.chevron}</button>
+        <button type="button" class="icon-button next" data-low-day-month="${addMonths(month,1)}" aria-label="Next replacement month" ${month >= lastMonth ? "disabled" : ""}>${icons.chevron}</button>
+      </div></header>
+      <div class="replacement-weekdays" aria-hidden="true">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=>`<span>${day}</span>`).join("")}</div>
+      <div class="replacement-date-grid">${Array.from({length:offset},()=>'<span aria-hidden="true"></span>').join("")}${Array.from({length:count},(_,index)=>{
+        const date=addDays(monthStart,index), enabled=eligible.has(date), chosen=date===selected;
+        return `<button type="button" class="replacement-day ${chosen ? "selected" : ""}" data-low-day-date="${date}" aria-label="${dateLabel(date)}" aria-pressed="${chosen}" ${date===todayIso ? 'aria-current="date"' : ""} ${!enabled || isMutationPending() ? "disabled" : ""}>${index+1}</button>`;
+      }).join("")}</div>
+      <p class="hint">Choose a bright working day. Dim dates are unavailable. Past dates within this credit’s window can be recorded.</p>
+    </section>
+    <output id="low-day-selected" aria-live="polite">${selected ? `Selected: ${dateLabel(selected)}` : "Choose a working day"}</output>
     <p class="hint" id="low-day-coverage" aria-live="polite"></p>
-    <button class="primary wide" ${isMutationPending() ? "disabled" : ""}>Save Replacement Day</button>` :
-      `<p class="hint">${status === "overdue" ? "The deadline has passed. This credit remains in the record for review." : status === "taken" ? "This replacement day has been taken." : "There are no eligible scheduled working days before the deadline."}</p>`}
+    ${status === "taken" ? '<p class="hint">This replacement day has been taken and remains in the history.</p>' : `<button class="primary wide" id="save-low-day-booking" ${isMutationPending() || !eligible.has(selected) ? "disabled" : ""}>Save Replacement Day</button>`}
+    ${!dates.length && status !== "taken" ? '<p class="hint">There are no eligible scheduled working days within this credit’s window.</p>' : ""}
     ${status === "booked" ? `<button type="button" class="ghost wide" id="cancel-low-day-booking" ${isMutationPending() ? "disabled" : ""}>Cancel Booking</button>` : ""}
   </form>`;
 }
@@ -6015,7 +6036,7 @@ async function saveLowDayExpiry(event) {
 }
 
 function bindLowDayCoverage() {
-  const picker = document.querySelector("#low-day-book-form select[name=date]");
+  const picker = document.querySelector("#low-day-book-form input[name=date]");
   const output = document.querySelector("#low-day-coverage");
   if (!picker || !output) return;
   const credit = byId(state.lowDayCredits, ui.drawer.creditId);
@@ -6037,12 +6058,36 @@ function bindLowDayCoverage() {
     output.textContent = changes.join(" · ");
   };
   picker.addEventListener("change", update);
+  document.querySelectorAll("[data-low-day-date]:not(:disabled)").forEach(button=>button.addEventListener("click",()=>{
+    if(isMutationPending()) return;
+    picker.value=button.dataset.lowDayDate;
+    ui.drawer.bookingDate=picker.value;
+    document.querySelectorAll("[data-low-day-date]").forEach(day=>{
+      const selected=day===button;
+      day.classList.toggle("selected",selected);
+      day.setAttribute("aria-pressed",String(selected));
+    });
+    document.querySelector("#low-day-selected").textContent=`Selected: ${parseDate(picker.value).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}`;
+    document.querySelector("#save-low-day-booking").disabled=false;
+    update();
+  }));
+  document.querySelectorAll("[data-low-day-month]").forEach(button=>button.addEventListener("click",()=>{
+    if(isMutationPending()) return;
+    const direction=button.getAttribute("aria-label");
+    ui.drawer.bookingMonth=button.dataset.lowDayMonth;
+    render();
+    document.querySelector(`.replacement-calendar button[aria-label="${direction}"]:not(:disabled)`)?.focus();
+  }));
   update();
 }
 
 async function saveLowDayBooking(date) {
   const credit = byId(state.lowDayCredits, ui.drawer.creditId);
   if (!credit || !canManageLowDay(byId(state.profiles, credit.profileId))) return;
+  if(date && !availableReplacementDates(state,credit).includes(date)) {
+    notify("Choose an eligible working day after the worked date and by the deadline.","error");
+    return;
+  }
   const leadAssignments = date ? assignedLeadDatesForProfile(credit.profileId, [date]) : [];
   ui.drawer.bookingDate = date;
   await runMutation("low-day-book", {

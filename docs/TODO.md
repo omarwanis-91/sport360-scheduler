@@ -4,7 +4,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
-- [ ] Verify profile preview proportions, tiny country flags, background profile saves, collapsible Team department browsing, clear active tabs, negative Annual alerts and timed notifications after the UI follow-up releases. No new migration is required.
+- [ ] Apply `044_low_day_calendar_backdating.sql` and pass all five checks in `034_low_day_calendar_backdating_audit.sql` before merging the pending UI update. Verify Team → Alerts → replacement booking: eligible historical dates, dim disabled dates, hover/focus feedback, month navigation and coverage preview. Credit expiry is unchanged.
+- [ ] Verify profile preview proportions, tiny country flags, background profile saves, collapsible Team department browsing, clear active tabs, negative Annual alerts and timed notifications after the UI follow-up releases.
 - [ ] Verify Analytics defaults to 1 November 2026 in month/quarter/year/custom views and CSV, with earlier history available only by explicit opt-in.
 - [ ] Investigate Abdelrahman Medhat's reported Annual balance reset after approval using the read-only incident query in `supabase/audit/033_abdelrahman_annual_balance_diagnosis.sql`. He has already been corrected manually; preserve that correction. Root cause remains unconfirmed pending the diagnosis result.
 - [ ] Set real profile locations, enter opening carry, and verify country scope and January charging using `docs/ANNUAL_CARRY_AND_COUNTRIES.md`. Migration 043 and audit 032 passed before PR #52.

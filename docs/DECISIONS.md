@@ -607,3 +607,10 @@ Keep profile saving on the current screen while refreshing server state. Workspa
 **Status:** Accepted
 
 November 2026 is the beginning of recorded operational data. Default Analytics ranges, totals, coverage, CSV and monthly charts start on 1 November 2026. Earlier history requires an explicit user toggle. Preserve older rotation templates because they can define shifts after the reporting start.
+
+## D-078 - Replacement Calendar and Historical Recording
+
+**Date:** 2026-11-30
+**Status:** Accepted
+
+Replace the replacement-date dropdown with a month calendar. Eligible working dates are opaque and respond to hover and keyboard focus; ineligible dates are dim, disabled and receive no pointer interaction. Allow Admin and scoped Leads to record an eligible historical date within the credit's original reference-date-to-deadline window, including for an overdue unbooked credit. This supersedes the upcoming-only selection in D-068 without extending expiry. A date must remain strictly after the worked/holiday reference date. Already taken bookings retain their existing history protection.
