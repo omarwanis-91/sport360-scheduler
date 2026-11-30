@@ -81,6 +81,7 @@ test('department parents nest correctly regardless of source order and folding p
     localStorage.setItem('sport360-scheduler-state', JSON.stringify(state));
   });
   await page.reload(); await openTeam(page);
+  await page.locator('.team-department-picker summary').click();
   const unit = page.locator('[data-team-tree-node="unit"]');
   await expect(unit.locator(':scope > ul > li')).toHaveCount(2);
   await expect(unit.getByRole('button', { name: /Video Edit/ })).toBeVisible();

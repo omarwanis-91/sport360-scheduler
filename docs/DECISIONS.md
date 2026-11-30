@@ -585,8 +585,32 @@ Use Hybrid as the default group for people shared by multiple teams in a combine
 ## D-075 - Country Holiday Eligibility and Signed Annual Carry
 
 **Date:** 2026-11-30
-**Status:** Accepted; migration 043 and audit 032 required before client release
+**Status:** Accepted; migration 043 and all five audit 032 checks confirmed before PR #52 merged on 2026-11-30
 
 Admin sets each profile's Based in using KSA, UAE or Egypt with flags. Holiday selection and entitlement review use selected eligible countries, preventing credits for people outside the holiday's country scope. All three countries means everyone; existing profiles remain unset until Admin supplies their actual location. Preserve saved allocation/roster snapshots and existing unrestricted holiday scope.
 
 Supersede D-064's no-carry and mandatory calendar-year charging rules. Admin enters opening 2025-to-2026 carry separately from allowance and reconciled remaining days. Automatically carry the full signed remainder into every following Cairo year with no cap or expiry. Retain advance reservations; repeating renewal must not duplicate carry. Requests explicitly select Charge to year, defaulting to the current Cairo year; January 2027 can charge 2026. Legacy requests retain their original allocation. Later earlier-year deductions and refunds adjust subsequent renewed carry, preventing duplicate availability. Permit negative remainders, visibly flag them on profiles, and retain non-negative allowance. Keep balance/location editing Admin-only and request decisions within existing scope.
+
+
+## D-076 - Clear Team Modes and Visible Annual Warnings
+
+**Date:** 2026-11-30
+**Status:** Accepted
+
+Team uses prominent icon tabs, an explicit Alerts heading and attention summary, and collapsible department browsing above the content instead of a fixed left rail. Preserve nested department relationships, keyboard tabs and existing scope. Include negative current and reserved future-year Annual balances in the Alerts count and list them by person/year, with links to profiles. Mark a negative active balance beside person names without reintroducing Annual day counts into Scheduler rows. Country flags are small supplemental markers beside visible names, with Egypt/UAE/KSA ordering in profile choices.
+
+Keep profile saving on the current screen while refreshing server state. Workspace notices should be readable, animate in once, remain briefly and animate out, with reduced-motion support and independent timers. These presentation changes do not add new leave rules or change permission boundaries.
+
+## D-077 - Analytics Opening Date
+
+**Date:** 2026-11-30
+**Status:** Accepted
+
+November 2026 is the beginning of recorded operational data. Default Analytics ranges, totals, coverage, CSV and monthly charts start on 1 November 2026. Earlier history requires an explicit user toggle. Preserve older rotation templates because they can define shifts after the reporting start.
+
+## D-078 - Replacement Calendar and Historical Recording
+
+**Date:** 2026-11-30
+**Status:** Accepted
+
+Replace the replacement-date dropdown with a month calendar. Eligible working dates are opaque and respond to hover and keyboard focus; ineligible dates are dim, disabled and receive no pointer interaction. Allow Admin and scoped Leads to record an eligible historical date within the credit's original reference-date-to-deadline window, including for an overdue unbooked credit. This supersedes the upcoming-only selection in D-068 without extending expiry. A date must remain strictly after the worked/holiday reference date. Already taken bookings retain their existing history protection.

@@ -70,11 +70,13 @@ test('approval preview and saved deductions split December and January, then pre
 });
 
 test('remote profile saves send the original balance, preserve stored values on rejection, and never fall back to unsafe writes',async({page})=>{
-  const url='https://annual-test.supabase.co';let saved=5,payload,fail=true;const writes=[];
+  const url='https://annual-test.supabase.co';let saved=5,payload,fail=true,releaseRefresh,refreshStarted=false;const writes=[];
+  const refreshGate=new Promise(resolve=>{releaseRefresh=resolve;});
   await page.route('**/runtime-config.js',r=>r.fulfill({contentType:'text/javascript',body:`window.__SPORT360_CONFIG__=${JSON.stringify({supabaseUrl:url,supabaseAnonKey:'test-key',demoMode:false})};`}));
   await page.evaluate(()=>localStorage.setItem('sport360-supabase-session',JSON.stringify({access_token:'test-access',refresh_token:'test-refresh',expires_at:Date.now()+3600000,user:{id:'admin-user',email:'admin@test'}})));
   await page.route(`${url}/rest/v1/**`,async r=>{
     const name=new URL(r.request().url()).pathname.split('/').at(-1);
+    if(name==='refresh_annual_balances' && saved===3 && !fail){refreshStarted=true;await refreshGate;}
     if(name==='get_profile_schedule_placements')return r.fulfill({json:{enabled:true,placements:[]}});
     if (r.request().method()!=='GET') writes.push(name);
     if (name==='save_admin_profile_details') {
@@ -94,7 +96,15 @@ test('remote profile saves send the original balance, preserve stored values on 
   await expect(page.getByLabel('Annual days left',{exact:true})).toHaveValue('5');fail=false;
   await page.locator('#dismiss-notice').click();
   await page.getByLabel('Annual days left',{exact:true}).fill('3');
-  await page.getByRole('button',{name:'Save Profile',exact:true}).click();await expect(page.locator('.app-notice.success')).toContainText('Profile saved');
+  await page.evaluate(()=>{window.profileSaveLoadingSeen=false;new MutationObserver(()=>{if(document.querySelector('#app .auth-shell h1')?.textContent==='Loading scheduler')window.profileSaveLoadingSeen=true;}).observe(document.querySelector('#app'),{childList:true,subtree:true});});
+  await page.getByRole('button',{name:'Save Profile',exact:true}).click();
+  await expect.poll(()=>refreshStarted).toBe(true);
+  await expect(page.locator('.profile-editor-modal')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Save Profile',exact:true})).toBeDisabled();
+  await expect(page.getByRole('heading',{name:'Loading scheduler',exact:true})).toHaveCount(0);
+  releaseRefresh();
+  await expect(page.locator('.app-notice.success')).toContainText('Profile saved');
+  expect(await page.evaluate(()=>window.profileSaveLoadingSeen)).toBe(false);
   await page.reload();await page.getByRole('button',{name:'Team',exact:true}).click();await page.locator('.hierarchy-person[data-profile-id="a"]').click();
   await expect(page.locator('.drawer')).toContainText('3 / 15');
   expect(writes.filter(name=>!['claim_profile_for_current_user','refresh_annual_balances','save_admin_profile_details','audit_log','list_profile_onboarding'].includes(name))).toEqual([]);

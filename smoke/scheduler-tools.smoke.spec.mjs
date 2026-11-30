@@ -158,23 +158,23 @@ test("a December replacement is date-specific and November can return to the wee
   await expect(shift(page, "emp-002", decemberDate)).toHaveClass(/vacation/);
 });
 
-test("success notices stack and each expires ten seconds after it appears", async ({ page }) => {
+test("success notices animate, stack and each expires six seconds after it appears", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-11T12:00:00Z") });
   await shift(page, "emp-001").click();
   await page.locator(".status-choice.morning > span").click();
   await button(page, "Save Daily Change").click();
   const notices = page.locator(".notice-toast.success");
   await expect(notices).toHaveCount(1);
-  await page.clock.fastForward(5000);
+  await page.clock.fastForward(2000);
   await shift(page, "emp-001").click();
   await button(page, "Clear Override").click();
   await expect(notices).toHaveCount(2);
   const [latest, previous] = await notices.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
   expect(latest).toBeGreaterThan(previous);
-  await page.clock.fastForward(5500);
+  await page.clock.fastForward(4500);
   await expect(notices).toHaveCount(1);
   await expect(notices).toContainText("Daily change cleared.");
-  await page.clock.fastForward(5200);
+  await page.clock.fastForward(2200);
   await expect(notices).toHaveCount(0);
 });
 

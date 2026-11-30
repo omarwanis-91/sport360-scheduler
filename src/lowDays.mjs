@@ -30,9 +30,8 @@ export function workedDayCredit(state, profileId, date) {
 
 export function availableReplacementDates(state, credit, today = cairoDate()) {
   const firstDay = addDays(credit.workedDate, 1);
-  const start = firstDay > today ? firstDay : today;
-  if (start > credit.dueDate || (credit.replacementDate && credit.replacementDate < today)) return [];
-  return datesBetween(start, credit.dueDate).filter((date) => {
+  if (firstDay > credit.dueDate || (credit.replacementDate && credit.replacementDate < today)) return [];
+  return datesBetween(firstDay, credit.dueDate).filter((date) => {
     if (date === credit.replacementDate) return true;
     if (publicHolidayForProfile(state, credit.profileId, date)) return false;
     if (workedDayCredit(state, credit.profileId, date)) return false;

@@ -80,7 +80,7 @@ for (const width of widths) {
     await expect(page.locator("[data-people-view]")).toHaveCount(4);
     await expect(page.getByRole("button", { name: "Default", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Tiles", exact: true })).toBeVisible();
-    await expect(page.locator(".team-department-rail")).toBeVisible();
+    await expect(page.locator(".team-department-picker")).toBeVisible();
     await expect(page.locator(".team-structure-panel")).toHaveCount(0);
     await expect(page.locator(".team-directory-panel")).toBeVisible();
 

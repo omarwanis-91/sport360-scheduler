@@ -48,12 +48,31 @@ test('team, month, quarter and year controls recalculate; monthly chart navigate
   await expect(page.locator('.analytics-people tbody tr')).toHaveCount(3);
   await expect(page.locator('.analytics-quality')).toContainText('100%');
   await page.locator('#analytics-period').selectOption('quarter');await expect(page.locator('.topbar')).toContainText('Q4 · 2026');
-  await page.locator('#analytics-period').selectOption('year');await expect(page.locator('.analytics-data tbody tr')).toHaveCount(365);
+  await page.locator('#analytics-period').selectOption('year');await expect(page.locator('.analytics-data tbody tr')).toHaveCount(61);
+  await page.locator('#analytics-earlier-history').click();
   await page.locator('[data-analytics-month="2026-10"]').click();await expect(page.locator('#analytics-month')).toHaveValue('10');
   await expect(page.locator('.analytics-staffing')).toContainText('No saved shifts');await expect(page.locator('.analytics-completeness')).toContainText('0%');
   await page.locator('#analytics-refresh').click();await expect(page.locator('.analytics-dashboard')).toBeVisible();await expect(page.locator('#analytics-month')).toHaveValue('10');
   await page.locator('#analytics-month').selectOption('01');await page.locator('#analytics-year').selectOption('2027');
   await expect(page.locator('.analytics-dashboard')).toBeVisible();await expect(page.locator('.analytics-monthly h2')).toContainText('2027');
+});
+
+test('November 2026 is the default tracking floor and older dates require an explicit opt-in',async({page})=>{
+  await open(page);
+  await page.locator('#analytics-period').selectOption('year');
+  await expect(page.locator('.analytics-tracking-note')).toContainText('Tracking begins 1 November 2026');
+  await expect(page.locator('[data-analytics-month]')).toHaveCount(2);
+  await expect(page.locator('#analytics-month option[value="10"]')).toHaveAttribute('disabled','');
+  await expect(page.locator('#analytics-year option[value="2025"]')).toHaveAttribute('disabled','');
+  await page.locator('#analytics-earlier-history').click();
+  await expect(page.locator('#analytics-earlier-history')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('[data-analytics-month]')).toHaveCount(12);
+  await page.locator('#analytics-period').selectOption('month');
+  await page.locator('#analytics-month').selectOption('10');
+  await expect(page.locator('#analytics-month')).toHaveValue('10');
+  await page.locator('#analytics-earlier-history').click();
+  await expect(page.locator('#analytics-month')).toHaveValue('11');
+  await expect(page.locator('[data-analytics-month]')).toHaveCount(2);
 });
 test('hierarchy filters and sorts the people table and limits the CSV rows',async({page})=>{
   await open(page);
@@ -186,7 +205,7 @@ test('remote RPC errors stay inside Analytics and Retry succeeds; in-year filter
   });
   await page.reload();await page.getByRole('button',{name:'Analytics',exact:true}).click();await expect(page.locator('.analytics-error')).toContainText('Analytics setup unavailable');
   fail=false;await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.locator('.analytics-dashboard')).toBeVisible();
-  await page.locator('#analytics-period').selectOption('year');await page.locator('[data-analytics-month="2026-10"]').click();expect(calls).toBe(2);
+  await page.locator('#analytics-period').selectOption('year');await page.locator('#analytics-earlier-history').click();await page.locator('[data-analytics-month="2026-10"]').click();expect(calls).toBe(2);
   expect(payloads[1]).toEqual({p_year:2026,p_department_id:null,p_direct_only:false});
 });
 test('late responses cannot replace the selected scope and Employee sends no Analytics request',async({page})=>{

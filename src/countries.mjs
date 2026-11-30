@@ -1,4 +1,4 @@
-export const countries = [['KSA', 'KSA'], ['UAE', 'UAE'], ['EGY', 'Egypt']];
+export const countries = [['EGY', 'Egypt'], ['UAE', 'UAE'], ['KSA', 'KSA']];
 export const countryEligible = (profile, eligible) => !eligible || countries.every(([id]) => eligible.includes(id)) || eligible.includes(profile?.basedIn);
 export const countryLabel = code => countries.find(([id]) => id === code)?.[1] || 'Not set';
 export function countryFlag(code) {
