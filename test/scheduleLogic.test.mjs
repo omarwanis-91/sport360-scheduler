@@ -6,6 +6,7 @@ import {
   applyRotationDrafts,
   rotationFutureVersions,
   annualEligibleDates,
+  holidayAppliesToProfile,
   datesBetween,
   departmentLeadForDate,
   isAnnualEligibleSchedule,
@@ -20,6 +21,18 @@ import {
 } from "../src/scheduleLogic.mjs";
 
 const rotationStatusIds = ["morning", "midday", "night", "weekend"];
+
+test('country-restricted legacy holidays and server-resolved rosters agree without widening scope',()=>{
+  const state={profiles:[{id:'uae',basedIn:'UAE'},{id:'egy',basedIn:'EGY'},{id:'unset'}]};
+  const holiday={organizationWide:true,eligibleCountries:['UAE']};
+  assert.equal(holidayAppliesToProfile(state,holiday,'uae'),true);
+  assert.equal(holidayAppliesToProfile(state,holiday,'egy'),false);
+  assert.equal(holidayAppliesToProfile(state,holiday,'unset'),false);
+  assert.equal(holidayAppliesToProfile(state,{...holiday,eligibleCountries:['UAE','KSA','EGY']},'unset'),true);
+  // Analytics may omit location but returns the already-authorized affected roster.
+  assert.equal(holidayAppliesToProfile(state,{organizationWide:true,profileIds:['uae']},'egy'),false);
+  assert.equal(holidayAppliesToProfile(state,{organizationWide:true,profileIds:['uae']},'uae'),true);
+});
 const defaultWeekPattern = ["morning", "morning", "morning", "morning", "morning", "weekend", "weekend"];
 
 test("future rotation review identifies blank Lead cutoffs and Apply onward preserves other people", () => {

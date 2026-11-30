@@ -122,8 +122,9 @@ Feature development normally freezes after Phase 3 while this production hardeni
 - ✅ Events, scoped Manager preview, and the Scheduler/Profile/Analytics UI fixes shipped in PR #42 after migration 037 and all five audit 026 checks passed.
 - ✅ Scheduler holiday selection, uneven allocation alerts, and worked leave shipped in PR #43 after migration 038 and all five audit 027 checks passed.
 - ✅ Daily lead selection, replacement prompts, and individual public holiday shift edits shipped in PR #44 after migration 039 and all five audit 028 checks passed.
-- ⏳ Apply migration 040 and verify audit 029 before releasing holiday entitlements, configurable Low Days expiry, and clearing worked shift overrides.
-- ⏳ Apply migration 042 and verify audit 031 before releasing the hybrid profile placement picker.
+- ✅ User confirmed migration 040 and audit 029 passed before merging PR #45.
+- ✅ User confirmed migration 042 and audit 031 passed before merging PR #51.
+- ⏳ Country-scoped holidays, signed Annual carry, chosen charging years and negative balance flags are prepared. Apply migration 043 and pass audit 032 before releasing the matching client; verify profile, holiday and approval flows afterward.
 - ⏳ Deploy the role-scoped UI and verify Admin, Lead, and Employee boundaries in production.
 - ⏳ Complete the first real employee submission and Admin link-or-create round trip in production.
 - ⏳ Verify production auth redirects, backup/export procedure, migration log, audit retention, health checks, and rollback instructions.

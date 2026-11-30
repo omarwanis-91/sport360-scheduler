@@ -4,13 +4,15 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Apply migration 043 and pass all five audit 032 checks before merging the country-holiday and Annual-carry client. Then set real profile locations, enter opening carry, and verify country scope, January charging and negative profile flags using `docs/ANNUAL_CARRY_AND_COUNTRIES.md`.
+
 - [ ] Verify the centered editor and Manager-with-Lead boundaries in production. Migration 035 and all five audit 024 checks passed before merging PR #39.
 - [ ] Verify holiday setup, worked-day confirmation, booking, and role-scoped Alerts in production. Migration 036 and all five audit 025 checks passed before merging PR #41.
 - [ ] Verify production Events, Manager preview, and Analytics readability. Migration 037 and audit 026 passed before merging PR #42.
 - [ ] Verify Scheduler holiday ranges, per-team alerts, and worked leave credits in production. Migration 038 and audit 027 passed before PR #43 merged.
 - [ ] Verify Scheduler holiday edits, removal, and daily lead replacement in production. Migration 039 and audit 028 passed before PR #44 merged.
-- [ ] Apply `040_holiday_entitlement_and_low_day_expiry.sql`, run audit 029, and verify that holiday shortfalls create credits and clearing a worked override restores the previous shift.
-- [ ] Apply `042_profile_schedule_placement.sql`, run audit 031, and verify grouping and dual-team lead coverage in Scheduler and Rotations.
+- [ ] Verify country-aware holiday shortfalls and worked-override reversal in production. Migration 040 and audit 029 were confirmed before PR #45.
+- [ ] Verify grouping and dual-team lead coverage in Scheduler and Rotations. Migration 042 and audit 031 were confirmed before PR #51.
 - [ ] Review the three confirmed pending onboarding submissions in Admin Team → Pending profiles and link each to the correct existing operational profile. Diagnosis is complete; avoid duplicate profiles and preserve their schedules/balances.
 
 - [ ] Verify production Analytics after PR #37 deployment: inspect Admin all-team/department views and Lead-only scope. Employees must have no Analytics access. Migration 034 and all five audit 022 rows are confirmed applied. See `docs/ANALYTICS.md`.

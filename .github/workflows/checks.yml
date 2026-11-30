@@ -36,6 +36,9 @@ jobs:
       - name: Verify Team structure, Low Days, and holidays in isolated PostgreSQL
         run: npm run test:structure-db
 
+      - name: Verify country holidays and signed Annual carry in isolated PostgreSQL
+        run: npm run test:carry-db
+
       - name: Build production bundle
         run: npm run build
         env:

@@ -223,15 +223,16 @@ function createRemoteStore(client) {
       this.prelaunchRestricted = false;
     },
     async createProfile(profile, schedulePlacement) {
-      const rpc=schedulePlacement===undefined?"create_admin_team_profile":"create_admin_team_profile_with_schedule_placement";
+      const rpc="create_admin_profile_details";
       const row=await client.rpc(rpc,{p_profile_id:profile.id,p_email:profile.email,p_full_name:profile.name,
         p_seniority_level:profile.seniorityLevel,p_department_ids:profile.departmentIds||[],p_photo_url:profile.photoRef||profile.photo||null,
         p_yearly_vacation_days:profile.yearlyVacationDays,p_remaining_vacation_days:profile.remainingVacationDays,
-        ...(schedulePlacement===undefined?{}:{p_schedule_department_id:schedulePlacement})});
+        p_schedule_department_id:schedulePlacement===undefined ? profile.scheduleGroupDepartmentId || null : schedulePlacement,
+        p_based_in:profile.basedIn,p_carried_days:profile.annualCarriedDays || 0});
       return row?{...fromDbProfile(row),departmentIds:profile.departmentIds||[]}:null;
     },
     async updateProfile(profile, schedulePlacement) {
-      const rpc=schedulePlacement===undefined?"save_admin_profile_annual":"save_admin_profile_with_schedule_placement";
+      const rpc="save_admin_profile_details";
       const row = await client.rpc(rpc, {
         p_profile_id: profile.id,
         p_employee_code: profile.employeeId,
@@ -247,7 +248,8 @@ function createRemoteStore(client) {
         p_expected_balance_year: profile.expectedAnnualYear ?? profile.annualBalanceYear,
         p_expected_allowance: profile.expectedAnnualAllowance ?? profile.yearlyVacationDays,
         p_expected_remaining: profile.expectedAnnualRemaining ?? profile.remainingVacationDays,
-        ...(schedulePlacement===undefined?{}:{p_schedule_department_id:schedulePlacement})
+        p_schedule_department_id:schedulePlacement===undefined ? profile.scheduleGroupDepartmentId || null : schedulePlacement,
+        p_based_in:profile.basedIn,p_carried_days:profile.annualCarriedDays || 0,p_expected_carried:profile.expectedAnnualCarried ?? 0
       });
       return row ? fromDbProfile(row) : null;
     },
@@ -329,17 +331,17 @@ function createRemoteStore(client) {
       return fromDbLowDayResult(await client.rpc("book_low_day", { p_credit: creditId, p_date: date }));
     },
     async savePublicHoliday(holiday, remove) {
-      const calendar = await client.rpc("save_public_holiday", {
+      const calendar = await client.rpc("save_country_public_holiday", {
         p_id: holiday.id || null, p_date: holiday.date || null, p_name: holiday.name || null,
-        p_department_ids: holiday.departmentIds || [], p_day_off: holiday.dayOff ?? null, p_delete: remove
+        p_department_ids: holiday.departmentIds || [], p_day_off: holiday.dayOff ?? null, p_delete: remove, p_countries:holiday.eligibleCountries || ["KSA","UAE","EGY"]
       });
       return fromDbLowDayCalendar(calendar, true);
     },
-    async saveHolidaySelection({ batchId, name, cells, days, profileIds }, remove) {
-      const calendar = await client.rpc(days == null ? "save_scheduler_holiday" : "save_entitled_scheduler_holiday", {
+    async saveHolidaySelection({ batchId, name, cells, days, profileIds, eligibleCountries }, remove) {
+      const calendar = await client.rpc("save_country_scheduler_holiday", {
         p_batch: batchId || null, p_name: name || null, p_delete: remove,
         p_cells: cells.map(({ profileId, date }) => ({ profile_id: profileId, day: date })),
-        ...(days == null ? {} : { p_days: days, p_profile_ids: profileIds })
+        p_days:days,p_profile_ids:profileIds,p_countries:eligibleCountries || ["KSA","UAE","EGY"]
       });
       return fromDbLowDayCalendar(calendar, true);
     },
@@ -888,7 +890,7 @@ async function loadRemoteState(client, session) {
     lowDaysEnabled,
     ...calendar,
     ...schedulerTools,
-    annualBalances: annualBalances.map(row => ({ profileId: row.profile_id, year: row.balance_year, allowance: row.allowance_days, remaining: row.remaining_days, source: row.source })),
+    annualBalances: annualBalances.map(row => ({ profileId: row.profile_id, year: row.balance_year, allowance: row.allowance_days, remaining: row.remaining_days, carried: row.carried_days || 0, source: row.source })),
     statuses: statuses.map(fromDbStatus),
     rotationVersions: rotations.map(fromDbRotation),
     scheduleOverrides: overrides.map(fromDbOverride),
@@ -992,6 +994,7 @@ function fromDbProfile(row) {
     yearlyVacationDays: row.yearly_vacation_days,
     remainingVacationDays: row.remaining_vacation_days,
     annualBalanceYear: row.annual_balance_year ?? annualYear(),
+    annualCarriedDays: row.annual_carried_days || 0, basedIn: row.based_in || null,
     userId: row.user_id
   };
 }
@@ -1085,7 +1088,7 @@ function fromDbLowDayResult(result) {
   return { credit: result.credit ? fromDbLowDayCredit(result.credit) : null, previousDate: result.previousDate,
     refund: balance ? { request: fromDbVacationRequest(result.refund.request),
       balance: { profileId: balance.profile_id, year: balance.balance_year, allowance: balance.allowance_days,
-        remaining: balance.remaining_days, source: balance.source } } : null,
+        remaining: balance.remaining_days, carried:balance.carried_days || 0, source: balance.source } } : null,
     override: result.override?.id ? fromDbOverride(result.override) : null,
     restoredOverride: result.restoredOverride?.id ? fromDbOverride(result.restoredOverride) : null };
 }
@@ -1134,7 +1137,7 @@ function fromDbVacationRequest(row) {
     decidedBy: row.decided_by,
     decidedAt: row.decided_at,
     deductedDays: row.deducted_days,
-    deductedDaysByYear: row.deducted_days_by_year || {}
+    deductedDaysByYear: row.deducted_days_by_year || {}, chargeYear:row.charge_year
   };
 }
 
@@ -1149,7 +1152,7 @@ function toDbVacationRequest(request) {
     requested_at: request.requestedAt,
     decided_by: request.decidedBy,
     decided_at: request.decidedAt,
-    deducted_days: request.deductedDays
+    deducted_days: request.deductedDays, charge_year:request.chargeYear ?? null
   };
 }
 
@@ -1158,7 +1161,7 @@ function toDbVacationDecision(request) {
     status: request.status,
     decided_by: request.decidedBy,
     decided_at: request.decidedAt,
-    deducted_days: request.deductedDays
+    deducted_days: request.deductedDays, charge_year:request.chargeYear ?? null
   };
 }
 

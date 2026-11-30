@@ -5,7 +5,7 @@ test.beforeEach(async({page})=>{
   await page.clock.install({time:new Date('2026-11-10T12:00:00Z')});
   await page.goto('/');
   await page.evaluate(async()=>{
-    const s=structuredClone((await import('/assets/data.js')).seedState);
+    const s=structuredClone((await import('/assets/data.js')).seedState);s.profiles.forEach(p=>p.basedIn='EGY');
     s.departments=[{id:'unit',name:'Video Unit'},{id:'ops',name:'Video Edit',parentDepartmentId:'unit'},{id:'support',name:'Motion Graphics',parentDepartmentId:'unit'}];
     s.profiles[1].seniorityLevel='manager';
     s.profiles[2].yearlyVacationDays=15;s.profiles[2].remainingVacationDays=5;
@@ -170,6 +170,7 @@ test('employee edits only own name and photo; containers are absent from person 
 
 test('new profiles have automatic titles and internal IDs',async({page})=>{
   await page.getByRole('button',{name:'Team',exact:true}).click();await page.getByRole('button',{name:'New Profile',exact:true}).click();
+  await page.locator('[name="basedIn"][value="EGY"]').check();
   await page.getByLabel('Name',{exact:true}).fill('New Artist');await page.getByLabel('Email',{exact:true}).fill('artist@example.test');
   await page.getByRole('checkbox',{name:'Video Edit',exact:true}).check();
   await page.getByRole('button',{name:'Create Profile',exact:true}).click();

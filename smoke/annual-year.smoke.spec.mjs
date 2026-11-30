@@ -4,7 +4,7 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install({ time:new Date('2026-12-31T21:58:00Z') });
   await page.goto('/');
   await page.evaluate(async () => {
-    const s=structuredClone((await import('/assets/data.js')).seedState);
+    const s=structuredClone((await import('/assets/data.js')).seedState);s.profiles.forEach(p=>p.basedIn='EGY');
     const p=s.profiles.find(p=>p.id==='emp-003');p.yearlyVacationDays=15;p.remainingVacationDays=5;
     s.rotationVersions.find(r=>r.profileId===p.id).pattern=Array(7).fill('morning');
     localStorage.setItem('sport360-scheduler-state',JSON.stringify(s));
@@ -24,16 +24,16 @@ test('open app renews at Cairo New Year and preserves requests, shifts and the p
   await expect.poll(async()=>(await state(page)).profiles.find(p=>p.id==='emp-003').annualBalanceYear).toBe(2027);
   const after=await state(page);
   await expect(page.locator('#department-select')).toHaveValue('support');
-  expect(after.profiles.find(p=>p.id==='emp-003').remainingVacationDays).toBe(15);
+  expect(after.profiles.find(p=>p.id==='emp-003').remainingVacationDays).toBe(20);
   expect(after.annualBalances.find(b=>b.profileId==='emp-003'&&b.year===2026).remaining).toBe(5);
   for(const key of ['vacationRequests','rotationVersions','scheduleOverrides']) expect(after[key]).toEqual(before[key]);
   await page.reload();await person(page);
-  await expect(page.locator('.drawer')).toContainText('15 / 15');
+  await expect(page.locator('.drawer')).toContainText('20 / 20');
   expect((await state(page)).auditLog.filter(a=>a.action==='annual.year_renewed'&&a.entityId==='emp-003')).toHaveLength(1);
   await page.locator('#close-drawer').click();await page.getByRole('button',{name:'Activity',exact:true}).click();
   await page.locator('[data-activity-filter="vacation"]').click();
   await expect(page.locator('.activity-item').filter({hasText:'Karim Adel'})).toContainText('Annual renewed');
-  await expect(page.locator('.activity-item').filter({hasText:'Karim Adel'})).toContainText('2027: 15/15 Annual days');
+  await expect(page.locator('.activity-item').filter({hasText:'Karim Adel'})).toContainText('2027: 20/15 Annual days');
 });
 test('a balance form opened before January cannot overwrite the renewed balance',async({page})=>{
   await person(page);await page.getByRole('button',{name:'Edit Profile',exact:true}).click();
@@ -43,7 +43,7 @@ test('a balance form opened before January cannot overwrite the renewed balance'
   await expect(page.locator('.app-notice.error')).toContainText('Annual balance changed');
   expect((await state(page)).profiles.find(p=>p.id==='emp-003').remainingVacationDays).toBe(5);
   await page.reload();await person(page);
-  await expect(page.locator('.drawer')).toContainText('15 / 15');
+  await expect(page.locator('.drawer')).toContainText('20 / 20');
 });
 test('approval preview and saved deductions split December and January, then preserve advance leave on renewal',async({page})=>{
   await page.evaluate(()=>{
@@ -65,7 +65,7 @@ test('approval preview and saved deductions split December and January, then pre
   const approved=await state(page),p=approved.profiles.find(p=>p.id==='emp-003');
   expect(p.remainingVacationDays).toBe(4);expect(approved.vacationRequests[0].deductedDaysByYear).toEqual({2026:1,2027:1});
   await page.clock.setSystemTime(new Date('2026-12-31T22:00:00Z'));await page.reload();
-  const renewed=await state(page);expect(renewed.profiles.find(p=>p.id==='emp-003').remainingVacationDays).toBe(14);
+  const renewed=await state(page);expect(renewed.profiles.find(p=>p.id==='emp-003').remainingVacationDays).toBe(18);
   expect(renewed.vacationRequests).toEqual(approved.vacationRequests);expect(renewed.scheduleOverrides).toEqual(approved.scheduleOverrides);
 });
 
@@ -77,12 +77,13 @@ test('remote profile saves send the original balance, preserve stored values on 
     const name=new URL(r.request().url()).pathname.split('/').at(-1);
     if(name==='get_profile_schedule_placements')return r.fulfill({json:{enabled:true,placements:[]}});
     if (r.request().method()!=='GET') writes.push(name);
-    if (name==='save_admin_profile_annual') {
+    if (name==='save_admin_profile_details') {
       payload=r.request().postDataJSON();
       if(fail)return r.fulfill({status:409,contentType:'application/json',body:JSON.stringify({message:'Annual balance changed. Refresh before editing so approved leave is preserved'})});
       saved=payload.p_remaining_vacation_days;
     }
-    const tables={departments:[{id:'ops',name:'Operations'}],employee_profiles:[{id:'a',user_id:'admin-user',department_id:'ops',employee_code:'A',full_name:'Person A',title:'Editor',email:'admin@test',yearly_vacation_days:15,remaining_vacation_days:saved,annual_balance_year:2026}],user_roles:[{user_id:'admin-user',role:'admin'}],annual_balance_years:[{profile_id:'a',balance_year:2026,allowance_days:15,remaining_days:saved,source:'opening'}]};
+    const tables={departments:[{id:'ops',name:'Operations'}],employee_profiles:[{id:'a',user_id:'admin-user',department_id:'ops',employee_code:'A',full_name:'Person A',title:'Editor',email:'admin@test',yearly_vacation_days:15,remaining_vacation_days:saved,annual_balance_year:2026,based_in:'EGY',annual_carried_days:0}],user_roles:[{user_id:'admin-user',role:'admin'}],annual_balance_years:[{profile_id:'a',balance_year:2026,allowance_days:15,remaining_days:saved,source:'opening'}]};
+    if(name==='save_admin_profile_details') return r.fulfill({json:tables.employee_profiles[0]});
     return r.fulfill({contentType:'application/json',body:JSON.stringify(tables[name]||[])});
   });await page.reload();
   await page.getByRole('button',{name:'Team',exact:true}).click();await page.locator('.hierarchy-person[data-profile-id="a"]').click();
@@ -96,5 +97,5 @@ test('remote profile saves send the original balance, preserve stored values on 
   await page.getByRole('button',{name:'Save Profile',exact:true}).click();await expect(page.locator('.app-notice.success')).toContainText('Profile saved');
   await page.reload();await page.getByRole('button',{name:'Team',exact:true}).click();await page.locator('.hierarchy-person[data-profile-id="a"]').click();
   await expect(page.locator('.drawer')).toContainText('3 / 15');
-  expect(writes.filter(name=>!['claim_profile_for_current_user','refresh_annual_balances','save_admin_profile_annual','audit_log','list_profile_onboarding'].includes(name))).toEqual([]);
+  expect(writes.filter(name=>!['claim_profile_for_current_user','refresh_annual_balances','save_admin_profile_details','audit_log','list_profile_onboarding'].includes(name))).toEqual([]);
 });
