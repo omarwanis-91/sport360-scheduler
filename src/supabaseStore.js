@@ -4,6 +4,7 @@ import { weeklyLeadPattern, applyExplicitLeadDays, applyRotationDrafts, rotation
 import { annualYear, syncDemoAnnualBalances } from "./annualBalances.mjs";
 import { normalizeDemoProfileStructure, profileTeamIds, derivedProfileTitle, isDepartmentContainer } from "./profileStructure.mjs";
 import { scopedAnalyticsState } from "./analyticsLogic.mjs";
+import { initializeDemoSpecialLeave } from "./specialLeave.mjs";
 
 const profilePhotoPrefix = "storage:profile-photos/";
 const onboardingPhotoPrefix = "storage:profile-onboarding-photos/";
@@ -43,6 +44,7 @@ function createLocalStore() {
       state.holidayEntitlements ||= [];
       state.scheduleEvents ||= [];
       state.eventsEnabled = true;
+      initializeDemoSpecialLeave(state);
       localStorage.setItem(storageKey, JSON.stringify(state));
       return state;
     },
@@ -372,6 +374,15 @@ function createRemoteStore(client) {
     },
     async updateVacationDecision(request, profile, overrides) {
       await client.rpc("decide_vacation_request", { p_request_id: request.id, p_decision: request.status });
+    },
+    async saveSpecialLeavePolicy(rule) {
+      return client.rpc("save_special_leave_policy",{p_type:rule.typeId,p_country:rule.country,p_days:rule.allowanceDays,p_counting:rule.countingMethod});
+    },
+    async submitSpecialLeave(input) {
+      return fromDbSpecialResult(await client.rpc("submit_special_leave_request",{p_profile:input.profileId,p_type:input.typeId,p_occasion:input.occasionDate,p_start:input.startDate,p_end:input.endDate,p_note:input.note}));
+    },
+    async decideSpecialLeave(requestId,decision) {
+      return fromDbSpecialResult(await client.rpc("decide_special_leave_request",{p_request:requestId,p_decision:decision}));
     },
     async upsertDailyLead(lead) {
       await client.upsert("department_daily_leads", toDbLead(lead), "department_id,lead_date");
@@ -872,6 +883,7 @@ async function loadRemoteState(client, session) {
     ? fromDbLowDayCalendar(await client.rpc("get_low_day_calendar"), currentRole?.role === "admin")
     : { publicHolidays: [], lowDayCredits: [] };
   const schedulerTools = lowDaysEnabled ? await readSchedulerTools(client) : {};
+  const specialLeave = await readSpecialLeave(client);
   if(currentRole?.role === "lead" && currentProfile?.seniorityLevel === "manager") {
     const permissions=await client.rpc("get_profile_structure_permissions");
     mappedProfiles.forEach(profile=>{const entry=(permissions||[]).find(row=>row.profile_id===profile.id);profile.structurePermissions={teams:entry?.can_edit_teams===true,position:entry?.can_edit_position===true};});
@@ -892,6 +904,7 @@ async function loadRemoteState(client, session) {
     lowDaysEnabled,
     ...calendar,
     ...schedulerTools,
+    specialLeave,
     annualBalances: annualBalances.map(row => ({ profileId: row.profile_id, year: row.balance_year, allowance: row.allowance_days, remaining: row.remaining_days, carried: row.carried_days || 0, source: row.source })),
     statuses: statuses.map(fromDbStatus),
     rotationVersions: rotations.map(fromDbRotation),
@@ -1083,6 +1096,20 @@ async function readSchedulePlacements(client) {
     if (/schema cache|could not find the function/i.test(error.message)) return null;
     throw error;
   }
+}
+
+async function readSpecialLeave(client) {
+  try {
+    const result=await client.rpc("get_special_leave");
+    return result?.enabled===true?result:{enabled:false,policies:[],occasions:[],requests:[]};
+  } catch(error) {
+    if(/schema cache|could not find the function/i.test(error.message))return {enabled:false,policies:[],occasions:[],requests:[]};
+    throw error;
+  }
+}
+
+function fromDbSpecialResult(result) {
+  return {...result,overrides:(result.overrides||[]).map(fromDbOverride)};
 }
 
 function fromDbLowDayResult(result) {

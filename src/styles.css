@@ -9338,3 +9338,55 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 .scheduler-shell.hide-override-effects .shift-cell.source-override small::after { display:none; }
 :is(#toggle-day-off-type,#toggle-override-effects)[aria-pressed="false"] { color:var(--muted); }
 .scheduler-toolbar :is(#toggle-day-off-type,#toggle-override-effects) { line-height:1; }
+
+/* Special Leave stays distinct from Annual and Sick, with the same readable off-day treatment. */
+.special_marriage { --status-rgb:179 145 198; --status-accent:#b391c6; }
+.special_maternity { --status-rgb:193 144 170; --status-accent:#c190aa; }
+.special_paternity { --status-rgb:135 163 195; --status-accent:#87a3c3; }
+.schedule-grid .shift-cell:is(.special_marriage,.special_maternity,.special_paternity) { opacity:.95; border-color:rgb(var(--status-rgb) / .42); }
+.schedule-grid .shift-cell:is(.special_marriage,.special_maternity,.special_paternity) :is(.shift-icon,.shift-label,small) { opacity:.84; filter:none; }
+.month-day:is(.special_marriage,.special_maternity,.special_paternity),
+.my-shifts .request-row:is(.special_marriage,.special_maternity,.special_paternity) {
+  opacity:.95; filter:none; color:var(--text);
+  background:repeating-linear-gradient(135deg,transparent 0 8px,rgb(var(--status-rgb) / .06) 8px 10px,transparent 10px 18px),rgb(var(--status-rgb) / .035);
+  border-color:rgb(var(--status-rgb) / .42);
+  box-shadow:inset 2px 0 var(--status-accent),inset 5px 0 12px -7px var(--status-accent);
+}
+.month-day:is(.special_marriage,.special_maternity,.special_paternity) svg { color:var(--status-accent); }
+.special-policy-types { display:grid; gap:24px; margin-top:22px; }
+#settings-special-panel,.special-occasion-panel { padding:20px; }
+.special-occasion-panel h2 { margin-top:0; }
+.list-panel[aria-label="Special Leave requests"] { padding:12px; }
+.special-policy-types > section + section { border-top:1px solid var(--line); padding-top:20px; }
+.special-policy-types h3 { margin:0 0 12px; font-size:16px; }
+.special-policy-countries { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.special-policy-form { display:grid; gap:12px; min-width:0; padding:16px; border:1px solid var(--line); border-radius:10px; }
+.special-policy-form h4 { display:flex; align-items:center; gap:8px; margin:0 0 4px; font-size:14px; }
+.special-policy-form label { display:grid; gap:6px; font-size:12px; color:var(--muted); }
+.special-policy-form .checkbox-row { display:flex; align-items:center; gap:8px; }
+.special-policy-form .checkbox-row input { width:16px; height:16px; margin:0; accent-color:var(--red); }
+.special-policy-form button { margin-top:2px; }
+.special-occasion-panel { margin-bottom:16px; }
+.special-occasion-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr)); gap:12px; margin-top:14px; }
+.special-occasion-card { display:grid; gap:8px; padding:14px; border:1px solid var(--line); border-radius:9px; }
+.special-occasion-card strong { font-size:13px; }
+.special-occasion-card > span,.special-occasion-card small { color:var(--muted); font-size:12px; font-weight:400; }
+.special-occasion-card b { font-size:22px; font-variant-numeric:tabular-nums; }
+.special-request-fields { display:grid; gap:14px; min-width:0; border:0; padding:0; margin:0; }
+.special-impact { padding:14px; border:1px solid var(--line); border-radius:10px; }
+.special-impact.has-error { border-color:var(--red-border); }
+.special-impact-numbers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.special-impact-numbers span { display:grid; gap:7px; font-size:11px; color:var(--muted); }
+.special-impact-numbers b { font-size:22px; color:var(--text); font-variant-numeric:tabular-nums; }
+.special-impact p:last-child { margin-bottom:0; }
+.special-request-note { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.6; padding:12px; background:rgba(255,255,255,.025); border-radius:8px; }
+.special-coverage { margin-top:20px; border-top:1px solid var(--line); padding-top:16px; }
+.special-coverage summary { cursor:pointer; font-size:13px; }
+.special-coverage h3 { font-size:13px; margin:16px 0 8px; }
+.special-coverage p { margin:6px 0; }
+.profile-special-leave { margin:16px 0; padding:16px; }
+.profile-special-leave .section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.profile-special-leave h2 { font-size:16px; margin:0; }
+.analytics-dot.special { background:#b391c6; }
+.analytics-month-column .special { background:linear-gradient(#b391c6,#766087); color:#b391c6; box-shadow:0 -2px 8px rgb(179 145 198 / var(--glow,0)); }
+@media(max-width:800px) { .special-policy-countries { grid-template-columns:1fr; }.special-impact-numbers { grid-template-columns:repeat(2,minmax(0,1fr)); } }

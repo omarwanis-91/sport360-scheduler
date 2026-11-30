@@ -15,6 +15,7 @@ There is no frontend framework or bundler. A dependency-free Node build copies t
 | `src/styles.css` | Full visual system and responsive layout. |
 | `src/supabaseStore.js` | Supabase REST/Auth client and persistence adapter. |
 | `src/annualBalances.mjs` | Cairo year calculation, per-year approval preview, and isolated demo renewal/deductions. |
+| `src/specialLeave.mjs` and `src/specialLeaveView.mjs` | Special Leave rules, occasion previews, isolated local workflow, policy forms and request presentation. Production writes use protected RPCs. |
 | `src/analyticsLogic.mjs` | Saved-schedule resolution using the Scheduler's pure helpers, scoped demo snapshots, aggregation, and safe CSV export. |
 | `src/analyticsView.mjs` | Native SVG Analytics charts, exact-value inspection, accessible data tables, and dashboard layout. |
 | `src/data.js` | Seed/demo state and initial domain data. |
@@ -251,3 +252,8 @@ Prefer incremental modularization over a framework rewrite. Extract a module onl
 ## Transient feedback
 
 Workspace success, info and warning notices expire after six seconds; error notices expire after eight seconds. Up to four notices stack at the bottom right with larger text and padding, a one-time slide/fade entrance, and a short exit. Rendering another view does not replay an existing notice’s entrance. Close buttons remain available. Authentication feedback and in-progress mutation feedback remain available for their existing workflows. Reduced-motion users receive the same feedback and expiry without animation.
+
+
+## Special Leave
+
+Migration 046 adds private policy, occasion, request and request-day snapshot tables. Authenticated `get_special_leave` reads own/managed occasions; Admin-only policy writes and scoped submission/decision RPCs enforce permissions, counting and quotas. Profile/occasion locks serialize requests and approvals; reserved status and override triggers protect typed daily exceptions. Approved usage is derived from separate request records. Cancellation restores prior overrides atomically, never touching Annual or Sick. The client renders Settings policies, Requests tabs, profile summaries, schedule labels, lead replacement and Analytics. Missing read RPC hides this workflow until schema activation. See `docs/SPECIAL_LEAVE_DESIGN.md` and audit 036 for release checks.

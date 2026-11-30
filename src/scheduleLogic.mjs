@@ -222,7 +222,7 @@ export function scheduleFor(state, profileId, dateIso) {
   const confirmedWork = state.lowDayCredits?.some((credit) =>
     credit.reason !== "holiday_shortfall" && credit.profileId === profileId && credit.workedDate === dateIso);
   const holiday = publicHolidayForProfile(state, profileId, dateIso);
-  const protectedOverride = ["vacation", "sick", "low_day"].includes(override?.statusId);
+  const protectedOverride = override?.statusId === "low_day" || byId(state.statuses,override?.statusId)?.kind === "leave";
 
   if (holiday?.dayOff && (!override || (holiday.batchId && !protectedOverride && !confirmedWork && override.holidayOverrideBatchId !== holiday.batchId))) {
     return { id: "public_holiday", label: "Public Holiday", holidayName: holiday.name, kind: "off", color: "#7edc98",

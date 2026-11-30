@@ -39,6 +39,9 @@ jobs:
       - name: Verify country holidays and signed Annual carry in isolated PostgreSQL
         run: npm run test:carry-db
 
+      - name: Verify Special Leave workflow and balance isolation
+        run: npm run test:special-db
+
       - name: Build production bundle
         run: npm run build
         env:

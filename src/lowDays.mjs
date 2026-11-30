@@ -18,6 +18,7 @@ export function lowDayStatus(credit, today = cairoDate()) {
 export function canConfirmWorkedDay(state, profileId, date, today = cairoDate()) {
   if (date > today || workedDayCredit(state, profileId, date)) return false;
   const shift = scheduleFor(state, profileId, date);
+  if(shift.kind==='leave'&&!['vacation','sick'].includes(shift.id))return false;
   if (shift.id === "low_day") return false;
   return ["weekend", "vacation", "sick"].includes(shift.id) || shift.rotationStatus?.id === "weekend"
     || Boolean(publicHolidayForProfile(state, profileId, date));

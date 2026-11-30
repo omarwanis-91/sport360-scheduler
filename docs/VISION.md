@@ -16,6 +16,7 @@ Build a dark, compact, Supabase-backed workforce scheduler that supports:
 - Weekly rotation patterns with effective dates and preserved history.
 - Daily schedule overrides and exceptions.
 - Annual requests, approval, balance deduction, and schedule impact.
+- Marriage, Maternity and Paternity requests with country-specific, per-occasion allowances independent of Annual and Sick.
 - Public holidays, replacement days for confirmed work on a day off, and deadline alerts.
 - Team and organization events visible on the schedule and during Annual review.
 - Personal and employee calendar views.

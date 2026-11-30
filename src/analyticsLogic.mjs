@@ -1,3 +1,4 @@
+import {specialLeaveTypes,isSpecialLeave} from './specialLeave.mjs';
 import { datesBetween, parseDate, scheduleFor, departmentLeadForDate, holidayAppliesToProfile, weekdayIndex, toIso } from './scheduleLogic.mjs';
 
 export const shiftSeries = [
@@ -94,7 +95,7 @@ export function resolveAnalyticsDays(snapshot) {
 export function aggregateAnalytics(snapshot, days, month, period='month', customMonths, {includeEarlier=false}={}) {
   const range=analyticsRange(month,period,customMonths,{includeEarlier});
   const custom=period==='custom';
-  const blank=()=>Object.fromEntries([...shiftSeries.map(s=>s.id),'vacation','sick','weekend','public_holiday','low_day','empty','working'].map(id=>[id,0]));
+  const blank=()=>Object.fromEntries([...shiftSeries.map(s=>s.id),'vacation','sick','weekend','public_holiday','low_day',...specialLeaveTypes.map(t=>t.statusId),'specialLeave','empty','working'].map(id=>[id,0]));
   const validIds=new Set(Object.keys(blank()));
   const people=snapshot.profiles.map(p=>({...p,...blank()}));
   const byPerson=new Map(people.map(p=>[p.id,p]));
@@ -106,7 +107,7 @@ export function aggregateAnalytics(snapshot, days, month, period='month', custom
   const monthEnd=custom?range.end.slice(0,7):`${range.year}-12`;
   const monthLabel=new Intl.DateTimeFormat('en',{month:'short'});
   for(const date=parseDate(`${monthStart}-01`);toIso(date).slice(0,7)<=monthEnd;date.setMonth(date.getMonth()+1)) {
-    months.push({month:toIso(date).slice(0,7),label:monthLabel.format(date),vacation:0,sick:0,known:0});
+    months.push({month:toIso(date).slice(0,7),label:monthLabel.format(date),vacation:0,sick:0,specialLeave:0,known:0});
   }
   const byMonth=new Map(months.map(bucket=>[bucket.month,bucket]));
   const shiftMix=Object.fromEntries([...shiftMixSeries.map(s=>s.id),'other'].map(id=>[id,0]));
@@ -118,9 +119,11 @@ export function aggregateAnalytics(snapshot, days, month, period='month', custom
     if(monthly) {
       monthly.known++;
       if(id==='vacation'||id==='sick')monthly[id]++;
+      if(isSpecialLeave(id))monthly.specialLeave++;
     }
     if(!day||!person)continue;
     day[id]++;person[id]++;
+    if(isSpecialLeave(id)){day.specialLeave++;person.specialLeave++;}
     day.empty--;person.empty--;day.known++;
     if(workIds.has(id)){
       day.working++;person.working++;
@@ -155,7 +158,7 @@ export function analyticsPeople(people, hierarchy, sort, levels) {
 }
 
 export function analyticsCsv(model) {
-  const cols=[['name','Person'],['working','Working'],...shiftSeries.map(s=>[s.id,s.label]),['vacation','Annual'],['sick','Sick'],['weekend','Weekend'],['public_holiday','Public Holiday'],['low_day','Replacement Day'],['empty','Unassigned']];
+  const cols=[['name','Person'],['working','Working'],...shiftSeries.map(s=>[s.id,s.label]),['vacation','Annual'],['sick','Sick'],...specialLeaveTypes.map(t=>[t.statusId,`${t.label} Leave`]),['weekend','Weekend'],['public_holiday','Public Holiday'],['low_day','Replacement Day'],['empty','Unassigned']];
   const cell=value=>'"'+String(value??'').replace(/^[=+@\-\s]/,'\'$&').replaceAll('"','""')+'"';
   return '\uFEFF'+[cols.map(c=>cell(c[1])).join(','),...model.people.map(p=>cols.map(([id])=>cell(p[id])).join(','))].join('\r\n');
 }
