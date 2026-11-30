@@ -4,6 +4,7 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Verify Scheduler's Day Off Type and Override Effects button polish: short label, centered matching icon/text spacing, red when On, open eye when visible and crossed eye when hidden. No migration is required.
 - [ ] Verify Override Effects, clean profile headers/details, and placement in leaf/parent team filters, including a scoped Lead, after PR #54 releases. User confirmed migration 045 and all five audit 035 checks passed; memberships and daily lead eligibility must stay intact.
 - [ ] Verify Team → Alerts → replacement booking: eligible historical dates, dim disabled dates, hover/focus feedback, month navigation and coverage preview. Migration 044 and audit 034 passed before PR #53 merged; credit expiry is unchanged.
 - [ ] Verify profile preview proportions, tiny country flags, background profile saves, collapsible Team department browsing, clear active tabs, negative Annual alerts and timed notifications after the UI follow-up releases.
