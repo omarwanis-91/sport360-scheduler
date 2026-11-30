@@ -846,9 +846,11 @@ async function loadRemoteState(client, session) {
   ]);
 
   const placements = new Map((schedulePlacements?.placements || []).map(({ profileId, departmentId }) => [profileId, departmentId]));
+  const displayScopes = new Map((schedulePlacements?.schedulerVisibility || []).map(({profileId,departmentIds})=>[profileId,departmentIds]));
   const mappedProfiles = await Promise.all(profiles.map(async (row) => {
     const profile = fromDbProfile(row);
     profile.scheduleGroupDepartmentId = placements.get(profile.id) || null;
+    if(displayScopes.has(profile.id)) profile.scheduleDisplayDepartmentIds=displayScopes.get(profile.id);
     profile.departmentIds = [
       profile.departmentId,
       ...profileDepartments.filter((membership) => membership.profile_id === profile.id).map((membership) => membership.department_id)

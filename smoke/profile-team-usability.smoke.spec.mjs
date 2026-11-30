@@ -37,13 +37,14 @@ test('photo previews stay round and large for saved portraits and newly selected
   await check();await page.screenshot({path:'test-results/profile-round-preview.png'});
 });
 
-test('negative balances appear in scoped Team alerts and names before opening a profile',async({page})=>{
+test('negative balances appear in scoped Team alerts without warning icons beside names',async({page})=>{
   await page.evaluate(()=>{
     const state=JSON.parse(localStorage.getItem('sport360-scheduler-state'));
     state.profiles.find(p=>p.id==='emp-003').remainingVacationDays=-5;
     localStorage.setItem('sport360-scheduler-state',JSON.stringify(state));
   });await page.reload();
-  await expect(page.locator('.employee-cell[data-profile-id="emp-003"] .annual-name-warning')).toBeVisible();
+  await expect(page.locator('.annual-name-warning')).toHaveCount(0);
+  await expect(page.locator('.employee-cell[data-profile-id="emp-003"] .profile-name-flag')).toBeVisible();
   await page.getByRole('button',{name:'Team',exact:true}).click();
   await page.getByRole('tab',{name:'Alerts 1',exact:true}).click();
   const alerts=page.getByRole('region',{name:'Negative Annual balances',exact:true});
@@ -97,4 +98,74 @@ test('small flags accompany names and Team navigation clearly identifies Alerts 
   await expect(tab).toHaveAttribute('aria-selected','true');
   expect((await tab.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await page.screenshot({path:'test-results/team-alerts-navigation.png',fullPage:true});
+});
+
+test('override effects toggle hides only the red outline and dot and survives view changes without writes',async({page})=>{
+  await page.evaluate(()=>{
+    const state=JSON.parse(localStorage.getItem('sport360-scheduler-state'));
+    state.scheduleOverrides.push({id:'display-test',profileId:'emp-003',date:'2026-11-30',statusId:'night',note:'Override test'});
+    localStorage.setItem('sport360-scheduler-state',JSON.stringify(state));
+  });await page.reload();
+  const before=await page.evaluate(()=>localStorage.getItem('sport360-scheduler-state'));
+  const cell=page.locator('.shift-cell[data-profile-id="emp-003"][data-date="2026-11-30"]');
+  const toggle=page.getByRole('button',{name:'Override Effects',exact:true});
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await expect(cell).toHaveCSS('outline-style','solid');
+  const rail=await cell.evaluate(el=>getComputedStyle(el,'::before').backgroundColor);
+  await toggle.press('Space');
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await expect(cell).toHaveCSS('outline-style','none');
+  await page.screenshot({path:'test-results/scheduler-override-effects-hidden.png'});
+  expect(await cell.locator('small').evaluate(el=>getComputedStyle(el,'::after').display)).toBe('none');
+  expect(await cell.evaluate(el=>getComputedStyle(el,'::before').backgroundColor)).toBe(rail);
+  await expect(cell).toHaveClass(/source-override/);
+  await cell.click();await expect(page.getByRole('button',{name:'Clear Override',exact:true})).toBeEnabled();
+  await page.locator('#close-drawer').click();
+  await page.getByRole('button',{name:'Team',exact:true}).click();
+  await page.getByRole('button',{name:'Scheduler',exact:true}).click();
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await toggle.click();await expect(cell).toHaveCSS('outline-style','solid');
+  expect(await cell.locator('small').evaluate(el=>getComputedStyle(el,'::after').display)).not.toBe('none');
+  expect(await page.evaluate(()=>localStorage.getItem('sport360-scheduler-state'))).toBe(before);
+});
+
+test('profile details omit internal codes and recent activity while Activity keeps the audit history',async({page})=>{
+  const code=await page.evaluate(()=>{
+    const state=JSON.parse(localStorage.getItem('sport360-scheduler-state'));
+    state.auditLog.push({id:'profile-test',actorId:'user-admin',action:'profile.updated',entityType:'profile',entityId:'emp-003',detail:'Kept audit record',createdAt:'2026-11-30T12:00:00Z'});
+    localStorage.setItem('sport360-scheduler-state',JSON.stringify(state));
+    return state.profiles.find(p=>p.id==='emp-003').employeeId;
+  });await page.reload();
+  await page.locator('.employee-cell[data-profile-id="emp-003"]').click();
+  const drawer=page.getByRole('dialog',{name:'Employee Profile',exact:true});
+  await expect(drawer).not.toContainText(code);
+  await expect(drawer).not.toContainText('Recent Activity');
+  await expect(drawer).toContainText('Annual Requests');
+  await expect(drawer.locator('.profile-name-flag')).toBeVisible();
+  await page.screenshot({path:'test-results/profile-details-clean.png'});
+  await page.getByRole('button',{name:'Open Full Profile',exact:true}).click();
+  await expect(page.locator('.profile-hero-card')).not.toContainText(code);
+  await page.getByRole('button',{name:'Activity',exact:true}).click();
+  await expect(page.locator('.activity-list')).toContainText('Kept audit record');
+});
+
+test('a scoped Lead hides a row placed in an inaccessible team while Team and Rotations retain membership',async({page})=>{
+  const url='https://placement-test.supabase.co';
+  await page.route('**/runtime-config.js',r=>r.fulfill({contentType:'text/javascript',body:`window.__SPORT360_CONFIG__=${JSON.stringify({supabaseUrl:url,supabaseAnonKey:'test-key',demoMode:false})};`}));
+  await page.evaluate(()=>localStorage.setItem('sport360-supabase-session',JSON.stringify({access_token:'test',refresh_token:'test',expires_at:Date.now()+3600000,user:{id:'lead-user',email:'lead@test'}})));
+  await page.route(`${url}/rest/v1/**`,r=>{
+    const name=new URL(r.request().url()).pathname.split('/').at(-1);
+    if(name==='get_profile_schedule_placements')return r.fulfill({json:{enabled:true,placements:[],schedulerVisibility:[{profileId:'hybrid',departmentIds:[]}]}});
+    const tables={
+      departments:[{id:'ops',name:'Video Edit'}],
+      employee_profiles:[{id:'manager',user_id:'lead-user',department_id:'ops',full_name:'Manager',seniority_level:'manager',title:'Head of Video Team',annual_balance_year:2026,yearly_vacation_days:21,remaining_vacation_days:21},{id:'hybrid',department_id:'ops',full_name:'Hybrid Person',title:'Hybrid Artist',seniority_level:'artist',annual_balance_year:2026,yearly_vacation_days:21,remaining_vacation_days:21}],
+      user_roles:[{user_id:'lead-user',role:'lead'}]
+    };
+    return r.fulfill({json:tables[name]||[]});
+  });await page.reload();
+  await expect(page.locator('.employee-cell[data-profile-id="hybrid"]')).toHaveCount(0);
+  await page.getByRole('button',{name:'Team',exact:true}).click();
+  await expect(page.locator('.hierarchy-person[data-profile-id="hybrid"]')).toBeVisible();
+  await page.getByRole('button',{name:'Rotations',exact:true}).click();
+  await expect(page.locator('[data-rotation-person="hybrid"]')).toBeVisible();
 });

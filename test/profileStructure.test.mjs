@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { derivedProfileTitle,assignableDepartments,profileTeamIds,normalizeDemoProfileStructure } from '../src/profileStructure.mjs';
+import { derivedProfileTitle,assignableDepartments,profileTeamIds,profileScheduleTeamIds,normalizeDemoProfileStructure } from '../src/profileStructure.mjs';
 const departments=[{id:'unit',name:'Video Unit'},{id:'edit',name:'Video Edit',parentDepartmentId:'unit'},{id:'motion',name:'Motion Graphics',parentDepartmentId:'unit'}];
 test('all nine team/position titles match the agreed names',()=>{
   const expected={artist:['Video Editor','Motion Graphics','Hybrid Artist'],lead:['Lead Video Editor','Lead Motion Graphics','Lead Hybrid'],manager:['Head of Video Team','Head of Motion Graphics','Head of Video Unit']};
@@ -22,4 +22,15 @@ test('demo normalization updates titles and team anchors without touching identi
   assert.equal(state.profiles[0].title,'Lead Hybrid');assert.equal(state.profiles[0].departmentId,'edit');
   assert.equal(state.profiles[0].yearlyVacationDays,15);assert.equal(state.profiles[0].remainingVacationDays,5);
   assert.deepEqual(state.rotationVersions,before.rotationVersions);assert.deepEqual(state.vacationRequests,before.vacationRequests);
+});
+
+test('Scheduler placement selects one display team while memberships remain hybrid and redacted scopes stay empty',()=>{
+  const state={departments},profile={departmentId:'edit',departmentIds:['edit','motion']};
+  assert.deepEqual(profileScheduleTeamIds(state,profile),['edit','motion']);
+  profile.scheduleGroupDepartmentId='motion';
+  assert.deepEqual(profileScheduleTeamIds(state,profile),['motion']);
+  assert.deepEqual(profileTeamIds(state,profile),['edit','motion']);
+  profile.scheduleDisplayDepartmentIds=[];
+  assert.deepEqual(profileScheduleTeamIds(state,profile),[]);
+  assert.deepEqual(profileTeamIds(state,profile),['edit','motion']);
 });
