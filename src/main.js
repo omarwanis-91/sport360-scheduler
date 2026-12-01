@@ -2948,12 +2948,13 @@ function rotationPreviewDate(profileId, rotation) {
 function rotationRangeDrawer() {
   const profiles=departmentProfiles().filter(p=>displayedRotation(p.id)&&canEditRotationProfile(p)&&(!ui.drawer.onlyProfileId||p.id===ui.drawer.onlyProfileId));
   if(!state.rotationRangesEnabled||isRolePreviewActive())return '<p class="hint">Rotation ranges are unavailable.</p>';
+  if(!state.rotationCopyTeamsEnabled)return '<p class="hint">Apply migration 050 to enable automatic copies of each team\'s weekly Lead assignments.</p>';
   const start=ui.drawer.rangeStart||`${ui.rotationLeadEffectiveStart.slice(0,7)}-01`;
   const end=ui.drawer.rangeEnd||addDays(`${addMonths(start.slice(0,7),1)}-01`,-1);
   return `<form id="rotation-range-form" class="drawer-form"><p class="hint">Copy the patterns currently displayed, including pending edits and weekly Lead choices. This also works without any edits. Only the selected dates are affected; ongoing versions and daily exceptions stay intact.</p>
     <div class="form-grid two"><label>From<input name="startDate" type="date" required value="${start}" ${isAdmin()?"":`min="${todayIso}"`}></label><label>Through<input name="endDate" type="date" required min="${start}" value="${end}"></label></div>
-    <fieldset class="rotation-range-people"><legend>People</legend>${profiles.map(p=>`<div class="rotation-range-person"><label class="checkbox-row"><input type="checkbox" name="rangeProfileId" value="${p.id}" checked>${profileName(p)}</label>${rotationTeams(p).length>1?`<label class="hint">Lead team<select name="leadTeam:${p.id}" aria-label="Lead team for ${escapeHtml(p.name)}">${rotationTeams(p).map(id=>`<option value="${id}" ${id===rotationEditTeam(p,personRotationDraft(p.id)?.leadDepartmentId)?'selected':''}>${escapeHtml(byId(state.departments,id).name)}</option>`).join('')}</select></label>`:''}</div>`).join("")||'<p class="hint">No editable patterns are available.</p>'}</fieldset>
-    ${isDepartmentContainer(state,ui.selectedDepartmentId)?'<p class="hint">Shifts apply to the person everywhere. Weekly Lead choices apply to their assigned team; for someone in multiple teams, choose the Lead team to copy. Other teams keep their Lead choices.</p>':''}
+    <fieldset class="rotation-range-people"><legend>People</legend>${profiles.map(p=>`<label class="checkbox-row"><input type="checkbox" name="rangeProfileId" value="${p.id}" checked>${profileName(p)}</label>`).join("")||'<p class="hint">No editable patterns are available.</p>'}</fieldset>
+    <p class="hint">Each team's weekly Lead assignments are copied automatically as shown. You do not need to choose a team.</p>
     <button class="primary wide" ${profiles.length?"":"disabled"}>Stage range</button><p class="hint">Review the marked people, then use Save Changes. Newer saved ranges take precedence inside overlapping dates.</p></form>`;
 }
 
@@ -2968,7 +2969,7 @@ function bindRotationRangeEvents() {
   if(form){
     bindDateRange(form,'startDate','endDate');
     form.addEventListener('submit',event=>{
-      event.preventDefault();if(isRolePreviewActive()||!canManageDepartment(ui.selectedDepartmentId))return;
+      event.preventDefault();if(isRolePreviewActive()||!canManageDepartment(ui.selectedDepartmentId)||!state.rotationCopyTeamsEnabled)return;
       const values=new FormData(form),start=values.get('startDate'),end=values.get('endDate'),ids=values.getAll('rangeProfileId');
       if(!ids.length){notify('Choose at least one person.','error');return;}
       if(!start||!end||end<start||!editableDate(start)){notify('Choose an allowed start and end date.','error');return;}
@@ -2976,11 +2977,11 @@ function bindRotationRangeEvents() {
       for(const id of ids){
         const person=byId(state.profiles,id),rotation=displayedRotation(id),old=personRotationDraft(id);
         if(!person||!rotation||!canManageProfileDepartment(person))return;
-        const leadDepartmentId=rotationEditTeam(person,values.get(`leadTeam:${id}`)||old?.leadDepartmentId);
-        if(old&&old.leadDepartmentId&&old.leadDepartmentId!==leadDepartmentId){notify('Save or undo this person\'s pending edits before choosing another Lead team.','error');ui.rotationDrafts=before;return;}
+        const leadDepartmentId=rotationEditTeam(person,old?.leadDepartmentId);
+        const alsoLeadDaysByDepartment=Object.fromEntries(rotationTeams(person).map(team=>[team,weeklyLeadPattern(ui.rotationPreview?.departmentLeadRotations||state.departmentLeadRotations,team,rotationPreviewDate(id,rotation)).map((p,day)=>p===id&&byId(state.statuses,rotation.pattern[day])?.kind==='working')]));
         const leadDays=weeklyLeadPattern(ui.rotationPreview?.departmentLeadRotations||state.departmentLeadRotations,leadDepartmentId,rotationPreviewDate(id,rotation)).map((p,day)=>p===id&&byId(state.statuses,rotation.pattern[day])?.kind==='working');
         const draft=old?{...old}:{profileId:id,departmentId:ui.selectedDepartmentId,leadDepartmentId,pattern:[...rotation.pattern],leadDays,action:'save',applyPrimary:false,effectiveStart:null};
-        draft.alsoRange={start,end};ui.rotationDrafts=ui.rotationDrafts.filter(r=>r.departmentId!==ui.selectedDepartmentId||r.profileId!==id);ui.rotationDrafts.push(draft);
+        draft.alsoRange={start,end};draft.alsoLeadDaysByDepartment=alsoLeadDaysByDepartment;ui.rotationDrafts=ui.rotationDrafts.filter(r=>r.departmentId!==ui.selectedDepartmentId||r.profileId!==id);ui.rotationDrafts.push(draft);
       }
       try{previewRotations();}catch(error){ui.rotationDrafts=before;notify(error.message,'error');return;}
       persistRotationDrafts();ui.drawer=null;render();
@@ -4940,7 +4941,7 @@ function rotationDrawer() {
     ui.drawer.effectiveStart = staged?.effectiveStart || ui.drawer.effectiveStart || null;
     ui.drawer.effectiveEnd = staged?.effectiveEnd ?? ui.drawer.effectiveEnd ?? null;
     ui.drawer.endOverride=staged?.endOverride||ui.drawer.endOverride||false;
-    ui.drawer.alsoRange=staged?.alsoRange;ui.drawer.applyPrimary=staged?.applyPrimary;
+    ui.drawer.alsoRange=staged?.alsoRange;ui.drawer.alsoLeadDaysByDepartment=staged?.alsoLeadDaysByDepartment;ui.drawer.applyPrimary=staged?.applyPrimary;
     ui.drawer.sourceRangeId=staged?.sourceRangeId||ui.drawer.sourceRangeId;
     ui.drawer.sourceVersionId ||= staged?.sourceVersionId;
     ui.drawer.sourceEffectiveStart ||= staged?.sourceEffectiveStart;
@@ -5132,9 +5133,13 @@ function stageRotationDrawer() {
     leadDepartmentId:drawer.leadDepartmentId,
     pattern: [...drawer.patternDraft], leadDays: [...drawer.leadDays], effectiveStart: drawer.effectiveStart || null,
     effectiveEnd:drawer.action==="move"?null:drawer.endOverride?drawer.effectiveEnd:ui.rotationEffectiveEnd,endOverride:drawer.endOverride,
-    alsoRange:drawer.alsoRange,applyPrimary:drawer.applyPrimary,sourceRangeId:drawer.sourceRangeId,
+    alsoRange:drawer.alsoRange,alsoLeadDaysByDepartment:drawer.alsoLeadDaysByDepartment,applyPrimary:drawer.applyPrimary,sourceRangeId:drawer.sourceRangeId,
     action: drawer.action || "save", sourceVersionId: drawer.sourceVersionId,
     sourceEffectiveStart: drawer.sourceEffectiveStart, sourcePattern: drawer.sourcePattern, preserveLeads: drawer.preserveLeads || false };
+  if(draft.alsoLeadDaysByDepartment){
+    const maps={...draft.alsoLeadDaysByDepartment,...(!draft.preserveLeads?{[draft.leadDepartmentId]:[...draft.leadDays]}:{})};
+    draft.alsoLeadDaysByDepartment=Object.fromEntries(Object.entries(maps).map(([team,mask])=>[team,mask.map((lead,day)=>lead&&draft.pattern[day]!=='weekend')]));
+  }
   const changed = draft.effectiveEnd||draft.alsoRange||draft.sourceRangeId||!latestRotationForProfile(drawer.profileId) || draft.effectiveStart || draft.action === "move"
     || JSON.stringify(draft.pattern) !== JSON.stringify(drawer.basePattern)
     || JSON.stringify(draft.leadDays) !== JSON.stringify(drawer.baseLeadDays);
@@ -7141,6 +7146,7 @@ async function saveRotationEditMode(futurePolicy = "") {
   }, async () => {
     const result = await dataStore.saveRotationDrafts(departmentId, changes,{rangesEnabled:state.rotationRangesEnabled,teamScopes:state.rotationTeamScopesEnabled});
     if(result.rotationRanges)state.rotationRanges=result.rotationRanges;
+    if(result.inheritedLeadRotations)state.inheritedLeadRotations=result.inheritedLeadRotations;
     const resetIds = new Set(result.resetProfileIds);
     const removedIds = new Set(result.removedRotationIds || []);
     state.rotationVersions = state.rotationVersions.filter(item => !resetIds.has(item.profileId) && !removedIds.has(item.id));

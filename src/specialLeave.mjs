@@ -2,7 +2,7 @@ import {datesBetween,parseDate,toIso,scheduleFor} from './scheduleLogic.mjs';
 
 // Stable seed IDs also identify the recorded types introduced by migration 046.
 export const specialLeaveTypes=[
-  {id:'marriage',label:'Marriage',statusId:'special_marriage',color:'#b391c6'},
+  {id:'marriage',label:'Marriage',statusId:'special_marriage',color:'#7edc98'},
   {id:'maternity',label:'Maternity',statusId:'special_maternity',color:'#c190aa'},
   {id:'paternity',label:'Paternity',statusId:'special_paternity',color:'#87a3c3'}
 ];
@@ -26,6 +26,23 @@ export function initializeDemoSpecialLeave(state) {
     data.catalogVersion=2;
   }
   for(const type of data.types)if(!state.statuses.some(status=>status.id===type.statusId))state.statuses.push({id:type.statusId,label:specialStatusLabel(type.label),kind:'leave',color:type.color});
+  const marriage=data.types.find(t=>t.statusId==='special_marriage');if(marriage)marriage.color='#7edc98';
+  const marriageStatus=state.statuses.find(s=>s.id==='special_marriage');if(marriageStatus)marriageStatus.color='#7edc98';
+  if(!data.skipWeekends){
+    for(const request of data.requests.filter(r=>r.status==='approved')){
+      const removed=[];
+      for(const day of data.days.filter(d=>d.requestId===request.id&&d.active)){
+        const row=state.scheduleOverrides.find(o=>o.id===day.overrideId);
+        if(!row||row.statusId!==request.statusId||row.note!==`Special leave request ${request.id}`)continue;
+        const before=day.prior?.statusId||scheduleFor(state,request.profileId,day.date).rotationStatus?.id;
+        if(before!=='weekend')continue;
+        state.scheduleOverrides=state.scheduleOverrides.filter(o=>o.id!==day.overrideId);if(day.prior)state.scheduleOverrides.push(structuredClone(day.prior));
+        day.active=false;day.excludedWeekend=true;removed.push(day.date);
+      }
+      request.chargedDates=(request.chargedDates||[]).filter(date=>!removed.includes(date));request.chargedDays=Math.max(0,(request.chargedDays||0)-removed.length);
+    }
+    data.skipWeekends=true;
+  }
   return data;
 }
 
@@ -56,7 +73,12 @@ export function specialLeavePreview(state,profile,input,{recorded=false}={}) {
     const shift=scheduleFor(state,profile.id,date);
     return shift.kind==='leave'||shift.id==='low_day'||state.lowDayCredits?.some(c=>c.profileId===profile.id&&c.workedDate===date&&c.reason!=='holiday_shortfall');
   }))return {...result,error:'This range overlaps leave, a replacement day or confirmed work. Choose a different range.'};
-  return {...result,dates:range,days:range.length};
+  const dates=range.filter(date=>{
+    const override=state.scheduleOverrides.find(o=>o.profileId===profile.id&&o.date===date);
+    return (override?.statusId||scheduleFor(state,profile.id,date).rotationStatus?.id)!=='weekend';
+  });
+  if(!dates.length)return {...result,error:'This range has no eligible days. Scheduled weekends stay unchanged.'};
+  return {...result,dates,days:dates.length};
 }
 
 export function submitDemoSpecialLeave(state,input) {

@@ -654,3 +654,17 @@ Allow a rotation change to have an optional inclusive end. Also allow the curren
 **Status:** Accepted
 
 Video Unit is a combined workspace, not a separate Lead assignment bucket. Shared person shifts stay global; weekly Lead choices belong to assigned real teams. Route single-team people automatically and expose a Lead team choice for hybrids, preserving their other team roles. Save multi-team batches atomically with existing past-date, future-version and stale-range guards. Resolve already-recorded container Lead history only within its original dates and eligible descendant memberships, without rewriting ongoing versions, daily exceptions or Annual balances. Individual-team, combined, Scheduler and Analytics views use the same scope-aware resolver.
+
+## D-084 - Special Leave Preserves Scheduled Weekends
+
+**Date:** 2026-12-01
+**Status:** Accepted; refines D-081's recorded date range
+
+Special Leave keeps the person's scheduled weekends within the requested date range, as Annual does. Use their effective rotation and daily Weekend status, rather than fixed Saturday/Sunday assumptions. Preserve conflict, approval and cancellation guards, and keep Annual/Sick balances isolated. Correct active approved Weekend coverage with retained excluded snapshots and an audit trail. No allowances or quotas are introduced. Marriage Leave uses green to avoid Night's purple.
+
+## D-085 - Range Copies Preserve Team Lead Assignments Automatically
+
+**Date:** 2026-12-01
+**Status:** Accepted; simplifies D-083's copy dialog
+
+Also apply to range copies the displayed person pattern and each actual team's weekly Lead mask automatically. It has no Lead team selector. Combined views include all assigned teams within scope; leaf views preserve unrelated teams. Keep explicit team selection only when editing actual weekly Lead responsibilities. Store one range with linked secondary team masks so editing/removal, date bounds and stale guards remain coherent and atomic.

@@ -9345,7 +9345,7 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 .schedule-grid .shift-cell[class*="special_"] :is(.shift-icon,.shift-label,small) { opacity:.84; filter:none; }
 .month-day[class*="special_"],.my-shifts .request-row[class*="special_"] { opacity:.95; filter:none; color:var(--text); background:repeating-linear-gradient(135deg,transparent 0 8px,rgb(var(--status-rgb) / .06) 8px 10px,transparent 10px 18px),rgb(var(--status-rgb) / .035); border-color:rgb(var(--status-rgb) / .42); box-shadow:inset 2px 0 var(--status-accent),inset 5px 0 12px -7px var(--status-accent); }
 .month-day[class*="special_"] svg { color:var(--status-accent); }
-.special_marriage { --status-rgb:179 145 198; --status-accent:#b391c6; }
+.special_marriage { --status-rgb:126 220 152; --status-accent:#7edc98; }
 .special_maternity { --status-rgb:193 144 170; --status-accent:#c190aa; }
 .special_paternity { --status-rgb:135 163 195; --status-accent:#87a3c3; }
 #settings-special-panel { padding:20px; }
@@ -9384,8 +9384,5 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 .rotation-range-people { display:grid; gap:10px; border:1px solid var(--line); border-radius:10px; padding:14px; margin:4px 0; max-height:320px; overflow:auto; }
 .rotation-range-people legend { color:var(--muted); font-size:12px; padding:0 6px; }
 .rotation-range-people .checkbox-row { display:flex; align-items:center; gap:10px; margin:0; }
-.rotation-range-person { display:grid; gap:8px; }
-.rotation-range-person > .hint { display:flex; align-items:center; gap:10px; margin:0; }
-.rotation-range-person select { flex:1; min-width:0; }
 .rotation-range-people input { width:16px; height:16px; accent-color:var(--red); flex:none; margin:0; }
 :is(.rotation-versions,.rotation-range-versions) > div { flex-wrap:wrap; gap:8px; }

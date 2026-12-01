@@ -25,7 +25,7 @@ export function renderSpecialRequests({data,profiles,filter,person,renderName,av
 
 export function renderSpecialImpact(state,profile,input,{recorded=false}={}) {
   const impact=specialLeavePreview(state,profile,input,{recorded});
-  return `<div class="special-impact ${impact.error?'has-error':''}">${impact.error?`<p class="form-error">${esc(impact.error)}</p>`:'<p class="hint">The selected dates will be recorded as Special Leave after approval. Annual and Sick balances will not change.</p>'}</div>`;
+  return `<div class="special-impact ${impact.error?'has-error':''}">${impact.error?`<p class="form-error">${esc(impact.error)}</p>`:'<p class="hint">Scheduled weekends stay unchanged. The other selected dates become Special Leave after approval. Annual and Sick balances will not change.</p>'}</div>`;
 }
 
 export function renderSpecialForm({state,profiles,draft,pending}) {
@@ -46,7 +46,7 @@ export function renderSpecialDetail({state,request,profile,canDecide,canCancel,p
   return `<div class="drawer-stack"><div class="person-summary"><div class="avatar large">${avatar(profile)}</div><div><strong>${renderName(profile)}</strong><span>${esc(request.typeLabel)} &middot; ${request.status}</span></div></div>
     <div class="detail-line"><span>Dates</span><strong>${esc(request.startDate)} &rarr; ${esc(request.endDate)}</strong></div>
     ${request.note?`<p class="special-request-note">${esc(request.note)}</p>`:''}
-    <p class="hint">Annual and Sick balances stay unchanged. Cancelling approved Special Leave restores its previous shifts.</p>
+    <p class="hint">Scheduled weekends stay unchanged. Annual and Sick balances stay unchanged. Cancelling approved Special Leave restores its previous shifts.</p>
     ${impact?.error?`<p class="form-error">${esc(impact.error)}</p>`:''}
     ${canDecide?`<button class="primary wide" data-special-decision="approved" ${pending||impact.error?'disabled':''}>Approve Special Leave</button><button class="danger wide" data-special-decision="rejected" ${pending?'disabled':''}>Reject Special Leave</button>`:''}
     ${canCancel?`<button class="ghost wide" data-special-decision="cancelled" ${pending?'disabled':''}>${request.status==='approved'?'Cancel Approved Leave':'Cancel Request'}</button>`:''}

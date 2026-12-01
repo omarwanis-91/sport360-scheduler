@@ -40,7 +40,7 @@ export function scopedAnalyticsState(state, { year, departmentId=null, directOnl
     .filter(holiday => holiday.profileIds.length);
   return { year, departments, profiles, statuses:state.statuses.map(({id,label,kind})=>({id,label,kind})),
     rotationRanges:(state.rotationRanges||[]).filter(r=>visible.has(r.profileId)&&r.effectiveStart<=`${year}-12-31`&&r.effectiveEnd>=`${year}-01-01`)
-      .map(r=>{const teams=(r.leadDepartmentIds||rotationLeadTeamIds(state,r.profileId,r.departmentId)).filter(id=>ids.includes(id));return {...r,departmentId:ids.includes(r.departmentId)?r.departmentId:null,leadDepartmentIds:teams,leadDays:teams.length?r.leadDays:null};}),
+      .map(r=>{const teams=(r.leadDepartmentIds||rotationLeadTeamIds(state,r.profileId,r.departmentId)).filter(id=>ids.includes(id));return {...r,departmentId:ids.includes(r.departmentId)?r.departmentId:null,leadDepartmentIds:teams,leadDays:teams.length?r.leadDays:null,...(r.leadDaysByDepartment?{leadDaysByDepartment:Object.fromEntries(Object.entries(r.leadDaysByDepartment).filter(([id])=>teams.includes(id)))}:{})};}),
     inheritedLeadRotations:inheritedRotationLeads(state).filter(r=>ids.includes(r.departmentId)).map(r=>({...r,sourceKey:`source:${inheritedRotationLeads(state).map(row=>row.sourceKey).indexOf(r.sourceKey)}`,pattern:r.pattern.map(id=>visible.has(id)?id:'')})),
     publicHolidays,
     rotationVersions:allowed(state.rotationVersions), scheduleOverrides:allowed(state.scheduleOverrides,'date'),

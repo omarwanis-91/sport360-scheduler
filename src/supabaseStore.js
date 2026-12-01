@@ -44,7 +44,7 @@ function createLocalStore() {
       state.holidayEntitlements ||= [];
       state.scheduleEvents ||= [];
       state.eventsEnabled = true;
-      state.rotationRanges||=[];state.rotationRangesEnabled=true;state.rotationTeamScopesEnabled=true;
+      state.rotationRanges||=[];state.rotationRangesEnabled=true;state.rotationTeamScopesEnabled=true;state.rotationCopyTeamsEnabled=true;
       initializeDemoSpecialLeave(state);
       localStorage.setItem(storageKey, JSON.stringify(state));
       return state;
@@ -417,7 +417,7 @@ function createRemoteStore(client) {
       const ranged=options.rangesEnabled||changes.some(r=>r.effectiveEnd||r.alsoRange||r.sourceRangeId||r.applyPrimary===false);
       const result = await client.rpc(options.teamScopes?"save_scoped_rotation_drafts":ranged?"save_bounded_rotation_drafts":"save_reviewed_rotation_drafts", { p_department_id: departmentId, p_changes: changes });
       return { rotations: result.rotations.map(fromDbRotation), leadRotations: result.lead_rotations.map(fromDbLeadRotation),
-        leadDepartmentIds:result.lead_department_ids,rotationRanges:result.rangeState?.ranges,resetProfileIds: result.reset_profile_ids, removedRotationIds: result.removed_rotation_ids || [] };
+        leadDepartmentIds:result.lead_department_ids,rotationRanges:result.rangeState?.ranges,inheritedLeadRotations:result.rangeState?.inheritedLeads,resetProfileIds: result.reset_profile_ids, removedRotationIds: result.removed_rotation_ids || [] };
     },
     async removeRotationRange(range) { return client.rpc('remove_rotation_range',{p_id:range.id,p_revision:range.revision}); },
     async applyRotationPatterns(departmentId, effectiveStart, patterns) {
@@ -916,6 +916,7 @@ async function loadRemoteState(client, session) {
     specialLeave,
     rotationRanges:rotationRangeState.ranges,rotationRangesEnabled:rotationRangeState.enabled,
     rotationTeamScopesEnabled:rotationRangeState.teamScopes===true,inheritedLeadRotations:rotationRangeState.inheritedLeads||[],
+    rotationCopyTeamsEnabled:rotationRangeState.copyLeadTeams===true,
     annualBalances: annualBalances.map(row => ({ profileId: row.profile_id, year: row.balance_year, allowance: row.allowance_days, remaining: row.remaining_days, carried: row.carried_days || 0, source: row.source })),
     statuses: statuses.map(fromDbStatus),
     rotationVersions: rotations.map(fromDbRotation),
