@@ -4,6 +4,8 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+Special Leave is implemented for review on 2026-11-30: country/type policies, per-occasion allowances, requests, scoped decisions, schedule restoration, lead replacement and Analytics. Production activation requires migration 046, all five audit 036 checks and UI verification in `docs/SPECIAL_LEAVE_DESIGN.md`. No Special Leave policy days are assumed; Admin configures them. PR #56's stable Day Off Type tile layout was merged before this work.
+
 Phases 0-3 are complete. The project is in Phase 4: Production-Ready Internal Release. The Vercel internal preview is live, and migrations 022 through 027 have been applied. Admin production checks pass in Chrome, Edge, and Firefox. Migration 026 passed audit 014 with email auto-claim disabled and Admin approval required, and migration 027 passed audit 015 for the final sole-Admin and direct-department Lead/Employee boundaries. The Admin-approved self-service account page is active in production, and its public isolation checks pass in Chrome, Edge, and Firefox. Migration 028 and audit 016 are prepared to enforce exclusive Annual eligibility against Weekend, Sick, and existing Annual days. Applying and verifying that guard, the full backup/restore gate, and the first real submission/approval round trip remain open. Phases 5-6 remain intentionally non-blocking for the first production release.
 
 ## Phase 0 - Product Foundation

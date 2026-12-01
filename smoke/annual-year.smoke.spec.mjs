@@ -78,6 +78,7 @@ test('remote profile saves send the original balance, preserve stored values on 
     const name=new URL(r.request().url()).pathname.split('/').at(-1);
     if(name==='refresh_annual_balances' && saved===3 && !fail){refreshStarted=true;await refreshGate;}
     if(name==='get_profile_schedule_placements')return r.fulfill({json:{enabled:true,placements:[]}});
+    if(name==='get_special_leave')return r.fulfill({json:{enabled:false,policies:[],occasions:[],requests:[]}});
     if (r.request().method()!=='GET') writes.push(name);
     if (name==='save_admin_profile_details') {
       payload=r.request().postDataJSON();

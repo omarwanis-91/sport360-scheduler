@@ -623,3 +623,11 @@ Replace the replacement-date dropdown with a month calendar. Eligible working da
 Make manual override outlines and dots independently switchable in Scheduler. Keep negative Annual warnings in Team Alerts and profile balances, removing the marker beside names. Omit internal employee codes from profile headers and Recent Activity from profile details, while retaining the separate audit page.
 
 Extend D-074's placement preference to every Scheduler team view. An explicit Motion Graphics placement hides the person's row in Video Edit, including for a viewer who cannot access Motion Graphics. Hybrid defaults to appearing in each assigned team and one Hybrid group in combined views. This is a display rule; actual memberships, permissions, individual Rotations, requests and lead eligibility remain unchanged. Return only a scoped display list and never a hidden department ID to restricted viewers.
+
+
+## D-080 - Special Leave Per Occasion
+
+**Date:** 2026-11-30
+**Status:** Accepted
+
+Marriage, Maternity and Paternity use separate allowances per marriage or birth. Admin configures days and calendar/working-day counting for Egypt, UAE and KSA; no policy values are assumed. An occasion snapshots country and policy on its first request, and split requests share that allowance. Approval and cancellation never write Annual/Sick balances. Approved daily exceptions are protected; cancellation restores their prior schedule. Employee requests stay own-profile, Leads stay within managed teams, and Admin can correct historical leave. Pending requests do not reserve allowance; approval rechecks it under profile/occasion locks.

@@ -9,7 +9,7 @@ const flareAlpha = (ratio, peak = 0.42) => (peak * flareStrength(ratio)).toFixed
 
 function staffing(model) {
   const w=840,h=280,left=48,right=20,top=24,bottom=40;
-  const max=Math.max(1,...model.daily.map(d=>d.working),...model.daily.map(d=>d.vacation+d.sick));
+  const max=Math.max(1,...model.daily.map(d=>d.working),...model.daily.map(d=>d.vacation+d.sick+d.specialLeave));
   const ceiling=Math.max(4,Math.ceil(max/4)*4);
   const x=i=>left+i*(w-left-right)/Math.max(1,model.daily.length-1);
   const y=v=>h-bottom-v*(h-top-bottom)/ceiling;
@@ -19,7 +19,7 @@ function staffing(model) {
     if(segment.length)segments.push(segment);
     return segments.map(points=>({line:points.map((p,i)=>`${i?'L':'M'}${p.join(',')}`).join(' '),area:`M${points[0][0]},${y(0)} L${points.map(p=>p.join(',')).join(' L')} L${points.at(-1)[0]},${y(0)} Z`,points}));
   };
-  const work=paths(d=>d.working),leave=paths(d=>d.vacation+d.sick);
+  const work=paths(d=>d.working),leave=paths(d=>d.vacation+d.sick+d.specialLeave);
   const glow = (field) => {
     const values = model.daily.filter((day) => day.known).map(field);
     const min = Math.min(...values), peak = Math.max(...values);
@@ -33,7 +33,7 @@ function staffing(model) {
   };
   const firstKnown=model.daily.findIndex(d=>d.known);
   const indexes=[...new Set(Array.from({length:6},(_,i)=>Math.round(i*(model.daily.length-1)/5)))];
-  const table=`<details class="analytics-data"><summary>View daily data</summary><div class="analytics-table-scroll"><table><caption class="sr-only">Daily planned staffing</caption><thead><tr><th>Date</th><th>Working</th><th>Annual</th><th>Sick</th><th>Unassigned</th></tr></thead><tbody>${model.daily.map(d=>`<tr><th scope="row">${esc(d.date)}</th><td>${d.known?d.working:'—'}</td><td>${d.known?d.vacation:'—'}</td><td>${d.known?d.sick:'—'}</td><td>${d.empty}</td></tr>`).join('')}</tbody></table></div></details>`;
+  const table=`<details class="analytics-data"><summary>View daily data</summary><div class="analytics-table-scroll"><table><caption class="sr-only">Daily planned staffing</caption><thead><tr><th>Date</th><th>Working</th><th>Annual</th><th>Sick</th><th>Special Leave</th><th>Unassigned</th></tr></thead><tbody>${model.daily.map(d=>`<tr><th scope="row">${esc(d.date)}</th><td>${d.known?d.working:'—'}</td><td>${d.known?d.vacation:'—'}</td><td>${d.known?d.sick:'—'}</td><td>${d.known?d.specialLeave:'—'}</td><td>${d.empty}</td></tr>`).join('')}</tbody></table></div></details>`;
   return `<section class="analytics-panel analytics-staffing">${head('Daily staffing','People per day · saved working shifts and leave',`<div class="analytics-inline-legend"><span><i class="analytics-dot work"></i>Working</span><span><i class="analytics-dot leave"></i>Leave</span></div>`)}
     ${model.knownDays?`<div class="analytics-line-wrap"><div class="analytics-line-scroll"><svg class="analytics-line" viewBox="0 0 ${w} ${h}" role="group" aria-label="Daily staffing. Hover or tap a point for values. Use arrow keys between dates, or view the daily data table.">
       <defs><linearGradient id="analytics-area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ef8da5" stop-opacity=".26"/><stop offset=".65" stop-color="#c55175" stop-opacity=".07"/><stop offset="1" stop-color="#a33256" stop-opacity="0"/></linearGradient>
@@ -41,11 +41,11 @@ function staffing(model) {
       ${Array.from({length:5},(_,i)=>{const v=ceiling*i/4;return `<line class="analytics-gridline" x1="${left}" x2="${w-right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left-10}" y="${y(v)+4}" text-anchor="end">${num(v)}</text>`;}).join('')}
       ${work.map(p=>`<path d="${p.area}" fill="url(#analytics-area)"/>`).join('')}
       <g class="analytics-work-halo">${glow(d=>d.working)}</g>
-      <g class="analytics-leave-halo">${glow(d=>d.vacation+d.sick)}</g>
+      <g class="analytics-leave-halo">${glow(d=>d.vacation+d.sick+d.specialLeave)}</g>
       ${work.map(p=>`<path class="analytics-work-line" d="${p.line}"/>`).join('')}
       ${leave.map(p=>`<path class="analytics-leave-line" d="${p.line}"/>`).join('')}
       ${indexes.map(i=>`<text x="${x(i)}" y="${h-8}" text-anchor="${i===0?'start':i===model.daily.length-1?'end':'middle'}">${dateLabel(model.daily[i].date,model.range.start.slice(0,4)!==model.range.end.slice(0,4))}</text>`).join('')}
-      ${model.daily.map((d,i)=>d.known?`<circle cx="${x(i)}" cy="${y(d.working)}" r="3.4" class="analytics-work-dot" data-analytics-point="${i}" tabindex="${i===firstKnown?0:-1}" role="button" aria-label="${esc(d.date)}: ${d.working} working, ${d.vacation} Annual, ${d.sick} Sick, ${d.empty} unassigned" aria-describedby="analytics-point-tooltip"/><circle cx="${x(i)}" cy="${y(d.vacation+d.sick)}" r="2.6" class="analytics-leave-dot"/>`:'').join('')}
+      ${model.daily.map((d,i)=>d.known?`<circle cx="${x(i)}" cy="${y(d.working)}" r="3.4" class="analytics-work-dot" data-analytics-point="${i}" tabindex="${i===firstKnown?0:-1}" role="button" aria-label="${esc(d.date)}: ${d.working} working, ${d.vacation} Annual, ${d.sick} Sick, ${d.specialLeave} Special Leave, ${d.empty} unassigned" aria-describedby="analytics-point-tooltip"/><circle cx="${x(i)}" cy="${y(d.vacation+d.sick+d.specialLeave)}" r="2.6" class="analytics-leave-dot"/>`:'').join('')}
       <line id="analytics-probe-line" class="analytics-probe-line" x1="${left}" x2="${left}" y1="${top}" y2="${h-bottom}" hidden/>
       <circle id="analytics-active-point" r="6" class="analytics-active-point" hidden/>
     </svg></div><div id="analytics-point-tooltip" class="analytics-chart-tooltip" role="tooltip" hidden></div></div>
@@ -79,16 +79,16 @@ function weekdays(model) {
 }
 
 function monthly(model) {
-  const max=Math.max(1,...model.months.map(m=>m.vacation+m.sick));
+  const max=Math.max(1,...model.months.map(m=>m.vacation+m.sick+m.specialLeave));
   const crossYear=model.range.start.slice(0,4)!==model.range.end.slice(0,4);
-  return `<section class="analytics-panel analytics-monthly">${head(model.custom?'Leave by month':`Leave by month · ${model.range.year}`,`${model.custom?'Selected dates':model.trackingStart&&model.range.year===2026?'Recorded since November 2026':'Full calendar year'} · Annual and Sick person-days`,`<div class="analytics-inline-legend"><span><i class="analytics-dot leave"></i>Annual</span><span><i class="analytics-dot sick"></i>Sick</span></div>`)}
-    <div class="analytics-month-bars${model.custom?' custom':''}" style="--month-count:${model.months.length}">${model.months.map(m=>`<button type="button" data-analytics-month="${m.month}" class="analytics-month ${m.month>=model.range.start.slice(0,7)&&m.month<=model.range.end.slice(0,7)?'selected':''}" aria-label="${m.label} ${m.month.slice(0,4)}: ${m.known?`${m.vacation} Annual, ${m.sick} Sick days`:'no saved schedule'}. Show full month."><span class="analytics-month-value">${m.known?m.vacation+m.sick:'—'}</span><span class="analytics-month-column"><i class="sick" style="height:${m.sick/max*100}%;--glow:${flareAlpha(m.sick/max)}"></i><i class="leave" style="height:${m.vacation/max*100}%;--glow:${flareAlpha(m.vacation/max)}"></i></span><span>${m.label}${crossYear?` ’${m.month.slice(2,4)}`:''}</span></button>`).join('')}</div>
+  return `<section class="analytics-panel analytics-monthly">${head(model.custom?'Leave by month':`Leave by month · ${model.range.year}`,`${model.custom?'Selected dates':model.trackingStart&&model.range.year===2026?'Recorded since November 2026':'Full calendar year'} · Annual, Sick and Special Leave person-days`,`<div class="analytics-inline-legend"><span><i class="analytics-dot leave"></i>Annual</span><span><i class="analytics-dot sick"></i>Sick</span><span><i class="analytics-dot special"></i>Special Leave</span></div>`)}
+    <div class="analytics-month-bars${model.custom?' custom':''}" style="--month-count:${model.months.length}">${model.months.map(m=>`<button type="button" data-analytics-month="${m.month}" class="analytics-month ${m.month>=model.range.start.slice(0,7)&&m.month<=model.range.end.slice(0,7)?'selected':''}" aria-label="${m.label} ${m.month.slice(0,4)}: ${m.known?`${m.vacation} Annual, ${m.sick} Sick, ${m.specialLeave} Special Leave days`:'no saved schedule'}. Show full month."><span class="analytics-month-value">${m.known?m.vacation+m.sick+m.specialLeave:'—'}</span><span class="analytics-month-column"><i class="special" style="height:${m.specialLeave/max*100}%;--glow:${flareAlpha(m.specialLeave/max)}"></i><i class="sick" style="height:${m.sick/max*100}%;--glow:${flareAlpha(m.sick/max)}"></i><i class="leave" style="height:${m.vacation/max*100}%;--glow:${flareAlpha(m.vacation/max)}"></i></span><span>${m.label}${crossYear?` ’${m.month.slice(2,4)}`:''}</span></button>`).join('')}</div>
     <output id="analytics-month-output" class="analytics-month-output"></output>
     <p class="analytics-footnote">Select a month to inspect it. Manual Annual balance deductions have no dates and are excluded.</p></section>`;
 }
 
 function people(model,{sort,hierarchy,levels,personLabel=p=>esc(p.name)}) {
-  const metrics=[['working','Work'],...shiftSeries.map(s=>[s.id,s.label]),['vacation','Annual'],['sick','Sick'],['empty','Unknown']];
+  const metrics=[['working','Work'],...shiftSeries.map(s=>[s.id,s.label]),['vacation','Annual'],['sick','Sick'],['specialLeave','Special Leave'],['empty','Unknown']];
   const columns=[['name','Person'],['seniorityLevel','Position'],...metrics];
   const rows=analyticsPeople(model.people,hierarchy,sort,levels);
   const positions=new Map(levels);
@@ -114,8 +114,8 @@ function people(model,{sort,hierarchy,levels,personLabel=p=>esc(p.name)}) {
 }
 
 export function renderAnalyticsDashboard(model,{entering=false,...peopleOptions}) {
-  const kpis=[['Scheduled work',num(model.totals.working),'person-days · includes Lead and On Ground'],['Average staffing',num(model.average),`people / day · ${model.knownDays} known dates`],['Annual + Sick',num(model.totals.vacation+model.totals.sick),`${model.totals.vacation} Annual · ${model.totals.sick} Sick person-days`],['Pending requests',num(model.pending),'requests overlapping this period']];
-  const intensity=[model.known?model.totals.working/model.known:0,model.people.length?(model.average||0)/model.people.length:0,model.known?(model.totals.vacation+model.totals.sick)/model.known:0,model.people.length?Math.min(1,model.pending/model.people.length):0];
+  const kpis=[['Scheduled work',num(model.totals.working),'person-days · includes Lead and On Ground'],['Average staffing',num(model.average),`people / day · ${model.knownDays} known dates`],['Leave',num(model.totals.vacation+model.totals.sick+model.totals.specialLeave),`${model.totals.vacation} Annual · ${model.totals.sick} Sick · ${model.totals.specialLeave} Special Leave person-days`],['Pending Annual requests',num(model.pending),'requests overlapping this period']];
+  const intensity=[model.known?model.totals.working/model.known:0,model.people.length?(model.average||0)/model.people.length:0,model.known?(model.totals.vacation+model.totals.sick+model.totals.specialLeave)/model.known:0,model.people.length?Math.min(1,model.pending/model.people.length):0];
   return `<div class="analytics-dashboard${entering?' is-arriving':''}"><section class="analytics-kpis" aria-label="Period overview">${kpis.map(([label,value,detail],i)=>`<article class="analytics-kpi" style="--metric-glow:${flareAlpha(intensity[i], .16)}"><span>${label}</span><strong>${value}</strong><small>${detail}</small><div class="analytics-kpi-mark" aria-hidden="true">${['↗','◷','◈','◇'][i]}</div></article>`).join('')}</section>
     <div class="analytics-grid">${staffing(model)}${mix(model)}${weekdays(model)}${monthly(model)}${people(model,peopleOptions)}
     <section class="analytics-panel analytics-quality">${head('Recorded schedule','How much of the selected period has a saved status')}
@@ -126,7 +126,7 @@ export function renderAnalyticsDashboard(model,{entering=false,...peopleOptions}
 
 export function bindAnalyticsProbe(model) {
   const monthOutput=document.querySelector('#analytics-month-output');
-  const showMonth=month=>{if(monthOutput)monthOutput.textContent=`${month.label} ${month.month.slice(0,4)} · ${month.known?`${month.vacation} Annual · ${month.sick} Sick person-days`:'No saved schedule'}`;};
+  const showMonth=month=>{if(monthOutput)monthOutput.textContent=`${month.label} ${month.month.slice(0,4)} · ${month.known?`${month.vacation} Annual · ${month.sick} Sick · ${month.specialLeave} Special Leave person-days`:'No saved schedule'}`;};
   document.querySelectorAll('[data-analytics-month]').forEach(button=>{
     const update=()=>showMonth(model.months.find(m=>m.month===button.dataset.analyticsMonth));
     button.addEventListener('pointerenter',update);button.addEventListener('focus',update);
@@ -137,7 +137,7 @@ export function bindAnalyticsProbe(model) {
   if(!svg||!tooltip||!wrap)return;
   const points=[...svg.querySelectorAll('[data-analytics-point]')];
   const line=svg.querySelector('#analytics-probe-line'),marker=svg.querySelector('#analytics-active-point');
-  const ceiling=Math.max(4,Math.ceil(Math.max(1,...model.daily.map(d=>Math.max(d.working,d.vacation+d.sick)))/4)*4);
+  const ceiling=Math.max(4,Math.ceil(Math.max(1,...model.daily.map(d=>Math.max(d.working,d.vacation+d.sick+d.specialLeave)))/4)*4);
   const x=index=>48+index*772/Math.max(1,model.daily.length-1),y=value=>240-value*216/ceiling;
   let active=-1,series='working',hideTimer,touchStart,pinned=false;
   const hide=()=>{pinned=false;tooltip.hidden=true;line.setAttribute('hidden','');marker.setAttribute('hidden','');};
@@ -146,10 +146,10 @@ export function bindAnalyticsProbe(model) {
   const show=(index,kind='working')=>{
     cancelHide();const d=model.daily[index];if(!d?.known)return;
     if(active!==index||tooltip.hidden) {
-      tooltip.innerHTML=`<strong class="analytics-tooltip-date">${esc(new Date(`${d.date}T12:00:00`).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</strong><dl class="analytics-tooltip-values">${[['Working',d.working],['Annual',d.vacation],['Sick',d.sick],['Unassigned',d.empty]].map(([label,value])=>`<div><dt>${label}</dt><dd>${num(value)}</dd></div>`).join('')}</dl><div class="analytics-tooltip-shifts">${shiftSeries.map(s=>`<span>${s.label} <b>${d[s.id]}</b></span>`).join('')}</div>`;
+      tooltip.innerHTML=`<strong class="analytics-tooltip-date">${esc(new Date(`${d.date}T12:00:00`).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</strong><dl class="analytics-tooltip-values">${[['Working',d.working],['Annual',d.vacation],['Sick',d.sick],['Special Leave',d.specialLeave],['Unassigned',d.empty]].map(([label,value])=>`<div><dt>${label}</dt><dd>${num(value)}</dd></div>`).join('')}</dl><div class="analytics-tooltip-shifts">${shiftSeries.map(s=>`<span>${s.label} <b>${d[s.id]}</b></span>`).join('')}</div>`;
     }
     active=index;series=kind;tooltip.hidden=false;
-    const cx=x(index),cy=y(kind==='working'?d.working:d.vacation+d.sick);
+    const cx=x(index),cy=y(kind==='working'?d.working:d.vacation+d.sick+d.specialLeave);
     line.removeAttribute('hidden');line.setAttribute('x1',cx);line.setAttribute('x2',cx);
     marker.removeAttribute('hidden');marker.setAttribute('cx',cx);marker.setAttribute('cy',cy);marker.dataset.series=series;
     const rect=svg.getBoundingClientRect(),bounds=wrap.getBoundingClientRect();
@@ -165,7 +165,7 @@ export function bindAnalyticsProbe(model) {
     const index=Math.max(0,Math.min(model.daily.length-1,Math.round(((event.clientX-rect.left)/rect.width*840-48)/772*(model.daily.length-1))));
     const d=model.daily[index];if(!d?.known)return null;
     const px=rect.left+x(index)/840*rect.width;
-    const workingY=rect.top+y(d.working)/280*rect.height,leaveY=rect.top+y(d.vacation+d.sick)/280*rect.height;
+    const workingY=rect.top+y(d.working)/280*rect.height,leaveY=rect.top+y(d.vacation+d.sick+d.specialLeave)/280*rect.height;
     const kind=Math.abs(event.clientY-workingY)<=Math.abs(event.clientY-leaveY)?'working':'leave';
     const py=kind==='working'?workingY:leaveY;
     return {index,kind,distance:Math.hypot(px-event.clientX,py-event.clientY)};
