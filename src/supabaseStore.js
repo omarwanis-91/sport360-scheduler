@@ -375,11 +375,14 @@ function createRemoteStore(client) {
     async updateVacationDecision(request, profile, overrides) {
       await client.rpc("decide_vacation_request", { p_request_id: request.id, p_decision: request.status });
     },
-    async saveSpecialLeavePolicy(rule) {
-      return client.rpc("save_special_leave_policy",{p_type:rule.typeId,p_country:rule.country,p_days:rule.allowanceDays,p_counting:rule.countingMethod});
+    async addSpecialLeaveType(label) {
+      return fromDbSpecialTypeResult(await client.rpc("add_special_leave_type",{p_label:label}));
+    },
+    async removeSpecialLeaveType(id) {
+      return fromDbSpecialTypeResult(await client.rpc("remove_special_leave_type",{p_type:id}));
     },
     async submitSpecialLeave(input) {
-      return fromDbSpecialResult(await client.rpc("submit_special_leave_request",{p_profile:input.profileId,p_type:input.typeId,p_occasion:input.occasionDate,p_start:input.startDate,p_end:input.endDate,p_note:input.note}));
+      return fromDbSpecialResult(await client.rpc("submit_special_leave_request",{p_profile:input.profileId,p_type:input.typeId,p_start:input.startDate,p_end:input.endDate,p_note:input.note}));
     },
     async decideSpecialLeave(requestId,decision) {
       return fromDbSpecialResult(await client.rpc("decide_special_leave_request",{p_request:requestId,p_decision:decision}));
@@ -1101,11 +1104,15 @@ async function readSchedulePlacements(client) {
 async function readSpecialLeave(client) {
   try {
     const result=await client.rpc("get_special_leave");
-    return result?.enabled===true?result:{enabled:false,policies:[],occasions:[],requests:[]};
+    return result?.catalogVersion===2?result:{enabled:false,types:[],requests:[]};
   } catch(error) {
-    if(/schema cache|could not find the function/i.test(error.message))return {enabled:false,policies:[],occasions:[],requests:[]};
+    if(/schema cache|could not find the function/i.test(error.message))return {enabled:false,types:[],requests:[]};
     throw error;
   }
+}
+
+function fromDbSpecialTypeResult(result) {
+  return {...result,statuses:(result.statuses||[]).map(fromDbStatus)};
 }
 
 function fromDbSpecialResult(result) {

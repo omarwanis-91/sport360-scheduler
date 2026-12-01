@@ -631,3 +631,11 @@ Extend D-074's placement preference to every Scheduler team view. An explicit Mo
 **Status:** Accepted
 
 Marriage, Maternity and Paternity use separate allowances per marriage or birth. Admin configures days and calendar/working-day counting for Egypt, UAE and KSA; no policy values are assumed. An occasion snapshots country and policy on its first request, and split requests share that allowance. Approval and cancellation never write Annual/Sick balances. Approved daily exceptions are protected; cancellation restores their prior schedule. Employee requests stay own-profile, Leads stay within managed teams, and Admin can correct historical leave. Pending requests do not reserve allowance; approval rechecks it under profile/occasion locks.
+
+
+## D-081 - Individually Agreed Special Leave and Removable Types
+
+**Date:** 2026-12-01
+**Status:** Accepted; supersedes D-080's allowance and occasion model
+
+Special Leave duration is a verbal agreement for each situation. Remove country policies, quotas, remaining-day displays, occasion setup and counting-rule choices. Requests need a person, type, date range and optional note. Admin manages a shared type dropdown in Settings. Removing a type only prevents new selection; retain its identity, label, recorded requests, approved schedule dates and cancellation history. Existing pending requests remain actionable. Approval records the selected dates without deducting Annual or Sick. Preserve old policy/occasion rows as read-only history and revoke their obsolete write APIs rather than rewriting applied migration 046.

@@ -1,8 +1,8 @@
 import { countries, countryEligible, countryFlag, countryLabel } from "./countries.mjs";
 import { seedState } from "./data.js";
 import { appConfig } from "./config.js";
-import {specialLeaveType,isSpecialLeave,specialCountingLabel,specialLeavePreview,saveDemoSpecialPolicy,submitDemoSpecialLeave,decideDemoSpecialLeave} from "./specialLeave.mjs";
-import {renderSpecialSettings,renderSpecialRequests,renderSpecialForm,renderSpecialDetail,renderSpecialImpact,specialOccasionOptions} from "./specialLeaveView.mjs";
+import {activeSpecialLeaveTypes,isSpecialLeave,specialLeavePreview,addDemoSpecialType,removeDemoSpecialType,submitDemoSpecialLeave,decideDemoSpecialLeave} from "./specialLeave.mjs";
+import {renderSpecialSettings,renderSpecialRequests,renderSpecialForm,renderSpecialDetail,renderSpecialImpact} from "./specialLeaveView.mjs";
 import { createSupabaseStore } from "./supabaseStore.js";
 import { annualYear, annualCharges, annualBalanceImpact, deductDemoAnnual, propagateDemoAnnualCarry } from "./annualBalances.mjs";
 import { assignableDepartments, derivedProfileTitle, isDepartmentContainer, profileSchedulePlacement, profileScheduleTeamIds, profileTeamIds } from "./profileStructure.mjs";
@@ -120,7 +120,7 @@ const ui = {
   requestsTab: "annual",
   specialFilter: "pending",
   specialPerson: "",
-  specialPolicyDrafts: {},
+  specialTypeDraft: "",
   activityType: "all",
   activitySearch: "",
   hierarchyDepartmentIds: state.departments.map((department) => department.id),
@@ -260,7 +260,7 @@ function displayScheduleNote(note = "") {
 }
 
 function normalizeStateForUi() {
-  state.specialLeave ||= {enabled:false,policies:[],occasions:[],requests:[]};
+  state.specialLeave ||= {enabled:false,types:[],requests:[]};
   state.onboardingSubmissions ||= [];
   const annualStatus = byId(state.statuses, "vacation");
   if (annualStatus) {
@@ -1460,7 +1460,7 @@ async function loadAnalytics(context) {
       snapshots.push(...chunk);
     }
     const uniqueRows=(key)=>[...new Map(snapshots.flatMap(snapshot=>snapshot[key].map(row=>[row.id,row]))).values()];
-    a.snapshot={profiles:uniqueRows("profiles"),departments:uniqueRows("departments"),vacationRequests:uniqueRows("vacationRequests")};
+    a.snapshot={profiles:uniqueRows("profiles"),departments:uniqueRows("departments"),statuses:uniqueRows("statuses"),vacationRequests:uniqueRows("vacationRequests")};
     a.days=snapshots.flatMap(resolveAnalyticsDays);a.status="ready";a.justLoaded=true;
     if(ui.activeView==="analytics")render();
   } catch(error) {
@@ -2103,8 +2103,8 @@ function specialLeaveProfiles() {
 
 function renderProfileSpecialLeave(profile) {
   if(!state.specialLeave.enabled||!specialLeaveProfiles().some(p=>p.id===profile.id))return "";
-  const occasions=state.specialLeave.occasions.filter(o=>o.profileId===profile.id);
-  return `<section class="list-panel profile-special-leave"><div class="section-heading"><h2>Special Leave</h2><button class="ghost" data-special-profile="${profile.id}">View requests</button></div>${occasions.length?`<div class="special-occasion-grid">${occasions.map(o=>`<article class="special-occasion-card"><strong>${specialLeaveType(o.typeId).label} · ${o.occasionDate}</strong><b>${o.allowanceDays-o.usedDays}<small> of ${o.allowanceDays} days available</small></b><span>${o.usedDays} used · ${specialCountingLabel(o.countingMethod)}</span></article>`).join("")}</div>`:'<p class="hint">No occasions recorded. Annual and Sick balances are separate.</p>'}</section>`;
+  const requests=state.specialLeave.requests.filter(r=>r.profileId===profile.id).slice(0,3);
+  return `<section class="list-panel profile-special-leave"><div class="section-heading"><h2>Special Leave</h2><button class="ghost" data-special-profile="${profile.id}">View requests</button></div>${requests.length?`<div class="special-profile-history">${requests.map(r=>`<div><strong>${escapeHtml(r.typeLabel)}</strong><span>${r.startDate} to ${r.endDate}</span><mark class="${r.status}">${r.status}</mark></div>`).join("")}</div>`:'<p class="hint">No Special Leave requests recorded.</p>'}</section>`;
 }
 
 function renderLeaveRequestTabs() {
@@ -2115,7 +2115,7 @@ function renderLeaveRequestTabs() {
 function renderSpecialLeavePage() {
   const profiles=specialLeaveProfiles();
   if(ui.specialPerson&&!profiles.some(p=>p.id===ui.specialPerson))ui.specialPerson="";
-  return renderTopbar("Special Leave","Per-occasion allowances · independent of Annual and Sick",profiles.length&&!isRolePreviewActive()?`<button class="primary" data-open-drawer="special-request">${icons.plus} New Special Leave</button>`:"")
+  return renderTopbar("Special Leave","Agreed individually · separate from Annual and Sick",profiles.length&&!isRolePreviewActive()?`<button class="primary" data-open-drawer="special-request">${icons.plus} New Special Leave</button>`:"")
     +renderLeaveRequestTabs()+renderSpecialRequests({data:state.specialLeave,profiles,filter:ui.specialFilter,person:ui.specialPerson,renderName:profileName,avatar});
 }
 
@@ -2123,7 +2123,7 @@ function specialLeaveRequestDrawer() {
   if(!state.specialLeave.enabled||isRolePreviewActive())return '<p class="hint">Special Leave is unavailable.</p>';
   const profiles=specialLeaveProfiles();
   if(!profiles.length)return '<p class="hint">No eligible profile is available.</p>';
-  const draft=ui.drawer.specialDraft||{profileId:ui.drawer.profileId||currentProfile()?.id||profiles[0].id,typeId:"marriage",occasionDate:"",startDate:todayIso,endDate:todayIso,note:""};
+  const draft=ui.drawer.specialDraft||{profileId:ui.drawer.profileId||currentProfile()?.id||profiles[0].id,typeId:activeSpecialLeaveTypes(state)[0]?.id||"",startDate:todayIso,endDate:todayIso,note:""};
   if(!profiles.some(p=>p.id===draft.profileId))draft.profileId=profiles[0].id;
   ui.drawer.specialDraft=draft;
   return renderSpecialForm({state,profiles,draft,pending:isMutationPending()});
@@ -2145,8 +2145,7 @@ function specialLeaveDetailDrawer() {
   const profile=byId(state.profiles,request.profileId),managed=canManageSpecialRequest(request);
   let coverage="";
   if(request.status==="pending"&&managed) {
-    const occasion=byId(state.specialLeave.occasions,request.occasionId);
-    const impact=specialLeavePreview(state,profile,{...request,typeId:occasion.typeId,occasionDate:occasion.occasionDate},occasion);
+    const impact=specialLeavePreview(state,profile,request,{recorded:true});
     coverage=`<details class="special-coverage"><summary>Team coverage · ${impact.days} dates</summary>${profileTeamIds(state,profile).filter(canManageDepartment).map(id=>{
       const team=byId(state.departments,id),people=visibleProfiles().filter(p=>profileDepartmentIds(p).includes(id));
       return `<h3>${escapeHtml(team.name)}</h3>${impact.dates.map(date=>{
@@ -2173,23 +2172,26 @@ function bindSpecialLeaveEvents() {
   });
   document.querySelectorAll('[data-special-filter]').forEach(button=>button.addEventListener('click',()=>{ui.specialFilter=button.dataset.specialFilter;render();}));
   document.querySelector('#special-person-filter')?.addEventListener('change',event=>{ui.specialPerson=event.target.value;render();});
-  document.querySelectorAll('.special-policy-form').forEach(form=>{
-    const key=`${form.dataset.typeId}/${form.dataset.country}`;
-    const capture=()=>{
-      ui.specialPolicyDrafts[key]={enabled:form.elements.enabled.checked,days:form.elements.days.value,counting:form.elements.counting.value};
-      form.elements.days.disabled=form.elements.counting.disabled=!form.elements.enabled.checked||isMutationPending();
-    };
-    form.addEventListener('input',capture);form.addEventListener('change',capture);
-    form.addEventListener('submit',async event=>{
-      event.preventDefault();if(!isAdmin()||isRolePreviewActive())return;
-      capture();const draft=ui.specialPolicyDrafts[key],rule={typeId:form.dataset.typeId,country:form.dataset.country,allowanceDays:draft.enabled?Number(draft.days):null,countingMethod:draft.enabled?draft.counting:null};
-      await runMutation('special-policy',{pending:'Saving Special Leave policy…',success:'Special Leave policy saved. Existing occasions keep their rules.',failure:'The policy could not be saved.'},async()=>{
-        if(dataStore.mode==='demo'){saveDemoSpecialPolicy(state,rule);audit('special_leave.policy_updated','special_leave_policy',key,`${rule.allowanceDays??'Not configured'} days`);}
-        else state.specialLeave=await dataStore.saveSpecialLeavePolicy(rule);
-        delete ui.specialPolicyDrafts[key];await saveState();
-      });
+  const typeForm=document.querySelector('#special-type-form');
+  typeForm?.elements.label.addEventListener('input',()=>{ui.specialTypeDraft=typeForm.elements.label.value;});
+  typeForm?.addEventListener('submit',async event=>{
+    event.preventDefault();if(!isAdmin()||isRolePreviewActive())return;
+    const label=typeForm.elements.label.value.trim();ui.specialTypeDraft=label;
+    await runMutation('special-type-add',{pending:'Adding Special Leave type...',success:'Special Leave type added.',failure:'The type could not be added.'},async()=>{
+      if(dataStore.mode==='demo'){const type=addDemoSpecialType(state,label);audit('special_leave.type_added','special_leave_type',type.id,label);}
+      else {const result=await dataStore.addSpecialLeaveType(label);state.specialLeave=result.specialLeave;state.statuses=result.statuses;}
+      ui.specialTypeDraft="";await saveState();
     });
   });
+  document.querySelectorAll('[data-remove-special-type]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!isAdmin()||isRolePreviewActive())return;
+    const id=button.dataset.removeSpecialType;
+    await runMutation('special-type-remove',{pending:'Removing Special Leave type...',success:'Type removed from new requests. Recorded leave is preserved.',failure:'The type could not be removed.'},async()=>{
+      if(dataStore.mode==='demo'){removeDemoSpecialType(state,id);audit('special_leave.type_removed','special_leave_type',id,'Removed from new requests');}
+      else {const result=await dataStore.removeSpecialLeaveType(id);state.specialLeave=result.specialLeave;state.statuses=result.statuses;}
+      await saveState();
+    });
+  }));
   const form=document.querySelector('#special-request-form');
   if(form) {
     const capture=()=>Object.fromEntries(new FormData(form));
@@ -2200,14 +2202,6 @@ function bindSpecialLeaveEvents() {
       document.querySelector('#special-request-impact').innerHTML=renderSpecialImpact(state,profile,draft);
       document.querySelector('#submit-special-request').disabled=Boolean(impact.error);
     };
-    for(const name of ['profileId','typeId'])form.elements[name].addEventListener('change',()=>{
-      form.elements.occasionDate.value='';form.elements.occasionDate.readOnly=false;
-      document.querySelector('#special-existing-occasion').innerHTML=specialOccasionOptions(state.specialLeave,form.elements.profileId.value,form.elements.typeId.value,'');update();
-    });
-    document.querySelector('#special-existing-occasion').addEventListener('change',event=>{
-      const occasion=byId(state.specialLeave.occasions,event.target.value);
-      form.elements.occasionDate.value=occasion?.occasionDate||'';form.elements.occasionDate.readOnly=Boolean(occasion);update();
-    });
     bindDateRange(form,'startDate','endDate',update);
     form.addEventListener('input',update);form.addEventListener('change',update);
     form.addEventListener('submit',async event=>{
@@ -2229,8 +2223,8 @@ function bindSpecialLeaveEvents() {
     if(!request||isRolePreviewActive()||(decision!=='cancelled'||request.status==='approved')&&!canManageSpecialRequest(request))return;
     let assignments=[];
     if(decision==='approved') {
-      const occasion=byId(state.specialLeave.occasions,request.occasionId),profile=byId(state.profiles,request.profileId);
-      const impact=specialLeavePreview(state,profile,{...request,typeId:occasion.typeId,occasionDate:occasion.occasionDate},occasion);
+      const profile=byId(state.profiles,request.profileId);
+      const impact=specialLeavePreview(state,profile,request,{recorded:true});
       if(impact.error){notify(impact.error,'error');return;}
       assignments=assignedLeadDatesForProfile(profile.id,impact.dates);
     }
@@ -3303,7 +3297,7 @@ function renderSettings() {
     <div class="team-tabs settings-tabs" role="tablist" aria-label="Settings">
       ${admin ? tab("schedule", "Schedule") : ""}${admin&&state.specialLeave.enabled?tab("special","Special Leave"):""}${tab("preview", "Role Preview")}
     </div>
-    ${activeTab === "preview" ? renderRolePreviewSettings(admin) : activeTab === "special" && admin ? renderSpecialSettings(state.specialLeave,isMutationPending(),ui.specialPolicyDrafts) : `
+    ${activeTab === "preview" ? renderRolePreviewSettings(admin) : activeTab === "special" && admin ? renderSpecialSettings(state.specialLeave,isMutationPending(),ui.specialTypeDraft) : `
       <div class="settings-panels" id="settings-schedule-panel" role="tabpanel" aria-labelledby="settings-schedule-tab">
         ${state.holidayEntitlementsEnabled ? `<section class="list-panel calendar-workflow-panel" aria-labelledby="low-day-settings-title">
           <h2 id="low-day-settings-title">Low Days</h2>
@@ -5553,7 +5547,7 @@ function bindEvents() {
   });
 
   document.querySelector("#user-switcher")?.addEventListener("change", (event) => {
-    ui.specialPolicyDrafts={};
+    ui.specialTypeDraft="";
     invalidateAnalytics();
     ui.rotationClipboard = null;
     ui.rotationLeadDraftPattern = null;
@@ -5983,7 +5977,7 @@ function bindAuthEvents() {
 }
 
 async function signOut() {
-  ui.specialPolicyDrafts={};
+  ui.specialTypeDraft="";
   invalidateAnalytics();
   ui.holidaySelection = null;
   noticeQueue.length = 0;
@@ -6669,9 +6663,8 @@ async function deleteProfile() {
 
     audit("profile.deleted", "profile", profile.id, `${profile.name} deleted`);
     await dataStore.deleteProfile(profile);
-    const removedOccasions=new Set(state.specialLeave.occasions.filter(o=>o.profileId===profile.id).map(o=>o.id));
-    state.specialLeave.occasions=state.specialLeave.occasions.filter(o=>o.profileId!==profile.id);
-    const removedRequests=new Set(state.specialLeave.requests.filter(r=>removedOccasions.has(r.occasionId)).map(r=>r.id));
+    if(state.specialLeave.occasions)state.specialLeave.occasions=state.specialLeave.occasions.filter(o=>o.profileId!==profile.id);
+    const removedRequests=new Set(state.specialLeave.requests.filter(r=>r.profileId===profile.id).map(r=>r.id));
     state.specialLeave.requests=state.specialLeave.requests.filter(r=>!removedRequests.has(r.id));
     if(state.specialLeave.days)state.specialLeave.days=state.specialLeave.days.filter(d=>!removedRequests.has(d.requestId));
     if (deletedPhotoRef) await dataStore.deleteProfilePhoto(deletedPhotoRef).catch(() => {});
