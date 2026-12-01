@@ -4,7 +4,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
-- [ ] Activate and verify Special Leave after review: apply migration 046, pass all five audit 036 checks, configure country/type policies in Settings, then exercise request/approve/reject/cancel, split occasions, lead replacement, calendars and Analytics using `docs/SPECIAL_LEAVE_DESIGN.md`. Annual and Sick must remain unchanged.
+- [ ] Activate and verify flexible Special Leave types: apply migration 047, pass all five audit 037 checks, add/remove types in Settings, verify a removed type is absent from new requests while historical requests and approved shifts remain intact. Check request/approve/reject/cancel, lead replacement, profiles and Analytics without Annual/Sick changes. See `docs/SPECIAL_LEAVE_DESIGN.md`.
+- [x] Apply migration 046, pass all five audit 036 checks and merge PR #57. The new type-catalog follow-up supersedes allowance configuration.
 
 - [ ] Verify that Day Off Type preserves tile widths, heights, column alignment and horizontal scroll position at all three Scheduler zoom levels after the layout fix releases. No migration is required.
 - [ ] Verify Scheduler's Day Off Type and Override Effects button polish: short label, centered matching icon/text spacing, red when On, open eye when visible and crossed eye when hidden. No migration is required.
@@ -36,7 +37,7 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Next
 
-- [x] Implement Special Leave for review: country/type Settings, per-occasion Marriage/Maternity/Paternity allowances, separate requests/decisions, protected schedule exceptions, cancellation/restoration, lead replacement and Analytics. Initial policy values remain unset.
+- [x] Implement Special Leave for review: country/type Settings, per-occasion Marriage/Maternity/Paternity allowances, separate requests/decisions, protected schedule exceptions, cancellation/restoration, lead replacement and Analytics. Superseded by D-081: dates are individually agreed and types are managed in Settings.
 
 - [ ] Reconcile duplicate signup and operational profiles, start scheduling from November 2026, and set each person's allowance/current Annual remainder directly through Admin Edit Profile. Skip pre-November reconstruction and historical Annual requests; follow `docs/BACKFILL.md` for the opening-balance procedure.
 - [ ] Repair Docker/WSL or use another machine so `npm.cmd run backup:manual` can create a full Supabase SQL export.

@@ -1,30 +1,26 @@
-# Special Leave Design
+# Special Leave
 
-Status: implemented for review; production activation requires migration 046 and all five audit 036 checks. User confirmed Settings configuration by leave type/country and allowances per occasion on 2026-11-30.
+Status: individually agreed Special Leave with Admin-managed types, implemented for review. Migration 046 and audit 036 passed before PR #57 merged. This follow-up requires migration 047 and audit 037.
 
-## Agreed direction
+## Product behavior
 
-- Marriage, Maternity and Paternity are separate leave types. Annual and Sick balances remain independent.
-- Admin configures each type for Egypt, UAE and KSA in Settings: available days and calendar-day versus scheduled-working-day counting. Initial values remain unset until Admin supplies company policy; do not assume statutory allowances.
-- Allowance is per occasion (marriage or birth), rather than a yearly renewal. No Annual charge year, carryover or Annual deduction applies.
+- Requests contain person, Special Leave type, start/end dates and an optional note. There are no allowances, remaining-day counters, country policies, occasions or counting-rule controls. Dates reflect the individual agreement.
+- Admin manages types in Settings. Marriage, Maternity and Paternity remain initially available. Custom types can be added. Removing a type archives it and prevents selection in new requests, including direct API submissions.
+- Recorded type identities and labels remain stable. Removing a type does not change existing requests or approved schedule dates. Existing pending requests may still be approved, rejected or cancelled. Adding the same label again restores its availability without changing the original history.
+- Employees request for themselves; Leads manage their teams; Admin manages all profiles. Only Admin can approve/cancel historical leave. Request notes remain private to owners and authorized managers.
+- Approval records the selected inclusive date range, including weekends/holidays in that range. Overlapping leave, replacement days and confirmed work are protected. Special Leave never deducts Annual or Sick.
+- Approval keeps the skippable daily-lead replacement flow. Cancellation restores saved shift overrides; saved daily-lead replacements remain as chosen and can be reviewed separately.
+- Scheduler, profile calendars, request history and Analytics retain custom and removed type labels. Analytics counts dated Special Leave separately; CSV includes each recorded type.
 
-## Implemented workflow
+## Activation and verification
 
-Use a Special Leave section in Requests, with a type, person, occasion date, requested dates and optional note. Scope employees to their own requests, Leads to their managed teams, and Admin to all profiles. Show the selected country rule, request impact and remaining allowance for that occasion before submission/approval. Track subsequent requests against the same occasion rather than issuing another allowance for every request.
+1. Apply `supabase/migrations/047_flexible_special_leave_types.sql`, then run `supabase/audit/037_flexible_special_leave_audit.sql`. All five rows must be true before merging the UI.
+2. In Settings > Special Leave, inspect the compact type list. Add a type and remove one. There should be no allowance or counting fields. Removing all types is allowed and blocks new requests until another type is added.
+3. In Requests > Special Leave > New Special Leave, choose a person/type/date range and optional note. Confirm removed types are absent, there is no country/occasion setup, and the end date stays at or after the start date.
+4. Submit and approve a request. Check its labels in Scheduler and the profile calendar, then inspect Analytics/CSV. Annual and Sick must stay unchanged. A request for an assigned daily lead offers replacement selection or Skip.
+5. Remove a type that has approved and pending requests. Confirm the approved calendar stays identical, the recorded request keeps its label, the pending request is still actionable, and only new selection is blocked.
+6. Cancel an approved request and confirm its original shifts return. Test Employee own-profile scope, Lead team scope and private request notes. Old recorded requests from migration 046 must remain visible and cancellable.
 
-Keep separate policy, occasion and request records, with approval writing typed daily leave exceptions. Approved usage belongs to the occasion ledger; cancellation restores only that usage. Approval and cancellation must never update Annual or Sick balances. Protect conflicting approved leave, prevent duplicate consumption, retain audits, and enforce permissions and allowances in Supabase RPCs.
+Migration 047 retains the old policy/occasion tables as read-only history and adds type snapshots to existing requests. It does not recompute approved days or rewrite prior-override snapshots. Obsolete policy and occasion-based submission RPCs lose browser execution access. The frontend enables this workflow only after it receives catalog version 2.
 
-Integrate approved special leave into Scheduler and profile calendars as unavailable time with its own label. Include it in lead replacement prompts and Analytics as special leave rather than Annual, Sick or unknown data. Country/policy snapshots should preserve the meaning of an existing occasion when Settings or profile location changes.
-
-## Setup and verification
-
-1. Apply `supabase/migrations/046_special_leave.sql`, then run `supabase/audit/036_special_leave_audit.sql`. All five checks must pass before merging/releasing the matching UI. Existing Annual and Sick records are not rewritten.
-2. Admin: open Settings → Special Leave. All nine country/type policies start unconfigured. Enable a policy, set days per occasion and choose calendar days or scheduled working days. Saving a policy changes only new occasions.
-3. Open Requests → Special Leave → New Special Leave. Choose person, type, marriage/birth date, leave range and optional note. Employees can request only for themselves; Leads can also request for their managed teams. Reuse an existing occasion for split requests.
-4. Check the live allowance/used/request/remaining preview. Calendar counting includes weekends and public holidays. Working-day counting excludes them unless a holiday shift was explicitly restored to work. Existing leave, replacement days and confirmed worked-day credits block conflicting ranges. One request can cover up to 366 calendar dates; longer allowances can be split.
-5. Admin or scoped Lead: open a pending request, inspect coverage, approve or reject. Approval recalculates eligibility and quota under locks. Only approved requests consume allowance; pending requests do not reserve it. Assign replacement daily leads when prompted, or skip and return to Edit daily leads later.
-6. Inspect typed labels in Scheduler and profile calendars. Special Leave is unavailable time and cannot be cleared or converted into worked-day credit through ordinary shift editing. Analytics shows Special Leave separately in the people table, staffing tooltip, monthly leave chart and CSV (CSV separates all three types).
-7. A manager can cancel an approved request from its detail drawer, restoring the saved shift overrides and occasion allowance. Saved daily-lead replacements remain as chosen; review them separately after cancellation. Employees can cancel only their own pending requests. Only Admin may approve/cancel past leave. There is no direct date editing: cancel and resubmit against the same occasion.
-8. Open a person's full profile → Special Leave → View requests to inspect occasions and history. Request notes and occasion allowances are visible only to the owner and authorized managers; approved status labels remain visible in permitted schedules.
-
-`npm run test:special-db` runs migration and audit checks against isolated PostgreSQL. Unit and browser checks cover counting, snapshots, split limits, conflicts, role scope, decisions, restoration, Analytics and Annual/Sick isolation. No live data is required.
+Validation: `npm run check`, `npm test`, `npm run test:special-db`, `npm run build`, and Playwright Special Leave/regression checks. The isolated database test first exercises migration 046, then applies 047 and compares existing requests, shifts, snapshots and Annual/Sick records before and after.
