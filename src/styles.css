@@ -9384,5 +9384,8 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 .rotation-range-people { display:grid; gap:10px; border:1px solid var(--line); border-radius:10px; padding:14px; margin:4px 0; max-height:320px; overflow:auto; }
 .rotation-range-people legend { color:var(--muted); font-size:12px; padding:0 6px; }
 .rotation-range-people .checkbox-row { display:flex; align-items:center; gap:10px; margin:0; }
+.rotation-range-person { display:grid; gap:8px; }
+.rotation-range-person > .hint { display:flex; align-items:center; gap:10px; margin:0; }
+.rotation-range-person select { flex:1; min-width:0; }
 .rotation-range-people input { width:16px; height:16px; accent-color:var(--red); flex:none; margin:0; }
 :is(.rotation-versions,.rotation-range-versions) > div { flex-wrap:wrap; gap:8px; }

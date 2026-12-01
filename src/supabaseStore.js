@@ -44,7 +44,7 @@ function createLocalStore() {
       state.holidayEntitlements ||= [];
       state.scheduleEvents ||= [];
       state.eventsEnabled = true;
-      state.rotationRanges||=[];state.rotationRangesEnabled=true;
+      state.rotationRanges||=[];state.rotationRangesEnabled=true;state.rotationTeamScopesEnabled=true;
       initializeDemoSpecialLeave(state);
       localStorage.setItem(storageKey, JSON.stringify(state));
       return state;
@@ -120,7 +120,7 @@ function createLocalStore() {
       return { rotationRanges:after.rotationRanges,removedRotationIds: before.rotationVersions.filter(row => !after.rotationVersions.some(saved => saved.id === row.id)).map(row => row.id),
         rotations: after.rotationVersions.filter(row => changes.some(item => item.profileId === row.profileId && item.effectiveStart === row.effectiveStart && item.action !== "reset")),
         resetProfileIds: changes.filter(item => item.action === "reset").map(item => item.profileId),
-        leadRotations: after.departmentLeadRotations.filter(row => row.departmentId === departmentId) };
+        leadDepartmentIds:[...new Set(changes.map(r=>r.leadDepartmentId||departmentId))],leadRotations: after.departmentLeadRotations };
     },
     async applyRotationPatterns(departmentId, effectiveStart, patterns) {
       const stored = await this.load();
@@ -415,9 +415,9 @@ function createRemoteStore(client) {
     },
     async saveRotationDrafts(departmentId, changes,options={}) {
       const ranged=options.rangesEnabled||changes.some(r=>r.effectiveEnd||r.alsoRange||r.sourceRangeId||r.applyPrimary===false);
-      const result = await client.rpc(ranged?"save_bounded_rotation_drafts":"save_reviewed_rotation_drafts", { p_department_id: departmentId, p_changes: changes });
+      const result = await client.rpc(options.teamScopes?"save_scoped_rotation_drafts":ranged?"save_bounded_rotation_drafts":"save_reviewed_rotation_drafts", { p_department_id: departmentId, p_changes: changes });
       return { rotations: result.rotations.map(fromDbRotation), leadRotations: result.lead_rotations.map(fromDbLeadRotation),
-        rotationRanges:result.rangeState?.ranges,resetProfileIds: result.reset_profile_ids, removedRotationIds: result.removed_rotation_ids || [] };
+        leadDepartmentIds:result.lead_department_ids,rotationRanges:result.rangeState?.ranges,resetProfileIds: result.reset_profile_ids, removedRotationIds: result.removed_rotation_ids || [] };
     },
     async removeRotationRange(range) { return client.rpc('remove_rotation_range',{p_id:range.id,p_revision:range.revision}); },
     async applyRotationPatterns(departmentId, effectiveStart, patterns) {
@@ -915,6 +915,7 @@ async function loadRemoteState(client, session) {
     ...schedulerTools,
     specialLeave,
     rotationRanges:rotationRangeState.ranges,rotationRangesEnabled:rotationRangeState.enabled,
+    rotationTeamScopesEnabled:rotationRangeState.teamScopes===true,inheritedLeadRotations:rotationRangeState.inheritedLeads||[],
     annualBalances: annualBalances.map(row => ({ profileId: row.profile_id, year: row.balance_year, allowance: row.allowance_days, remaining: row.remaining_days, carried: row.carried_days || 0, source: row.source })),
     statuses: statuses.map(fromDbStatus),
     rotationVersions: rotations.map(fromDbRotation),

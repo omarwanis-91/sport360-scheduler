@@ -4,6 +4,8 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+The 2026-12-01 combined rotation scope fix requires migration 049 and all five audit 039 checks. It routes new Video Unit edits to actual teams and resolves existing container Lead history without rewriting records. See `docs/ROTATION_TEAM_SCOPES.md` for the release checks.
+
 Bounded rotation applications are implemented for review on 2026-12-01. Migration 048 and all five audit 038 checks gate release. Verify October backfill, inclusive ends, range-only copies without edits, weekly Lead coverage, existing future-version review and unchanged November/December data. Migration 047/audit 037 were confirmed applied before PR #58 merged.
 
 Special Leave migration 046 and all five audit 036 checks were confirmed applied before PR #57 merged. The 2026-12-01 follow-up replaces quotas and occasion setup with individually agreed dates and Admin-managed removable leave types. Migration 047 and all five audit 037 checks are required before releasing that follow-up. Recorded leave must retain its original labels, dates and schedule snapshots. PR #56's stable Day Off Type tile layout was merged before Special Leave work.

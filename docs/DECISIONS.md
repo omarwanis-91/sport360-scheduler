@@ -647,3 +647,10 @@ Special Leave duration is a verbal agreement for each situation. Remove country 
 **Status:** Accepted
 
 Allow a rotation change to have an optional inclusive end. Also allow the current displayed pattern, with or without edits, to be applied to another selected range. A backfill of October 1-31 must not rewrite November/December versions, daily exceptions or balances. Store finite applications separately from ongoing versions, and resume the saved baseline after the end. The newest saved finite application wins within overlaps; weekly Lead choices follow the same bounds while daily Lead overrides remain first. Admin can backfill; Leads retain current/future-only scope. Additional ranges can be saved alone or atomically with ongoing edits. Retain reviewed later-version decisions for ongoing changes and use stale-range checks for finite writes.
+
+## D-083 - Combined Rotations Edit Real Team Lead Choices
+
+**Date:** 2026-12-01
+**Status:** Accepted
+
+Video Unit is a combined workspace, not a separate Lead assignment bucket. Shared person shifts stay global; weekly Lead choices belong to assigned real teams. Route single-team people automatically and expose a Lead team choice for hybrids, preserving their other team roles. Save multi-team batches atomically with existing past-date, future-version and stale-range guards. Resolve already-recorded container Lead history only within its original dates and eligible descendant memberships, without rewriting ongoing versions, daily exceptions or Annual balances. Individual-team, combined, Scheduler and Analytics views use the same scope-aware resolver.

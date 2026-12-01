@@ -38,6 +38,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 - [x] Verify Manager / Lead / Artist saves and parent/sub-department lead assignment against the live database, including returning a parent daily override to weekly rotation through the Scheduler.
 - [x] Apply `024_fix_parent_department_lead_validation.sql`, run audit 012, verify the parent-department write in production, and remove the temporary verification row.
 
+- [ ] Fix combined rotation Lead scope: apply migration 049, pass all five audit 039 checks, and verify existing October container ranges plus real-team saves using `docs/ROTATION_TEAM_SCOPES.md`. Keep November/December and leave/balances intact.
+
 ## Next
 
 - [x] Implement Special Leave for review: country/type Settings, per-occasion Marriage/Maternity/Paternity allowances, separate requests/decisions, protected schedule exceptions, cancellation/restoration, lead replacement and Analytics. Superseded by D-081: dates are individually agreed and types are managed in Settings.
