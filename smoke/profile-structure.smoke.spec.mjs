@@ -195,6 +195,7 @@ test('remote Manager permissions and saves use guarded RPCs and preserve values 
   await page.route(`${url}/rest/v1/**`,async r=>{
     const name=new URL(r.request().url()).pathname.split('/').at(-1);
     if(name==='get_special_leave')return r.fulfill({json:{enabled:false,policies:[],occasions:[],requests:[]}});
+    if(name==='get_rotation_ranges')return r.fulfill({json:{enabled:false,ranges:[]}});
     if(name==='get_profile_schedule_placements')return r.fulfill({status:404,contentType:'application/json',body:JSON.stringify({
       message:'Could not find the function in the schema cache'
     })});

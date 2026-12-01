@@ -42,6 +42,9 @@ jobs:
       - name: Verify Special Leave workflow and balance isolation
         run: npm run test:special-db
 
+      - name: Verify bounded rotations and outside-range history
+        run: npm run test:rotation-ranges-db
+
       - name: Build production bundle
         run: npm run build
         env:

@@ -4,6 +4,9 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Activate bounded rotations after review: apply migration 048, pass all five audit 038 checks, and verify optional ends plus Also apply to range using `docs/ROTATION_RANGES.md`. October backfill must leave November/December versions, exceptions and balances intact.
+- [x] Apply migration 047, pass all five audit 037 checks and merge PR #58; verify flexible Special Leave types in production.
+
 - [ ] Activate and verify flexible Special Leave types: apply migration 047, pass all five audit 037 checks, add/remove types in Settings, verify a removed type is absent from new requests while historical requests and approved shifts remain intact. Check request/approve/reject/cancel, lead replacement, profiles and Analytics without Annual/Sick changes. See `docs/SPECIAL_LEAVE_DESIGN.md`.
 - [x] Apply migration 046, pass all five audit 036 checks and merge PR #57. The new type-catalog follow-up supersedes allowance configuration.
 

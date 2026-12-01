@@ -639,3 +639,11 @@ Marriage, Maternity and Paternity use separate allowances per marriage or birth.
 **Status:** Accepted; supersedes D-080's allowance and occasion model
 
 Special Leave duration is a verbal agreement for each situation. Remove country policies, quotas, remaining-day displays, occasion setup and counting-rule choices. Requests need a person, type, date range and optional note. Admin manages a shared type dropdown in Settings. Removing a type only prevents new selection; retain its identity, label, recorded requests, approved schedule dates and cancellation history. Existing pending requests remain actionable. Approval records the selected dates without deducting Annual or Sick. Preserve old policy/occasion rows as read-only history and revoke their obsolete write APIs rather than rewriting applied migration 046.
+
+
+## D-082 - Inclusive Rotation Ends and Additional Date Ranges
+
+**Date:** 2026-12-01
+**Status:** Accepted
+
+Allow a rotation change to have an optional inclusive end. Also allow the current displayed pattern, with or without edits, to be applied to another selected range. A backfill of October 1-31 must not rewrite November/December versions, daily exceptions or balances. Store finite applications separately from ongoing versions, and resume the saved baseline after the end. The newest saved finite application wins within overlaps; weekly Lead choices follow the same bounds while daily Lead overrides remain first. Admin can backfill; Leads retain current/future-only scope. Additional ranges can be saved alone or atomically with ongoing edits. Retain reviewed later-version decisions for ongoing changes and use stale-range checks for finite writes.
