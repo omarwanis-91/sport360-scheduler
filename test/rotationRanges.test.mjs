@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {seedState} from '../src/data.js';
+import {applyRotationDrafts,activeRotation,weeklyLeadPattern,scheduleFor,rotationFutureVersions,rotationRangeSnapshot,departmentLeadForDate} from '../src/scheduleLogic.mjs';
+import {scopedAnalyticsState,resolveAnalyticsDays,aggregateAnalytics} from '../src/analyticsLogic.mjs';
+const week=id=>Array(7).fill(id);
+function fixture(){const s=structuredClone(seedState);s.rotationVersions=[{id:'nov',profileId:'emp-001',effectiveStart:'2026-11-01',pattern:week('morning')},{id:'dec',profileId:'emp-001',effectiveStart:'2026-12-01',pattern:week('night')}];s.rotationRanges=[];s.departmentLeads=[];s.departmentLeadRotations=[{id:'lead',departmentId:'ops',effectiveStart:'2026-11-01',pattern:week('emp-002')}];s.scheduleOverrides=[{id:'annual',profileId:'emp-001',date:'2026-10-15',statusId:'vacation'}];return s;}
+const change=extra=>({profileId:'emp-001',effectiveStart:'2026-10-01',effectiveEnd:'2026-10-31',pattern:week('midday'),leadDays:Array(7).fill(true),...extra});
+test('inclusive end dates and a copy without edits preserve November/December versions and exceptions',()=>{
+  const s=fixture(),base=structuredClone(s.rotationVersions),overrides=structuredClone(s.scheduleOverrides);
+  const c=change({effectiveStart:'2026-12-01',effectiveEnd:null,applyPrimary:false,alsoRange:{start:'2026-10-01',end:'2026-10-31'}});
+  const after={...s,...applyRotationDrafts(s,'ops',[c])};assert.deepEqual(after.rotationVersions,base);assert.deepEqual(after.scheduleOverrides,overrides);
+  const at=date=>scheduleFor(after,'emp-001',date).id;
+  assert.equal(at('2026-09-30'),'empty');assert.equal(at('2026-10-01'),'midday');assert.equal(at('2026-10-31'),'midday');assert.equal(at('2026-11-01'),'morning');assert.equal(at('2026-12-01'),'night');assert.equal(at('2026-10-15'),'vacation');
+  assert.deepEqual(rotationFutureVersions(s,'ops',c),{rotations:[],leads:[]});
+});
+test('bounded lead choices expire with the range and daily overrides remain first',()=>{
+  const s=fixture(),after={...s,...applyRotationDrafts(s,'ops',[change()])};
+  assert.equal(weeklyLeadPattern(after.departmentLeadRotations,'ops','2026-10-01',after.rotationRanges)[0],'emp-001');
+  assert.equal(weeklyLeadPattern(after.departmentLeadRotations,'ops','2026-11-01',after.rotationRanges)[0],'emp-002');
+  after.departmentLeads=[{departmentId:'ops',date:'2026-10-01',profileId:'emp-002'}];assert.equal(departmentLeadForDate(after,'ops','2026-10-01').profile.id,'emp-002');
+});
+test('overlapping ranges prefer the latest application and edits change only that saved range',()=>{
+  const s=fixture(),first={...s,...applyRotationDrafts(s,'ops',[change()])};
+  const next={...first,...applyRotationDrafts(first,'ops',[change({effectiveStart:'2026-10-10',effectiveEnd:'2026-10-12',pattern:week('night')})])};
+  assert.equal(activeRotation(next.rotationVersions,'emp-001','2026-10-10',next.rotationRanges).pattern[0],'night');
+  const id=next.rotationRanges.at(-1).id;
+  const edited={...next,...applyRotationDrafts(next,'ops',[change({sourceRangeId:id,effectiveStart:'2026-10-11',effectiveEnd:'2026-10-11',pattern:week('morning')})])};
+  assert.equal(scheduleFor(edited,'emp-001','2026-10-10').id,'midday');assert.equal(scheduleFor(edited,'emp-001','2026-10-11').id,'morning');assert.equal(scheduleFor(edited,'emp-001','2026-10-12').id,'midday');
+  assert.equal(edited.rotationRanges.length,2);assert.equal(rotationRangeSnapshot(edited.rotationRanges,'emp-001').length,2);
+});
+test('Analytics reads ranges across year snapshots and full reset clears temporary patterns too',()=>{
+  const s=fixture(),after={...s,...applyRotationDrafts(s,'ops',[change()])};
+  const snap=scopedAnalyticsState(after,{year:2026,role:'admin'}),model=aggregateAnalytics(snap,resolveAnalyticsDays(snap),'2026-10','month',null,{includeEarlier:true});
+  assert.equal(model.people.find(p=>p.id==='emp-001').midday,0);assert.equal(model.people.find(p=>p.id==='emp-001').lead,30);assert.equal(model.people.find(p=>p.id==='emp-001').vacation,1);
+  const reset=applyRotationDrafts(after,'ops',[{profileId:'emp-001',action:'reset'}]);assert.equal(reset.rotationRanges.length,0);assert.equal(reset.rotationVersions.length,0);
+});

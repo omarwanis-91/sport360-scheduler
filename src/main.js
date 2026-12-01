@@ -20,7 +20,9 @@ import {
   latestRotationForProfile as latestRotationForProfileLogic,
   isAnnualEligibleSchedule,
   isoWeekInfo,
-  weeklyLeadPattern,
+  weeklyLeadPattern as weeklyLeadPatternLogic,
+  activeRotation as activeRotationLogic,
+  rotationRangeSnapshot,
   applyRotationDrafts,
   rotationFutureVersions,
   normalizeWeekPattern as normalizeWeekPatternLogic,
@@ -126,6 +128,7 @@ const ui = {
   hierarchyDepartmentIds: state.departments.map((department) => department.id),
   rotationLeadDraftPattern: null,
   rotationLeadEffectiveStart: todayIso,
+  rotationEffectiveEnd: null,
   rotationClipboard: null,
   rotationDrafts: [],
   rotationDraftsOwner: null,
@@ -260,6 +263,7 @@ function displayScheduleNote(note = "") {
 }
 
 function normalizeStateForUi() {
+  state.rotationRanges||=[];
   state.specialLeave ||= {enabled:false,types:[],requests:[]};
   state.onboardingSubmissions ||= [];
   const annualStatus = byId(state.statuses, "vacation");
@@ -673,11 +677,9 @@ function editableDate(iso) {
   return canEditPast() || !isPastDate(iso);
 }
 
-function activeRotation(profileId, dateIso) {
-  return latestRotationForProfileLogic(
-    state.rotationVersions.filter((rotation) => rotation.effectiveStart <= dateIso),
-    profileId
-  );
+function activeRotation(profileId,dateIso) { return activeRotationLogic(state.rotationVersions,profileId,dateIso,state.rotationRanges); }
+function weeklyLeadPattern(rotations,departmentId,dateIso) {
+  return weeklyLeadPatternLogic(rotations,departmentId,dateIso,rotations===ui.rotationPreview?.departmentLeadRotations?ui.rotationPreview.rotationRanges:state.rotationRanges);
 }
 
 function leadCandidates(departmentId) {
@@ -2901,10 +2903,11 @@ function restoreRotationDrafts() {
     const saved = JSON.parse(sessionStorage.getItem(rotationDraftKey()) || "null");
     ui.rotationDrafts = Array.isArray(saved?.changes) ? saved.changes : [];
     if (saved?.date) ui.rotationLeadEffectiveStart = saved.date;
+    ui.rotationEffectiveEnd=saved?.end||null;
   } catch { ui.rotationDrafts = []; }
 }
 function persistRotationDrafts() {
-  sessionStorage.setItem(rotationDraftKey(), JSON.stringify({ changes: ui.rotationDrafts, date: ui.rotationLeadEffectiveStart }));
+  sessionStorage.setItem(rotationDraftKey(), JSON.stringify({ changes: ui.rotationDrafts, date: ui.rotationLeadEffectiveStart,end:ui.rotationEffectiveEnd }));
 }
 function departmentRotationDrafts() {
   if (isRolePreviewActive()) return [];
@@ -2920,13 +2923,74 @@ function displayedRotation(profileId) {
   const draft = personRotationDraft(profileId);
   if (draft?.action === "reset") return null;
   if (draft) return { id: draft.sourceVersionId || "", profileId,
-    effectiveStart: draft.effectiveStart || ui.rotationLeadEffectiveStart, pattern: draft.pattern };
-  return latestRotationForProfile(profileId);
+    effectiveStart: draft.applyPrimary===false?(latestRotationForProfile(profileId)?.effectiveStart||ui.rotationLeadEffectiveStart):draft.effectiveStart || ui.rotationLeadEffectiveStart, effectiveEnd:draft.effectiveEnd||ui.rotationEffectiveEnd,pattern: draft.pattern };
+  return activeRotationLogic([],profileId,ui.rotationLeadEffectiveStart,state.rotationRanges)||latestRotationForProfile(profileId);
 }
 function rotationPreviewDate(profileId, rotation) {
   const draft = personRotationDraft(profileId);
   if (draft) return draft.effectiveStart || ui.rotationLeadEffectiveStart;
   return rotation?.effectiveStart > ui.rotationLeadEffectiveStart ? rotation.effectiveStart : ui.rotationLeadEffectiveStart;
+}
+
+function rotationRangeDrawer() {
+  const profiles=departmentProfiles().filter(p=>displayedRotation(p.id)&&canManageProfileDepartment(p)&&(!ui.drawer.onlyProfileId||p.id===ui.drawer.onlyProfileId));
+  if(!state.rotationRangesEnabled||isRolePreviewActive())return '<p class="hint">Rotation ranges are unavailable.</p>';
+  const start=ui.drawer.rangeStart||`${ui.rotationLeadEffectiveStart.slice(0,7)}-01`;
+  const end=ui.drawer.rangeEnd||addDays(`${addMonths(start.slice(0,7),1)}-01`,-1);
+  return `<form id="rotation-range-form" class="drawer-form"><p class="hint">Copy the patterns currently displayed, including pending edits and weekly Lead choices. This also works without any edits. Only the selected dates are affected; ongoing versions and daily exceptions stay intact.</p>
+    <div class="form-grid two"><label>From<input name="startDate" type="date" required value="${start}" ${isAdmin()?"":`min="${todayIso}"`}></label><label>Through<input name="endDate" type="date" required min="${start}" value="${end}"></label></div>
+    <fieldset class="rotation-range-people"><legend>People</legend>${profiles.map(p=>`<label class="checkbox-row"><input type="checkbox" name="rangeProfileId" value="${p.id}" checked>${profileName(p)}</label>`).join("")||'<p class="hint">No editable patterns are available.</p>'}</fieldset>
+    <button class="primary wide" ${profiles.length?"":"disabled"}>Stage range</button><p class="hint">Review the marked people, then use Save Changes. Newer saved ranges take precedence inside overlapping dates.</p></form>`;
+}
+
+function rotationRangeRemoveDrawer() {
+  const range=byId(state.rotationRanges,ui.drawer.rangeId);
+  if(!range)return '<p class="hint">This saved range is unavailable.</p>';
+  return `<div class="drawer-stack"><strong>${profileName(byId(state.profiles,range.profileId))}</strong><p>${range.effectiveStart} to ${range.effectiveEnd}</p><p class="hint">Remove this temporary application and reveal the saved rotation underneath. Daily exceptions and dates outside this range remain intact.</p><button class="danger wide" id="confirm-remove-rotation-range" ${isMutationPending()?"disabled":""}>Remove range</button></div>`;
+}
+
+function bindRotationRangeEvents() {
+  const form=document.querySelector('#rotation-range-form');
+  if(form){
+    bindDateRange(form,'startDate','endDate');
+    form.addEventListener('submit',event=>{
+      event.preventDefault();if(isRolePreviewActive()||!canManageDepartment(ui.selectedDepartmentId))return;
+      const values=new FormData(form),start=values.get('startDate'),end=values.get('endDate'),ids=values.getAll('rangeProfileId');
+      if(!ids.length){notify('Choose at least one person.','error');return;}
+      if(!start||!end||end<start||!editableDate(start)){notify('Choose an allowed start and end date.','error');return;}
+      const before=structuredClone(ui.rotationDrafts);
+      for(const id of ids){
+        const person=byId(state.profiles,id),rotation=displayedRotation(id),old=personRotationDraft(id);
+        if(!person||!rotation||!canManageProfileDepartment(person))return;
+        const leadDays=weeklyLeadPattern(ui.rotationPreview?.departmentLeadRotations||state.departmentLeadRotations,ui.selectedDepartmentId,rotationPreviewDate(id,rotation)).map((p,day)=>p===id&&byId(state.statuses,rotation.pattern[day])?.kind==='working');
+        const draft=old?{...old}:{profileId:id,departmentId:ui.selectedDepartmentId,pattern:[...rotation.pattern],leadDays,action:'save',applyPrimary:false,effectiveStart:null};
+        draft.alsoRange={start,end};ui.rotationDrafts=ui.rotationDrafts.filter(r=>r.departmentId!==ui.selectedDepartmentId||r.profileId!==id);ui.rotationDrafts.push(draft);
+      }
+      try{previewRotations();}catch(error){ui.rotationDrafts=before;notify(error.message,'error');return;}
+      persistRotationDrafts();ui.drawer=null;render();
+    });
+  }
+  document.querySelector('#also-person-rotation-range')?.addEventListener('click',()=>{ui.drawer={type:'rotation-range',onlyProfileId:ui.drawer.profileId};render();});
+  document.querySelector('#rotation-form input[name="effectiveEnd"]')?.addEventListener('change',event=>{
+    const start=document.querySelector('#rotation-form input[name="effectiveStart"]').value;
+    if(ui.drawer.sourceRangeId&&!event.target.value){event.target.value=byId(state.rotationRanges,ui.drawer.sourceRangeId).effectiveEnd;notify('A saved range needs an end date. Use Remove to reveal the ongoing rotation.','error');return;}
+    if(event.target.value&&event.target.value<start)event.target.value=start;
+    ui.drawer.endOverride=true;ui.drawer.effectiveEnd=event.target.value||null;ui.drawer.applyPrimary=true;stageRotationDrawer();
+  });
+  document.querySelectorAll('[data-edit-rotation-range]').forEach(button=>button.addEventListener('click',()=>{
+    const range=byId(state.rotationRanges,button.dataset.editRotationRange);
+    if(!range||range.departmentId!==ui.selectedDepartmentId||!canManageProfileDepartment(byId(state.profiles,range.profileId))||!editableDate(range.effectiveStart)||isRolePreviewActive())return;
+    ui.drawer={type:'rotation-detail',profileId:range.profileId,sourceRangeId:range.id,effectiveStart:range.effectiveStart,effectiveEnd:range.effectiveEnd,endOverride:true,patternDraft:[...range.pattern],preserveLeads:range.leadDays===null};render();
+  }));
+  document.querySelector('#confirm-remove-rotation-range')?.addEventListener('click',async()=>{
+    const range=byId(state.rotationRanges,ui.drawer.rangeId),profile=byId(state.profiles,range?.profileId);
+    if(!range||!profile||!canManageDepartment(range.departmentId)||!editableDate(range.effectiveStart)||isRolePreviewActive())return;
+    await runMutation('rotation-range-remove',{pending:'Removing rotation range...',success:'Rotation range removed. Saved rotations remain intact.',failure:'The range could not be removed.'},async()=>{
+      if(dataStore.mode==='demo'){state.rotationRanges=state.rotationRanges.filter(r=>r.id!==range.id);audit('rotation.range_removed','profile',profile.id,`${range.effectiveStart} to ${range.effectiveEnd}`);}
+      else state.rotationRanges=(await dataStore.removeRotationRange(range)).ranges;
+      await saveState();ui.drawer=null;
+    });
+  });
 }
 
 function renderRotationWorkspace(department = byId(state.departments, ui.selectedDepartmentId)) {
@@ -2957,6 +3021,7 @@ function renderRotationWorkspace(department = byId(state.departments, ui.selecte
     ${canEditDepartmentRotations ? `
       <section class="rotation-direct-toolbar">
         <label>Effective start<input type="date" id="rotation-edit-effective-start" value="${ui.rotationLeadEffectiveStart}" ${isAdmin() ? "" : `min="${todayIso}"`}></label>
+        ${state.rotationRangesEnabled?`<label>Effective end <span class="hint">Optional</span><input type="date" id="rotation-edit-effective-end" min="${ui.rotationLeadEffectiveStart}" value="${ui.rotationEffectiveEnd||""}"></label><button class="ghost" data-open-drawer="rotation-range">${icons.copy} Also apply to range</button>`:""}
         <span class="rotation-save-status" role="status">${changes.length ? `${changes.length} ${changes.length === 1 ? "person" : "people"} changed · Not saved` : "No unsaved changes"}</span>
         <button class="primary" id="save-rotation-edit" ${changes.length ? "" : "disabled"}>${icons.copy} Save Changes${changes.length ? ` (${changes.length})` : ""}</button>
         <button class="ghost" id="discard-rotation-changes" ${changes.length ? "" : "disabled"}>Discard changes</button>
@@ -3012,7 +3077,7 @@ function renderRotationRow(profile) {
     <div class="avatar">${avatar(profile)}</div>
     <div class="rotation-person-meta">
       <strong>${profileName(profile)}</strong>
-      <span>${rotation ? `Effective ${rotation.effectiveStart}${draft?.effectiveStart ? " · Personal date" : ""}` : "Missing weekly pattern"}</span>
+      <span>${rotation ? `Effective ${rotation.effectiveStart}${rotation.effectiveEnd?` to ${rotation.effectiveEnd}`:""}${draft?.alsoRange?` · Also ${draft.alsoRange.start} to ${draft.alsoRange.end}`:draft?.effectiveStart ? " · Personal date" : ""}` : "Missing weekly pattern"}</span>
       ${draft ? `<span class="rotation-dirty-marker" title="Unsaved rotation changes">${icons.activity} ${draft.action === "reset" ? "Reset pending" : draft.action === "move" ? "Date correction pending" : "Edited"}</span>` : ""}
     </div>
     ${rotation ? "" : `<mark>Setup</mark>`}
@@ -3615,7 +3680,7 @@ function renderDrawer() {
   if (!ui.drawer) return "";
   const isCreation = isCreationDrawer();
   const isProfile = ui.drawer.type === "profile";
-  const isCentered = isProfile || isCreation || ["request-detail", "rotation-paste", "rotation-delete", "rotation-future"].includes(ui.drawer.type);
+  const isCentered = isProfile || isCreation || ["request-detail", "rotation-paste", "rotation-delete", "rotation-future","rotation-range","rotation-range-remove"].includes(ui.drawer.type);
   const titleMap = {
     shift: "Shift Override",
     person: "Employee Profile",
@@ -3646,6 +3711,8 @@ function renderDrawer() {
     "rotation-detail": "Weekly Rotation",
     "rotation-paste": "Paste Department Rotation",
     "rotation-delete": "Delete Rotation",
+    "rotation-range": "Also Apply to Range",
+    "rotation-range-remove": "Remove Rotation Range",
     "rotation-future": "Review later versions",
     status: "New Status",
     "status-detail": "Status Label"
@@ -3674,6 +3741,8 @@ function isCreationDrawer() {
 }
 
 function drawerBody() {
+  if(ui.drawer.type==="rotation-range")return rotationRangeDrawer();
+  if(ui.drawer.type==="rotation-range-remove")return rotationRangeRemoveDrawer();
   if(ui.drawer.type==="special-request")return specialLeaveRequestDrawer();
   if(ui.drawer.type==="special-detail")return specialLeaveDetailDrawer();
   if (ui.drawer.type === "shift") return shiftDrawer();
@@ -4834,7 +4903,11 @@ function renderBulkShiftRow(profile, date, canEdit) {
 }
 
 function rotationDrawer() {
-  const rotation = byId(state.rotationVersions, ui.drawer.rotationId) || latestRotationForProfile(ui.drawer.profileId);
+  const rangeCandidate=byId(state.rotationRanges,ui.drawer.sourceRangeId||ui.drawer.rotationId);
+  const editingRange=rangeCandidate?.departmentId===ui.selectedDepartmentId&&editableDate(rangeCandidate.effectiveStart)?rangeCandidate:null;
+  if(editingRange&&!ui.drawer.initialized){ui.drawer.sourceRangeId=editingRange.id;ui.drawer.effectiveStart||=editingRange.effectiveStart;ui.drawer.effectiveEnd??=editingRange.effectiveEnd;ui.drawer.endOverride=true;}
+  if(rangeCandidate&&!editingRange&&!ui.drawer.initialized&&!isRolePreviewActive()&&canManageProfileDepartment(byId(state.profiles,rangeCandidate.profileId))){ui.drawer.sourceRangeId=undefined;ui.drawer.effectiveStart=ui.rotationLeadEffectiveStart<todayIso&&!isAdmin()?todayIso:ui.rotationLeadEffectiveStart;ui.drawer.effectiveEnd=rangeCandidate.effectiveEnd;ui.drawer.endOverride=true;}
+  const rotation = editingRange || byId(state.rotationVersions, ui.drawer.rotationId) || displayedRotation(ui.drawer.profileId);
   const departmentEditableProfiles = state.profiles.filter(canManageProfileDepartment);
   const selectedProfileId = ui.drawer.profileId || rotation?.profileId || departmentEditableProfiles.find((profile) => profileBelongsToDepartment(profile, ui.selectedDepartmentId))?.id || departmentEditableProfiles[0]?.id;
   const selectedProfile = byId(state.profiles, selectedProfileId);
@@ -4844,12 +4917,16 @@ function rotationDrawer() {
   if (!ui.drawer.initialized) {
     ui.drawer.patternDraft ||= staged?.pattern ? [...staged.pattern] : sanitizeRotationPattern(rotation?.pattern);
     ui.drawer.effectiveStart = staged?.effectiveStart || ui.drawer.effectiveStart || null;
+    ui.drawer.effectiveEnd = staged?.effectiveEnd ?? ui.drawer.effectiveEnd ?? null;
+    ui.drawer.endOverride=staged?.endOverride||ui.drawer.endOverride||false;
+    ui.drawer.alsoRange=staged?.alsoRange;ui.drawer.applyPrimary=staged?.applyPrimary;
+    ui.drawer.sourceRangeId=staged?.sourceRangeId||ui.drawer.sourceRangeId;
     ui.drawer.sourceVersionId ||= staged?.sourceVersionId;
     ui.drawer.sourceEffectiveStart ||= staged?.sourceEffectiveStart;
     ui.drawer.sourcePattern ||= staged?.sourcePattern;
     ui.drawer.action ||= staged?.action === "move" ? "move" : "save";
     ui.drawer.preserveLeads ||= staged?.preserveLeads || false;
-    ui.drawer.leadDays = staged?.leadDays ? [...staged.leadDays] : weeklyLeadPattern(state.departmentLeadRotations,
+    ui.drawer.leadDays = editingRange?.leadDays ? [...editingRange.leadDays] : staged?.leadDays ? [...staged.leadDays] : weeklyLeadPattern(state.departmentLeadRotations,
       ui.selectedDepartmentId, ui.drawer.action === "move" ? rotation.effectiveStart : rotationPreviewDate(selectedProfileId, rotation))
       .map((id, day) => id === selectedProfileId && byId(state.statuses, ui.drawer.patternDraft[day])?.kind === "working");
     ui.drawer.basePattern = sanitizeRotationPattern(rotation?.pattern);
@@ -4867,6 +4944,7 @@ function rotationDrawer() {
       <div class="person-summary"><div class="avatar">${avatar(selectedProfile)}</div><strong>${escapeHtml(selectedProfile?.name || "Employee")}</strong></div>
       <input type="hidden" name="profileId" value="${selectedProfileId}">
       <label>Effective start <span class="rotation-date-source">${ui.drawer.effectiveStart ? "Personal override" : "Page date"}</span><input name="effectiveStart" type="date" value="${effectiveStart}" ${isAdmin() ? "" : `min="${todayIso}"`} required ${canEdit ? "" : "disabled"}></label>
+      ${state.rotationRangesEnabled&&ui.drawer.action!=="move"?`<label>Effective end <span class="hint">Optional, inclusive</span><input name="effectiveEnd" type="date" min="${effectiveStart}" value="${ui.drawer.endOverride?ui.drawer.effectiveEnd||"":ui.rotationEffectiveEnd||""}" ${canEdit?"":"disabled"}></label><p class="hint">An end date limits this change to that range. Saved rotations outside it stay intact. Leave blank for an ongoing version.</p><button type="button" class="ghost" id="also-person-rotation-range" ${canEdit?"":"disabled"}>${icons.copy} Also apply to range</button>`:""}
       <button type="button" class="ghost" id="use-page-rotation-date" ${canEdit ? "" : "disabled"}>Use page date</button>
       ${ui.drawer.action === "move" ? `<p class="hint">Correcting saved version ${ui.drawer.sourceEffectiveStart}. Its date will move on Save Changes; other versions are retained.</p>` : ""}
       ${ui.drawer.pastedFrom ? `<p class="hint">Copied from ${escapeHtml(ui.drawer.pastedFrom)}. Review the week before saving.</p>` : ""}
@@ -4884,6 +4962,7 @@ function rotationDrawer() {
       <button type="button" class="ghost wide" id="rotation-done">Done</button>
       <button type="button" class="ghost wide" id="discard-person-rotation" ${staged ? "" : "disabled"}>Undo this person's edits</button>
       ${rotation && isAdmin() && !isRolePreviewActive() ? `<details class="rotation-versions"><summary>Saved versions · Correct a date</summary>${state.rotationVersions.filter(row => row.profileId === selectedProfileId).sort((a,b) => b.effectiveStart.localeCompare(a.effectiveStart)).map(row => `<div><span>${row.effectiveStart}</span><button type="button" class="ghost" data-correct-rotation-date="${row.id}">Correct date</button></div>`).join("")}</details>` : ""}
+      ${state.rotationRangesEnabled?`<details class="rotation-range-versions"><summary>Saved date ranges</summary>${state.rotationRanges.filter(r=>r.profileId===selectedProfileId&&r.departmentId===ui.selectedDepartmentId).sort((a,b)=>b.revision-a.revision).map(r=>`<div><span>${r.effectiveStart} to ${r.effectiveEnd}</span>${editableDate(r.effectiveStart)&&canEdit?`<button type="button" class="ghost" data-edit-rotation-range="${r.id}">Edit</button><button type="button" class="ghost" data-open-drawer="rotation-range-remove" data-range-id="${r.id}">Remove</button>`:""}</div>`).join("")||'<p class="hint">No saved date ranges.</p>'}</details>`:""}
       ${rotation && isAdmin() && !isRolePreviewActive() ? `<button type="button" class="danger wide" data-open-drawer="rotation-delete" data-profile-id="${selectedProfileId}">Delete Rotation</button>` : ""}
     </form>
   `;
@@ -5029,9 +5108,11 @@ function stageRotationDrawer() {
   if (!drawer || !drawer.initialized || isRolePreviewActive() || !canManageProfileDepartment(byId(state.profiles, drawer.profileId))) return;
   const draft = { departmentId: ui.selectedDepartmentId, profileId: drawer.profileId,
     pattern: [...drawer.patternDraft], leadDays: [...drawer.leadDays], effectiveStart: drawer.effectiveStart || null,
+    effectiveEnd:drawer.action==="move"?null:drawer.endOverride?drawer.effectiveEnd:ui.rotationEffectiveEnd,endOverride:drawer.endOverride,
+    alsoRange:drawer.alsoRange,applyPrimary:drawer.applyPrimary,sourceRangeId:drawer.sourceRangeId,
     action: drawer.action || "save", sourceVersionId: drawer.sourceVersionId,
     sourceEffectiveStart: drawer.sourceEffectiveStart, sourcePattern: drawer.sourcePattern, preserveLeads: drawer.preserveLeads || false };
-  const changed = !latestRotationForProfile(drawer.profileId) || draft.effectiveStart || draft.action === "move"
+  const changed = draft.effectiveEnd||draft.alsoRange||draft.sourceRangeId||!latestRotationForProfile(drawer.profileId) || draft.effectiveStart || draft.action === "move"
     || JSON.stringify(draft.pattern) !== JSON.stringify(drawer.basePattern)
     || JSON.stringify(draft.leadDays) !== JSON.stringify(drawer.baseLeadDays);
   const previous = structuredClone(ui.rotationDrafts);
@@ -5040,14 +5121,14 @@ function stageRotationDrawer() {
     const date = draft.effectiveStart || ui.rotationLeadEffectiveStart;
     // A fresh explicit choice takes precedence over an earlier unsaved choice.
     ui.rotationDrafts.forEach(other => {
-      if (other.departmentId === draft.departmentId && (other.effectiveStart || ui.rotationLeadEffectiveStart) === date && other.leadDays) {
+      if (!draft.alsoRange&&!other.alsoRange&&other.departmentId === draft.departmentId && (other.effectiveStart || ui.rotationLeadEffectiveStart) === date && (other.effectiveEnd||null)===(draft.effectiveEnd||null) && other.leadDays) {
         other.leadDays = other.leadDays.map((lead, day) => draft.leadDays[day] ? false : lead);
       }
     });
     ui.rotationDrafts.push(draft);
   }
   ui.rotationDrafts = ui.rotationDrafts.filter(item => {
-    if (item.action !== "save" || item.effectiveStart || item.departmentId !== ui.selectedDepartmentId) return true;
+    if (item.action !== "save" || item.effectiveStart || item.effectiveEnd||item.alsoRange||item.sourceRangeId||item.departmentId !== ui.selectedDepartmentId) return true;
     const saved = latestRotationForProfile(item.profileId);
     if (!saved) return true;
     const leads = weeklyLeadPattern(state.departmentLeadRotations, item.departmentId, rotationPreviewDate(item.profileId, saved))
@@ -5089,13 +5170,16 @@ function wireDrawerButtons(root = document) {
 function bindRotationWorkspace(root = document) {
   wireDrawerButtons(root);
   root.querySelector("#rotation-edit-effective-start")?.addEventListener("change", event => {
-    const previousDate = ui.rotationLeadEffectiveStart;
+    const previousDate = ui.rotationLeadEffectiveStart, previousEnd=ui.rotationEffectiveEnd,previousDrafts=structuredClone(ui.rotationDrafts);
     ui.rotationLeadEffectiveStart = event.target.value || todayIso;
+    if(ui.rotationEffectiveEnd&&ui.rotationEffectiveEnd<ui.rotationLeadEffectiveStart)ui.rotationEffectiveEnd=ui.rotationLeadEffectiveStart;
+    ui.rotationDrafts.forEach(r=>{if(!r.endOverride&&r.action!=="move")r.effectiveEnd=ui.rotationEffectiveEnd;});
     try { previewRotations(); }
-    catch (error) { ui.rotationLeadEffectiveStart = previousDate; notify(error.message, "error"); return; }
+    catch (error) { ui.rotationLeadEffectiveStart = previousDate;ui.rotationEffectiveEnd=previousEnd;ui.rotationDrafts=previousDrafts; notify(error.message, "error"); return; }
     persistRotationDrafts();
     refreshRotationWorkspace();
   });
+  root.querySelector("#rotation-edit-effective-end")?.addEventListener("change",event=>{ui.rotationEffectiveEnd=event.target.value||null;if(ui.rotationEffectiveEnd&&ui.rotationEffectiveEnd<ui.rotationLeadEffectiveStart)ui.rotationEffectiveEnd=ui.rotationLeadEffectiveStart;ui.rotationDrafts.forEach(r=>{if(!r.endOverride&&r.action!=="move")r.effectiveEnd=ui.rotationEffectiveEnd;});persistRotationDrafts();refreshRotationWorkspace();});
   root.querySelector("#save-rotation-edit")?.addEventListener("click", saveRotationEditMode);
   root.querySelector("#discard-rotation-changes")?.addEventListener("click", () => {
     ui.rotationDrafts = ui.rotationDrafts.filter(item => item.departmentId !== ui.selectedDepartmentId);
@@ -5217,6 +5301,7 @@ function bindProfileModal() {
 }
 
 function bindEvents() {
+  bindRotationRangeEvents();
   bindSpecialLeaveEvents();
   document.querySelector(".team-department-picker")?.addEventListener("toggle",event=>{ui.teamDepartmentsOpen=event.currentTarget.open;});
   bindProfileModal();
@@ -5311,11 +5396,15 @@ function bindEvents() {
 
   document.querySelector('#rotation-form input[name="effectiveStart"]')?.addEventListener("change", (event) => {
     ui.drawer.effectiveStart = event.target.value;
+    ui.drawer.applyPrimary=true;
+    const end=document.querySelector('#rotation-form input[name="effectiveEnd"]');
+    if(end){end.min=event.target.value;if(end.value&&end.value<event.target.value){end.value=event.target.value;ui.drawer.endOverride=true;ui.drawer.effectiveEnd=end.value;}}
     document.querySelector(".rotation-date-source").textContent = "Personal override";
     stageRotationDrawer();
   });
   document.querySelector("#use-page-rotation-date")?.addEventListener("click", () => {
-    ui.drawer.effectiveStart = null;
+    ui.drawer.effectiveStart = null;ui.drawer.applyPrimary=true;
+    const end=document.querySelector('#rotation-form input[name="effectiveEnd"]');if(end){end.min=ui.rotationLeadEffectiveStart;if(end.value&&end.value<ui.rotationLeadEffectiveStart){end.value=ui.rotationLeadEffectiveStart;ui.drawer.endOverride=true;ui.drawer.effectiveEnd=end.value;}}
     document.querySelector('#rotation-form input[name="effectiveStart"]').value = ui.rotationLeadEffectiveStart;
     document.querySelector(".rotation-date-source").textContent = "Page date";
     stageRotationDrawer();
@@ -7008,9 +7097,11 @@ async function saveRotationEditMode(futurePolicy = "") {
   let changes = policy && ui.drawer?.type === "rotation-future" ? ui.drawer.changes
     : departmentRotationDrafts().map(item => ({ ...item, effectiveStart: item.effectiveStart || ui.rotationLeadEffectiveStart }));
   if (!canManageDepartment(departmentId) || isRolePreviewActive() || !changes.length) return;
+  if(changes.some(r=>r.effectiveEnd&&r.effectiveEnd<r.effectiveStart||r.alsoRange&&(!r.alsoRange.start||!r.alsoRange.end||r.alsoRange.end<r.alsoRange.start||!editableDate(r.alsoRange.start)))){notify('Choose an allowed start and end date for each rotation range.','error');return;}
   if (changes.some(item => !item.effectiveStart || (!isAdmin() && item.effectiveStart < todayIso))) {
     notify("Choose today or a future effective start for every changed person.", "error"); return;
   }
+  changes=changes.map(item=>({...item,expectedRanges:rotationRangeSnapshot(state.rotationRanges,item.profileId)}));
   if (!policy) {
     changes = changes.map(item => ({ ...item, expectedFuture: rotationFutureVersions(state, departmentId, item) }));
     if (changes.some(item => item.expectedFuture.rotations.length || item.expectedFuture.leads.length)) {
@@ -7022,7 +7113,8 @@ async function saveRotationEditMode(futurePolicy = "") {
     success: `Saved ${changes.length} rotation ${changes.length === 1 ? "change" : "changes"}.${policy === "keep" ? " Later versions kept." : ""}`,
     failure: "The rotation edits could not be saved."
   }, async () => {
-    const result = await dataStore.saveRotationDrafts(departmentId, changes);
+    const result = await dataStore.saveRotationDrafts(departmentId, changes,{rangesEnabled:state.rotationRangesEnabled});
+    if(result.rotationRanges)state.rotationRanges=result.rotationRanges;
     const resetIds = new Set(result.resetProfileIds);
     const removedIds = new Set(result.removedRotationIds || []);
     state.rotationVersions = state.rotationVersions.filter(item => !resetIds.has(item.profileId) && !removedIds.has(item.id));

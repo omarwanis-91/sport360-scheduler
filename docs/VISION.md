@@ -54,7 +54,7 @@ Reads personal and directly assigned department schedules, rotations, profiles, 
 
 - Shift/status scheduling by label rather than precise clock-in hours.
 - Department coverage targets and warnings.
-- Versioned weekly rotations.
+- Versioned weekly rotations, optional inclusive end dates, and explicit range applications that preserve schedules outside the chosen dates.
 - Daily manual overrides and exceptions.
 - Annual balances with signed carryover, automatic calendar-year renewal, explicitly chosen request balance years, retained yearly records, and approval workflows.
 - Profile, department, role, and membership management.

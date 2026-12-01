@@ -1,6 +1,6 @@
 import { appConfig, supabaseConfig } from "./config.js";
 import { seedState } from "./data.js";
-import { weeklyLeadPattern, applyExplicitLeadDays, applyRotationDrafts, rotationFutureVersions } from "./scheduleLogic.mjs";
+import { weeklyLeadPattern, applyExplicitLeadDays, applyRotationDrafts, rotationFutureVersions,rotationRangeSnapshot } from "./scheduleLogic.mjs";
 import { annualYear, syncDemoAnnualBalances } from "./annualBalances.mjs";
 import { normalizeDemoProfileStructure, profileTeamIds, derivedProfileTitle, isDepartmentContainer } from "./profileStructure.mjs";
 import { scopedAnalyticsState } from "./analyticsLogic.mjs";
@@ -44,6 +44,7 @@ function createLocalStore() {
       state.holidayEntitlements ||= [];
       state.scheduleEvents ||= [];
       state.eventsEnabled = true;
+      state.rotationRanges||=[];state.rotationRangesEnabled=true;
       initializeDemoSpecialLeave(state);
       localStorage.setItem(storageKey, JSON.stringify(state));
       return state;
@@ -107,14 +108,16 @@ function createLocalStore() {
     async saveRotationDrafts(departmentId, changes) {
       const before = await this.load();
       for (const item of changes) {
+        if(item.expectedRanges&&JSON.stringify(item.expectedRanges)!==JSON.stringify(rotationRangeSnapshot(before.rotationRanges,item.profileId)))throw new Error('Saved rotation ranges changed. Reload and review before saving.');
         const future = rotationFutureVersions(before, departmentId, item);
         if ((future.rotations.length || future.leads.length) && !["keep", "replace"].includes(item.futurePolicy)) throw new Error("Later versions exist. Review their dates before saving.");
         if (item.expectedFuture && JSON.stringify(future) !== JSON.stringify(item.expectedFuture)) throw new Error("Later versions changed. Reload and review the dates again.");
       }
       const after = applyRotationDrafts(before, departmentId, changes);
+      after.rotationRanges.forEach(row=>{if(row.id.startsWith('draft-range:'))row.id=crypto.randomUUID();});
       after.rotationVersions.forEach(row => { if (row.id.startsWith("draft:")) row.id = crypto.randomUUID(); });
       after.departmentLeadRotations.forEach(row => { if (row.id.startsWith("draft-lead:")) row.id = crypto.randomUUID(); });
-      return { removedRotationIds: before.rotationVersions.filter(row => !after.rotationVersions.some(saved => saved.id === row.id)).map(row => row.id),
+      return { rotationRanges:after.rotationRanges,removedRotationIds: before.rotationVersions.filter(row => !after.rotationVersions.some(saved => saved.id === row.id)).map(row => row.id),
         rotations: after.rotationVersions.filter(row => changes.some(item => item.profileId === row.profileId && item.effectiveStart === row.effectiveStart && item.action !== "reset")),
         resetProfileIds: changes.filter(item => item.action === "reset").map(item => item.profileId),
         leadRotations: after.departmentLeadRotations.filter(row => row.departmentId === departmentId) };
@@ -410,11 +413,13 @@ function createRemoteStore(client) {
     async resetPersonRotation(profileId) {
       return client.rpc("reset_person_rotation", { p_profile_id: profileId });
     },
-    async saveRotationDrafts(departmentId, changes) {
-      const result = await client.rpc("save_reviewed_rotation_drafts", { p_department_id: departmentId, p_changes: changes });
+    async saveRotationDrafts(departmentId, changes,options={}) {
+      const ranged=options.rangesEnabled||changes.some(r=>r.effectiveEnd||r.alsoRange||r.sourceRangeId||r.applyPrimary===false);
+      const result = await client.rpc(ranged?"save_bounded_rotation_drafts":"save_reviewed_rotation_drafts", { p_department_id: departmentId, p_changes: changes });
       return { rotations: result.rotations.map(fromDbRotation), leadRotations: result.lead_rotations.map(fromDbLeadRotation),
-        resetProfileIds: result.reset_profile_ids, removedRotationIds: result.removed_rotation_ids || [] };
+        rotationRanges:result.rangeState?.ranges,resetProfileIds: result.reset_profile_ids, removedRotationIds: result.removed_rotation_ids || [] };
     },
+    async removeRotationRange(range) { return client.rpc('remove_rotation_range',{p_id:range.id,p_revision:range.revision}); },
     async applyRotationPatterns(departmentId, effectiveStart, patterns) {
       const rows = await client.rpc("apply_rotation_patterns", {
         p_department_id: departmentId,
@@ -887,6 +892,7 @@ async function loadRemoteState(client, session) {
     : { publicHolidays: [], lowDayCredits: [] };
   const schedulerTools = lowDaysEnabled ? await readSchedulerTools(client) : {};
   const specialLeave = await readSpecialLeave(client);
+  const rotationRangeState=await readRotationRanges(client);
   if(currentRole?.role === "lead" && currentProfile?.seniorityLevel === "manager") {
     const permissions=await client.rpc("get_profile_structure_permissions");
     mappedProfiles.forEach(profile=>{const entry=(permissions||[]).find(row=>row.profile_id===profile.id);profile.structurePermissions={teams:entry?.can_edit_teams===true,position:entry?.can_edit_position===true};});
@@ -908,6 +914,7 @@ async function loadRemoteState(client, session) {
     ...calendar,
     ...schedulerTools,
     specialLeave,
+    rotationRanges:rotationRangeState.ranges,rotationRangesEnabled:rotationRangeState.enabled,
     annualBalances: annualBalances.map(row => ({ profileId: row.profile_id, year: row.balance_year, allowance: row.allowance_days, remaining: row.remaining_days, carried: row.carried_days || 0, source: row.source })),
     statuses: statuses.map(fromDbStatus),
     rotationVersions: rotations.map(fromDbRotation),
@@ -1099,6 +1106,11 @@ async function readSchedulePlacements(client) {
     if (/schema cache|could not find the function/i.test(error.message)) return null;
     throw error;
   }
+}
+
+async function readRotationRanges(client) {
+  try {const result=await client.rpc('get_rotation_ranges');return result?.enabled===true?result:{enabled:false,ranges:[]};}
+  catch(error){if(/schema cache|could not find the function/i.test(error.message))return {enabled:false,ranges:[]};throw error;}
 }
 
 async function readSpecialLeave(client) {

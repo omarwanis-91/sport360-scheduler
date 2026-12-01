@@ -62,7 +62,10 @@ export function roleForProfile(state, profile) {
     || "employee";
 }
 
-export function activeRotation(rotationVersions, profileId, dateIso) {
+export function activeRotation(rotationVersions, profileId, dateIso, ranges = []) {
+  const range=ranges.filter(r=>r.profileId===profileId&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso)
+    .sort((a,b)=>b.revision-a.revision)[0];
+  if(range)return {...range,isRange:true};
   return rotationVersions
     .filter((rotation) => rotation.profileId === profileId && rotation.effectiveStart <= dateIso)
     .sort((a, b) => b.effectiveStart.localeCompare(a.effectiveStart))[0];
@@ -80,9 +83,18 @@ export function activeLeadRotation(leadRotations, departmentId, dateIso) {
     .sort((a, b) => b.effectiveStart.localeCompare(a.effectiveStart))[0];
 }
 
-export function weeklyLeadPattern(leadRotations, departmentId, dateIso) {
+export function weeklyLeadPattern(leadRotations, departmentId, dateIso, ranges = []) {
   const rotation = activeLeadRotation(leadRotations || [], departmentId, dateIso);
-  return Array.from({ length: 7 }, (_, day) => rotation?.pattern?.[day] || "");
+  let pattern=Array.from({ length: 7 }, (_, day) => rotation?.pattern?.[day] || "");
+  for(const range of ranges.filter(r=>r.departmentId===departmentId&&r.leadDays&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso).sort((a,b)=>a.revision-b.revision)) {
+    pattern=applyExplicitLeadDays(pattern,range.profileId,range.leadDays);
+  }
+  return pattern;
+}
+
+export function rotationRangeSnapshot(ranges,profileId) {
+  return (ranges||[]).filter(r=>r.profileId===profileId).sort((a,b)=>a.revision-b.revision)
+    .map(({id,profileId,departmentId,effectiveStart,effectiveEnd,pattern,leadDays,revision})=>({id,profileId,departmentId,effectiveStart,effectiveEnd,pattern:[...pattern],leadDays:leadDays?[...leadDays]:null,revision}));
 }
 
 export function applyExplicitLeadDays(pattern, profileId, leadDays) {
@@ -95,7 +107,7 @@ export function rotationFutureVersions(state, departmentId, change, defaultStart
   const start = change.effectiveStart || defaultStart;
   const order = (a, b) => a.effectiveStart.localeCompare(b.effectiveStart) || a.id.localeCompare(b.id);
   const snapshot = row => ({ id: row.id, effectiveStart: row.effectiveStart, pattern: [...row.pattern] });
-  if (change.action === "reset") return { rotations: [], leads: [] };
+  if (change.action === "reset" || change.effectiveEnd || change.applyPrimary===false) return { rotations: [], leads: [] };
   return {
     rotations: state.rotationVersions.filter(row => row.profileId === change.profileId && row.effectiveStart > start && row.id !== change.sourceVersionId).sort(order).map(snapshot),
     leads: change.preserveLeads ? [] : (state.departmentLeadRotations || []).filter(row => row.departmentId === departmentId && row.effectiveStart > start
@@ -107,16 +119,29 @@ export function rotationFutureVersions(state, departmentId, change, defaultStart
 export function applyRotationDrafts(state, departmentId, changes, defaultStart) {
   const rotationVersions = structuredClone(state.rotationVersions);
   const departmentLeadRotations = structuredClone(state.departmentLeadRotations || []);
+  const rotationRanges=structuredClone(state.rotationRanges||[]);
+  let revision=Math.max(0,...rotationRanges.map(r=>r.revision||0));
   const ordered = changes.map(change => ({ ...change, effectiveStart: change.effectiveStart || defaultStart }))
     .sort((a, b) => a.effectiveStart.localeCompare(b.effectiveStart) || a.profileId.localeCompare(b.profileId));
   for (const change of ordered) {
     if (change.action === "reset") {
+      for(let i=rotationRanges.length-1;i>=0;i--)if(rotationRanges[i].profileId===change.profileId)rotationRanges.splice(i,1);
       for (let i = rotationVersions.length - 1; i >= 0; i--) {
         if (rotationVersions[i].profileId === change.profileId) rotationVersions.splice(i, 1);
       }
       departmentLeadRotations.forEach(row => { row.pattern = row.pattern.map(id => id === change.profileId ? "" : id); });
       continue;
     }
+    const addRange=(start,end,id)=>{
+      if(!start||!end||end<start)throw new Error('Choose a valid rotation range.');
+      const range={id:id||`draft-range:${change.profileId}:${start}:${end}`,profileId:change.profileId,departmentId,
+        effectiveStart:start,effectiveEnd:end,pattern:[...change.pattern],leadDays:change.preserveLeads?null:[...change.leadDays],revision:++revision};
+      if(id){const existing=byId(rotationRanges,id);if(!existing||existing.profileId!==change.profileId)throw new Error('This range changed. Reload before editing.');Object.assign(existing,range);}
+      else rotationRanges.push(range);
+    };
+    if(change.effectiveEnd&&change.applyPrimary!==false)addRange(change.effectiveStart,change.effectiveEnd,change.sourceRangeId);
+    if(change.alsoRange)addRange(change.alsoRange.start,change.alsoRange.end);
+    if(change.effectiveEnd||change.applyPrimary===false)continue;
     if (change.futurePolicy === "replace") {
       for (let i = rotationVersions.length - 1; i >= 0; i--) {
         const row = rotationVersions[i];
@@ -157,11 +182,11 @@ export function applyRotationDrafts(state, departmentId, changes, defaultStart) 
         effectiveStart: change.effectiveStart, pattern: after });
     }
   }
-  for (const change of ordered.filter(item => item.futurePolicy === "replace" && item.action !== "reset" && !item.preserveLeads)) {
+  for (const change of ordered.filter(item => !item.effectiveEnd&&item.applyPrimary!==false&&item.futurePolicy === "replace" && item.action !== "reset" && !item.preserveLeads)) {
     departmentLeadRotations.filter(row => row.departmentId === departmentId && row.effectiveStart >= change.effectiveStart)
       .forEach(row => { row.pattern = applyExplicitLeadDays(row.pattern, change.profileId, change.leadDays); });
   }
-  return { rotationVersions, departmentLeadRotations };
+  return { rotationVersions, departmentLeadRotations, rotationRanges };
 }
 
 function profileDepartmentIds(profile) {
@@ -197,8 +222,9 @@ export function departmentLeadForDate(state, departmentId, dateIso, { useDailyOv
   if (override && overrideProfile) return { profile: overrideProfile, source: "Daily override", override };
 
   const rotation = activeLeadRotation(state.departmentLeadRotations || [], departmentId, dateIso);
-  const profile = validProfile(rotation?.pattern?.[weekdayIndex(dateIso)]);
-  return { profile, source: rotation && profile ? "Lead rotation" : "Unassigned", rotation };
+  const profile = validProfile(weeklyLeadPattern(state.departmentLeadRotations||[],departmentId,dateIso,state.rotationRanges||[])[weekdayIndex(dateIso)]);
+  const range=(state.rotationRanges||[]).filter(r=>r.departmentId===departmentId&&r.profileId===profile?.id&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso&&r.leadDays?.[weekdayIndex(dateIso)]).sort((a,b)=>b.revision-a.revision)[0];
+  return { profile, source: range ? "Rotation range" : rotation && profile ? "Lead rotation" : "Unassigned", rotation,range };
 }
 
 export function holidayAppliesToProfile(state, holiday, profileId) {
@@ -215,7 +241,7 @@ export function publicHolidayForProfile(state, profileId, dateIso) {
 
 export function scheduleFor(state, profileId, dateIso) {
   const override = state.scheduleOverrides.find((entry) => entry.profileId === profileId && entry.date === dateIso);
-  const rotation = activeRotation(state.rotationVersions, profileId, dateIso);
+  const rotation = activeRotation(state.rotationVersions, profileId, dateIso,state.rotationRanges||[]);
   const rotationStatus = rotation ? byId(state.statuses, rotation.pattern.length === 7
     ? rotation.pattern[weekdayIndex(dateIso)]
     : rotation.pattern[Math.max(0, dateDiff(rotation.effectiveStart, dateIso)) % rotation.pattern.length]) : null;

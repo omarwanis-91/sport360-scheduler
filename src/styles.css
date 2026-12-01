@@ -8463,8 +8463,8 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 
 .rotation-dirty-marker svg { width: 11px; height: 11px; }
 .rotation-date-source { color: #d5a4af; font-size: 11px; }
-.rotation-versions summary { cursor: pointer; font-size: 12px; color: var(--muted); }
-.rotation-versions > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; }
+:is(.rotation-versions,.rotation-range-versions) summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+:is(.rotation-versions,.rotation-range-versions) > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; }
 
 .rotation-direct-toolbar {
   display: flex;
@@ -9377,3 +9377,12 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 .analytics-dot.special { background:#b391c6; }
 .analytics-month-column .special { background:linear-gradient(#b391c6,#766087); color:#b391c6; box-shadow:0 -2px 8px rgb(179 145 198 / var(--glow,0)); }
 @media(max-width:600px) { .special-type-form { flex-wrap:wrap; }.special-type-form label { flex-basis:100%; }.special-profile-history > div { flex-wrap:wrap; }.special-profile-history span { margin-left:0; } }
+
+/* Date-bounded rotation applications reuse the existing operational editing surface. */
+.rotation-direct-toolbar { flex-wrap:wrap; }
+.rotation-direct-toolbar label { min-width:140px; }
+.rotation-range-people { display:grid; gap:10px; border:1px solid var(--line); border-radius:10px; padding:14px; margin:4px 0; max-height:320px; overflow:auto; }
+.rotation-range-people legend { color:var(--muted); font-size:12px; padding:0 6px; }
+.rotation-range-people .checkbox-row { display:flex; align-items:center; gap:10px; margin:0; }
+.rotation-range-people input { width:16px; height:16px; accent-color:var(--red); flex:none; margin:0; }
+:is(.rotation-versions,.rotation-range-versions) > div { flex-wrap:wrap; gap:8px; }

@@ -39,6 +39,8 @@ export function scopedAnalyticsState(state, { year, departmentId=null, directOnl
         .map(person => person.id) }))
     .filter(holiday => holiday.profileIds.length);
   return { year, departments, profiles, statuses:state.statuses.map(({id,label,kind})=>({id,label,kind})),
+    rotationRanges:(state.rotationRanges||[]).filter(r=>visible.has(r.profileId)&&r.effectiveStart<=`${year}-12-31`&&r.effectiveEnd>=`${year}-01-01`)
+      .map(r=>({...r,departmentId:ids.includes(r.departmentId)?r.departmentId:null,leadDays:ids.includes(r.departmentId)?r.leadDays:null})),
     publicHolidays,
     rotationVersions:allowed(state.rotationVersions), scheduleOverrides:allowed(state.scheduleOverrides,'date'),
     departmentLeads:state.departmentLeads.filter(r=>ids.includes(r.departmentId)&&visible.has(r.profileId)&&r.date.slice(0,4)===String(year)),
