@@ -45,6 +45,9 @@ jobs:
       - name: Verify bounded rotations and outside-range history
         run: npm run test:rotation-ranges-db
 
+      - name: Verify Special Leave weekends and automatic range copies
+        run: npm run test:special-weekends-db
+
       - name: Build production bundle
         run: npm run build
         env:

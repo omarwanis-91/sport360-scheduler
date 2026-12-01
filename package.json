@@ -19,6 +19,7 @@
     "test:live-roles": "playwright test --config=playwright.live.config.mjs",
     "test:carry-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/countryAnnualCarry.integration.mjs",
     "test:special-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/specialLeave.integration.mjs",
+    "test:special-weekends-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/specialWeekendsAndCopies.integration.mjs",
     "test:rotation-ranges-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/rotationRanges.integration.mjs"
   },
   "devDependencies": {

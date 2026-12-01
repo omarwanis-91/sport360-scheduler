@@ -44,7 +44,7 @@ test('long requests have no quota, preserve balances and restore prior shifts af
   await requests(page);const form=await fillRequest(page,{type:type.id,start:'2026-12-01',end:'2026-12-25'});
   await expect(form.locator('input')).toHaveCount(2);await expect(form).not.toContainText('Allowance');await expect(form.locator('[name="occasionDate"]')).toHaveCount(0);
   await form.getByRole('button',{name:'Submit Special Leave',exact:true}).click();await page.getByRole('button',{name:'Approve Special Leave',exact:true}).click();
-  let s=await stored(page);expect(s.profiles).toEqual(initial.profiles);expect(s.vacationRequests).toEqual([]);expect(s.scheduleOverrides).toHaveLength(25);
+  let s=await stored(page);expect(s.profiles).toEqual(initial.profiles);expect(s.vacationRequests).toEqual([]);expect(s.scheduleOverrides).toHaveLength(20);
   const requestId=s.specialLeave.requests[0].id;await page.locator('#close-drawer').click();await settings(page);await page.getByRole('button',{name:'Remove Compassionate',exact:true}).click();
   await requests(page);await page.getByRole('button',{name:'Approved',exact:true}).click();await page.locator(`[data-request-id="${requestId}"]`).click();
   await expect(page.locator('.drawer')).toContainText('Compassionate');await expect(page.locator('.drawer')).not.toContainText('allowance');
@@ -60,7 +60,7 @@ test('removing a type hides it from new requests while a recorded pending reques
   await expect(page.locator('[name="typeId"] option[value="marriage"]')).toHaveCount(0);await page.locator('#close-drawer').click();
   await page.locator(`[data-request-id="${id}"]`).click();await page.getByRole('button',{name:'Approve Special Leave'}).click();
   await page.locator('#close-drawer').click();await page.getByRole('button',{name:'Scheduler',exact:true}).click();await page.locator('#schedule-start-date').fill('2026-12-05');
-  const cell=page.locator('.shift-cell[data-profile-id="emp-003"][data-date="2026-12-05"]');await expect(cell).toContainText('Marriage Leave');await cell.click();
+  await expect(page.locator('.shift-cell[data-profile-id="emp-003"][data-date="2026-12-05"]')).toContainText('Weekend');const cell=page.locator('.shift-cell[data-profile-id="emp-003"][data-date="2026-12-07"]');await expect(cell).toContainText('Marriage Leave');await cell.click();
   await expect(page.getByRole('button',{name:'Clear Override',exact:true})).toBeDisabled();await expect(page.locator('[name="note"]')).toHaveValue('Special Leave request');
 });
 
@@ -113,3 +113,19 @@ test('remote type management preserves errors and uses the simple request RPC an
   const submission=calls.find(c=>c.name==='submit_special_leave_request');expect(submission.arg).toEqual({p_profile:'emp-001',p_type:type.id,p_start:'2026-12-05',p_end:'2026-12-07',p_note:''});
   await page.getByRole('button',{name:'Analytics',exact:true}).click();await page.locator('#analytics-month').selectOption('12');await expect(page.locator('.analytics-people')).toContainText('Special Leave');
 });
+
+ test('Marriage is green in Scheduler and My Profile while Special Leave preserves weekends',async({page})=>{
+  await requests(page);const form=await fillRequest(page,{person:'emp-004',start:'2026-12-04',end:'2026-12-07'});await expect(form).toContainText('Scheduled weekends stay unchanged');
+  await form.getByRole('button',{name:'Submit Special Leave'}).click();await page.getByRole('button',{name:'Approve Special Leave'}).click();
+  expect((await stored(page)).specialLeave.requests[0].chargedDates).toEqual(['2026-12-04','2026-12-07']);await page.locator('#close-drawer').click();
+  await page.getByRole('button',{name:'Scheduler',exact:true}).click();await page.locator('#department-select').selectOption('support');await page.locator('#schedule-start-date').fill('2026-12-04');
+  const leave=page.locator('.shift-cell[data-profile-id="emp-004"][data-date="2026-12-04"]');await expect(leave).toHaveClass(/special_marriage/);expect(await leave.evaluate(el=>getComputedStyle(el).getPropertyValue('--status-accent').trim())).toBe('#7edc98');
+  await expect(page.locator('.shift-cell[data-profile-id="emp-004"][data-date="2026-12-05"]')).toHaveClass(/weekend/);
+  await page.screenshot({path:'test-results/marriage-weekend-scheduler.png',animations:'disabled'});
+  await page.locator('#user-switcher').selectOption('user-employee');await page.getByRole('button',{name:'My Profile',exact:true}).click();await page.locator('[data-calendar-next]').click();
+  await expect(page.locator('.month-day[data-date="2026-12-04"]')).toHaveClass(/special_marriage/);await expect(page.locator('.month-day[data-date="2026-12-05"]')).toHaveClass(/weekend/);
+ });
+
+ test('a weekend-only Special Leave request cannot be submitted',async({page})=>{
+  await requests(page);const form=await fillRequest(page,{start:'2026-12-05',end:'2026-12-06'});await expect(form).toContainText('no eligible days');await expect(form.getByRole('button',{name:'Submit Special Leave'})).toBeDisabled();
+ });

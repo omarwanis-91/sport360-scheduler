@@ -15,15 +15,15 @@ const input=(extra={})=>({profileId:'emp-003',typeId:'marriage',startDate:'2026-
 test('requests need only a type and dates, with no country, occasion or allowance setup',()=>{
   const s=fixture(),p=s.profiles[2];assert.equal(activeSpecialLeaveTypes(s).length,3);assert.equal(p.basedIn,undefined);
   s.publicHolidays=[{date:'2026-11-09',dayOff:true,name:'Holiday',organizationWide:true,departmentIds:[]}];
-  assert.equal(specialLeavePreview(s,p,input()).days,3);
-  const r=submitDemoSpecialLeave(s,input({endDate:'2027-12-09'}));assert.ok(r.requestedDays>366);assert.equal(r.occasionId,undefined);assert.equal(r.typeLabel,'Marriage');
+  assert.equal(specialLeavePreview(s,p,input()).days,1);
+  const r=submitDemoSpecialLeave(s,input({endDate:'2028-12-09'}));assert.ok(r.requestedDays>366);assert.equal(r.occasionId,undefined);assert.equal(r.typeLabel,'Marriage');
 });
 
 test('removed types cannot be picked but existing requests retain their identity and actions',()=>{
   const s=fixture(),type=addDemoSpecialType(s,'Bereavement');assert.throws(()=>addDemoSpecialType(s,' bereavement '),/already/);
   const r=submitDemoSpecialLeave(s,input({typeId:type.id}));removeDemoSpecialType(s,type.id);
   assert.throws(()=>submitDemoSpecialLeave(s,input({typeId:type.id})),/available/);
-  decideDemoSpecialLeave(s,r.id,'approved');assert.equal(r.typeLabel,'Bereavement');assert.equal(scheduleFor(s,'emp-003','2026-11-08').label,'Bereavement Leave');
+  decideDemoSpecialLeave(s,r.id,'approved');assert.equal(r.typeLabel,'Bereavement');assert.equal(scheduleFor(s,'emp-003','2026-11-09').label,'Bereavement Leave');
   const readded=addDemoSpecialType(s,'Bereavement');assert.equal(readded.id,type.id);removeDemoSpecialType(s,type.id);
   initializeDemoSpecialLeave(s);assert.equal(s.specialLeave.types.find(t=>t.id===type.id).active,false);assert.equal(r.statusId,type.statusId);
   decideDemoSpecialLeave(s,r.id,'cancelled');assert.deepEqual(s.scheduleOverrides,[]);
@@ -51,8 +51,27 @@ test('approval and cancellation preserve Annual and Sick and restore previous sh
 test('custom and removed types remain unavailable time and count separately in Analytics and CSV',()=>{
   const s=fixture(),type=addDemoSpecialType(s,'Compassionate Leave');const r=submitDemoSpecialLeave(s,input({typeId:type.id}));decideDemoSpecialLeave(s,r.id,'approved');removeDemoSpecialType(s,type.id);
   s.publicHolidays=[{date:'2026-11-09',dayOff:true,batchId:'holiday',name:'Holiday',organizationWide:true,departmentIds:[]}];
-  assert.equal(scheduleFor(s,'emp-003','2026-11-09').id,type.statusId);assert.equal(canConfirmWorkedDay(s,'emp-003','2026-11-08','2026-11-30'),false);
+  assert.equal(scheduleFor(s,'emp-003','2026-11-09').id,type.statusId);assert.equal(canConfirmWorkedDay(s,'emp-003','2026-11-09','2026-11-30'),false);
   const snapshot=scopedAnalyticsState(s,{year:2026,role:'admin'}),model=aggregateAnalytics(snapshot,resolveAnalyticsDays(snapshot),'2026-11');
-  assert.equal(model.totals.specialLeave,3);assert.equal(model.totals[type.statusId],3);assert.equal(model.totals.vacation,0);assert.equal(model.totals.sick,0);assert.equal(model.totals.empty,0);
+  assert.equal(model.totals.specialLeave,1);assert.equal(model.totals[type.statusId],1);assert.equal(model.totals.vacation,0);assert.equal(model.totals.sick,0);assert.equal(model.totals.empty,0);
   assert.ok(analyticsCsv(model).includes('Compassionate Leave'));assert.ok(!analyticsCsv(model).includes('Leave Leave'));
+});
+
+
+test('Special Leave skips rotational weekends, keeps working Saturdays and rejects weekend-only ranges',()=>{
+  const s=fixture(),p=s.profiles[2];s.rotationVersions.find(r=>r.profileId===p.id).pattern=['morning','morning','morning','weekend','weekend','night','morning'];
+  assert.match(specialLeavePreview(s,p,input({startDate:'2026-11-12',endDate:'2026-11-13'})).error,/no eligible/);
+  const r=submitDemoSpecialLeave(s,input({startDate:'2026-11-12',endDate:'2026-11-15'}));decideDemoSpecialLeave(s,r.id,'approved');
+  assert.deepEqual(r.chargedDates,['2026-11-14','2026-11-15']);assert.equal(scheduleFor(s,p.id,'2026-11-12').id,'weekend');assert.equal(scheduleFor(s,p.id,'2026-11-14').id,'special_marriage');
+  assert.equal(s.statuses.find(st=>st.id==='special_marriage').color,'#7edc98');
+});
+
+test('existing approved demo weekends restore once, retain snapshots and still cancel correctly',()=>{
+  const s=fixture(),profileId='emp-003',id='legacy',dates=['2026-11-07','2026-11-08','2026-11-09'];delete s.specialLeave.skipWeekends;
+  const prior={id:'day-1',profileId,date:dates[1],statusId:'weekend',note:'Original off'};
+  s.specialLeave.requests=[{id,profileId,typeId:'marriage',typeLabel:'Marriage',statusId:'special_marriage',status:'approved',startDate:dates[0],endDate:dates[2],chargedDays:3,chargedDates:dates}];
+  s.scheduleOverrides=dates.map((date,i)=>({id:`day-${i}`,profileId,date,statusId:'special_marriage',note:`Special leave request ${id}`}));
+  s.specialLeave.days=s.scheduleOverrides.map((o,i)=>({requestId:id,date:o.date,overrideId:o.id,active:true,prior:i===1?prior:null}));
+  const profiles=structuredClone(s.profiles);initializeDemoSpecialLeave(s);assert.deepEqual(s.specialLeave.requests[0].chargedDates,[dates[2]]);assert.equal(s.specialLeave.days.filter(d=>d.excludedWeekend).length,2);assert.equal(scheduleFor(s,profileId,dates[0]).id,'weekend');assert.equal(s.scheduleOverrides.find(o=>o.id===prior.id).note,'Original off');
+  initializeDemoSpecialLeave(s);assert.equal(s.specialLeave.requests[0].chargedDays,1);decideDemoSpecialLeave(s,id,'cancelled');assert.deepEqual(s.scheduleOverrides,[prior]);assert.deepEqual(s.profiles,profiles);
 });

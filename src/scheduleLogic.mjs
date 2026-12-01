@@ -100,6 +100,11 @@ export function inheritedRotationLeads(state) {
   });
 }
 
+function rangeLeadDays(range,departmentId,context) {
+  if(range.leadDaysByDepartment)return range.leadDaysByDepartment[departmentId]||null;
+  return (range.leadDepartmentIds||(context?rotationLeadTeamIds(context,range.profileId,range.departmentId):[range.departmentId])).includes(departmentId)?range.leadDays:null;
+}
+
 export function weeklyLeadPattern(leadRotations, departmentId, dateIso, ranges = [], context = null) {
   const rotation = activeLeadRotation(leadRotations || [], departmentId, dateIso);
   let pattern=Array.from({ length: 7 }, (_, day) => rotation?.pattern?.[day] || "");
@@ -111,15 +116,15 @@ export function weeklyLeadPattern(leadRotations, departmentId, dateIso, ranges =
       pattern=pattern.map((id,day)=>row.pattern[day]||id);
     }
   }
-  for(const range of ranges.filter(r=>(r.leadDepartmentIds||(context?rotationLeadTeamIds(context,r.profileId,r.departmentId):[r.departmentId])).includes(departmentId)&&r.leadDays&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso).sort((a,b)=>a.revision-b.revision)) {
-    pattern=applyExplicitLeadDays(pattern,range.profileId,range.leadDays);
+  for(const range of ranges.filter(r=>rangeLeadDays(r,departmentId,context)&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso).sort((a,b)=>a.revision-b.revision)) {
+    pattern=applyExplicitLeadDays(pattern,range.profileId,rangeLeadDays(range,departmentId,context));
   }
   return pattern;
 }
 
 export function rotationRangeSnapshot(ranges,profileId) {
   return (ranges||[]).filter(r=>r.profileId===profileId).sort((a,b)=>a.revision-b.revision)
-    .map(({id,profileId,departmentId,effectiveStart,effectiveEnd,pattern,leadDays,revision,leadDepartmentIds})=>({id,profileId,departmentId,effectiveStart,effectiveEnd,pattern:[...pattern],leadDays:leadDays?[...leadDays]:null,revision,...(leadDepartmentIds?{leadDepartmentIds:[...leadDepartmentIds]}:{})}));
+    .map(({id,profileId,departmentId,effectiveStart,effectiveEnd,pattern,leadDays,revision,leadDepartmentIds,leadDaysByDepartment})=>({id,profileId,departmentId,effectiveStart,effectiveEnd,pattern:[...pattern],leadDays:leadDays?[...leadDays]:null,revision,...(leadDepartmentIds?{leadDepartmentIds:[...leadDepartmentIds]}:{}),...(leadDaysByDepartment?{leadDaysByDepartment:structuredClone(leadDaysByDepartment)}:{})}));
 }
 
 export function applyExplicitLeadDays(pattern, profileId, leadDays) {
@@ -159,15 +164,16 @@ export function applyRotationDrafts(state, scopeDepartmentId, changes, defaultSt
       departmentLeadRotations.forEach(row => { row.pattern = row.pattern.map(id => id === change.profileId ? "" : id); });
       continue;
     }
-    const addRange=(start,end,id)=>{
+    const addRange=(start,end,id,leadMap)=>{
       if(!start||!end||end<start)throw new Error('Choose a valid rotation range.');
       const range={id:id||`draft-range:${change.profileId}:${start}:${end}`,profileId:change.profileId,departmentId,
         effectiveStart:start,effectiveEnd:end,pattern:[...change.pattern],leadDays:change.preserveLeads?null:[...change.leadDays],revision:++revision};
-      if(id){const existing=byId(rotationRanges,id);if(!existing||existing.profileId!==change.profileId)throw new Error('This range changed. Reload before editing.');Object.assign(existing,range);}
+      if(leadMap){range.leadDaysByDepartment=structuredClone(leadMap);range.leadDepartmentIds=Object.keys(leadMap);range.leadDays=leadMap[departmentId]||null;}
+      if(id){const existing=byId(rotationRanges,id);if(!existing||existing.profileId!==change.profileId)throw new Error('This range changed. Reload before editing.');if(existing.leadDaysByDepartment&&!change.preserveLeads)existing.leadDaysByDepartment[departmentId]=[...change.leadDays];Object.assign(existing,range);}
       else rotationRanges.push(range);
     };
     if(change.effectiveEnd&&change.applyPrimary!==false)addRange(change.effectiveStart,change.effectiveEnd,change.sourceRangeId);
-    if(change.alsoRange)addRange(change.alsoRange.start,change.alsoRange.end);
+    if(change.alsoRange)addRange(change.alsoRange.start,change.alsoRange.end,null,change.alsoLeadDaysByDepartment);
     if(change.effectiveEnd||change.applyPrimary===false)continue;
     if (change.futurePolicy === "replace") {
       for (let i = rotationVersions.length - 1; i >= 0; i--) {
@@ -250,7 +256,7 @@ export function departmentLeadForDate(state, departmentId, dateIso, { useDailyOv
 
   const rotation = activeLeadRotation(state.departmentLeadRotations || [], departmentId, dateIso);
   const profile = validProfile(weeklyLeadPattern(state.departmentLeadRotations||[],departmentId,dateIso,state.rotationRanges||[],state)[weekdayIndex(dateIso)]);
-  const range=(state.rotationRanges||[]).filter(r=>(r.leadDepartmentIds||rotationLeadTeamIds(state,r.profileId,r.departmentId)).includes(departmentId)&&r.profileId===profile?.id&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso&&r.leadDays?.[weekdayIndex(dateIso)]).sort((a,b)=>b.revision-a.revision)[0];
+  const range=(state.rotationRanges||[]).filter(r=>r.profileId===profile?.id&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso&&rangeLeadDays(r,departmentId,state)?.[weekdayIndex(dateIso)]).sort((a,b)=>b.revision-a.revision)[0];
   return { profile, source: range ? "Rotation range" : profile ? "Lead rotation" : "Unassigned", rotation,range };
 }
 

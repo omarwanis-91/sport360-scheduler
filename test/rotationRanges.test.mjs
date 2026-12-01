@@ -69,3 +69,14 @@ test('legacy container weekly history is inherited only by eligible teams until 
   const combined=scopedAnalyticsState(s,{year:2026,departmentId:'unit',role:'admin',profileId:'a'}),days=resolveAnalyticsDays(combined);
   assert.equal(days.find(d=>d.profileId==='a'&&d.date==='2026-11-02').statusId,'morning');assert.equal(days.find(d=>d.profileId==='b'&&d.date==='2026-11-02').statusId,'lead');
 });
+
+test('one copied range retains distinct hybrid Lead masks through resolution, primary editing and removal',()=>{
+  const s=structuredClone(seedState);s.departments=[{id:'unit',name:'Video Unit'},{id:'edit',name:'Video Edit',parentDepartmentId:'unit'},{id:'motion',name:'Motion Graphics',parentDepartmentId:'unit'}];s.profiles=[{id:'h',departmentId:'edit',departmentIds:['edit','motion']}];s.rotationRanges=[];s.departmentLeadRotations=[];s.departmentLeads=[];s.scheduleOverrides=[];s.rotationVersions=[];
+  const maps={edit:[true,false,false,false,false,false,false],motion:[false,true,false,false,false,false,false]};
+  const applied=applyRotationDrafts(s,'unit',[{profileId:'h',leadDepartmentId:'edit',effectiveStart:'2026-11-01',pattern:Array(7).fill('morning'),leadDays:Array(7).fill(false),applyPrimary:false,alsoRange:{start:'2026-10-01',end:'2026-10-31'},alsoLeadDaysByDepartment:maps}]);const copied={...s,...applied};assert.equal(copied.rotationRanges.length,1);
+  assert.equal(departmentLeadForDate(copied,'edit','2026-10-05').profile.id,'h');assert.equal(departmentLeadForDate(copied,'motion','2026-10-05').profile,null);assert.equal(departmentLeadForDate(copied,'motion','2026-10-06').profile.id,'h');
+  const id=copied.rotationRanges[0].id,updated=applyRotationDrafts(copied,'unit',[{profileId:'h',leadDepartmentId:'edit',effectiveStart:'2026-10-01',effectiveEnd:'2026-10-31',pattern:Array(7).fill('night'),leadDays:[false,false,true,false,false,false,false],sourceRangeId:id}]);
+  assert.equal(departmentLeadForDate({...s,...updated},'motion','2026-10-06').profile.id,'h');assert.equal(departmentLeadForDate({...s,...updated},'edit','2026-10-05').profile,null);
+  const removed={...copied,rotationRanges:copied.rotationRanges.filter(r=>r.id!==id)};assert.equal(departmentLeadForDate(removed,'motion','2026-10-06').profile,null);
+  const snapshot=scopedAnalyticsState(copied,{year:2026,departmentId:'edit',role:'lead',profileId:'h'});assert.deepEqual(Object.keys(snapshot.rotationRanges[0].leadDaysByDepartment),['edit']);
+});

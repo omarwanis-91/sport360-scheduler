@@ -4,7 +4,9 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
-The 2026-12-01 combined rotation scope fix requires migration 049 and all five audit 039 checks. It routes new Video Unit edits to actual teams and resolves existing container Lead history without rewriting records. See `docs/ROTATION_TEAM_SCOPES.md` for the release checks.
+The Special Leave weekend and automatic range-copy follow-up requires migration 050 and all five audit 040 checks. Marriage uses green, approved Special Leave preserves rotational weekends, and range copies preserve each team's Lead masks without a selector. See `docs/SPECIAL_WEEKENDS_AND_RANGE_COPIES.md`.
+
+Migration 049 and all five audit 039 checks were confirmed before PR #61 merged on 2026-12-01. Combined rotation edits route to real teams and existing container Lead history remains preserved.
 
 Bounded rotation applications are implemented for review on 2026-12-01. Migration 048 and all five audit 038 checks gate release. Verify October backfill, inclusive ends, range-only copies without edits, weekly Lead coverage, existing future-version review and unchanged November/December data. Migration 047/audit 037 were confirmed applied before PR #58 merged.
 

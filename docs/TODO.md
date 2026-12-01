@@ -4,6 +4,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Apply migration 050 and pass audit 040 before releasing green Marriage Leave, preserved Special Leave weekends and automatic per-team range copies. Verify Requests, Scheduler, My Profile, cancellation/restoration, hybrid copies and unchanged Annual/Sick balances using `docs/SPECIAL_WEEKENDS_AND_RANGE_COPIES.md`.
+
 - [ ] Activate bounded rotations after review: apply migration 048, pass all five audit 038 checks, and verify optional ends plus Also apply to range using `docs/ROTATION_RANGES.md`. October backfill must leave November/December versions, exceptions and balances intact.
 - [x] Apply migration 047, pass all five audit 037 checks and merge PR #58; verify flexible Special Leave types in production.
 
@@ -38,7 +40,7 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 - [x] Verify Manager / Lead / Artist saves and parent/sub-department lead assignment against the live database, including returning a parent daily override to weekly rotation through the Scheduler.
 - [x] Apply `024_fix_parent_department_lead_validation.sql`, run audit 012, verify the parent-department write in production, and remove the temporary verification row.
 
-- [ ] Fix combined rotation Lead scope: apply migration 049, pass all five audit 039 checks, and verify existing October container ranges plus real-team saves using `docs/ROTATION_TEAM_SCOPES.md`. Keep November/December and leave/balances intact.
+- [x] Apply migration 049, pass all five audit 039 checks and merge PR #61. Use `docs/ROTATION_TEAM_SCOPES.md` for production checks of October history and real-team saves.
 
 ## Next
 
