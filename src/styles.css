@@ -5760,8 +5760,8 @@ label {
 
 .rotation-grid {
   display: grid;
-  grid-template-columns: 250px repeat(7, minmax(120px, 1fr));
-  min-width: 1090px;
+  grid-template-columns: 340px repeat(7, minmax(120px, 1fr));
+  min-width: 1180px;
 }
 
 .rotation-head,
@@ -5834,8 +5834,20 @@ label {
 }
 
 .rotation-person-meta strong {
+  display: flex;
+  align-items: center;
   line-height: 1.15;
   white-space: nowrap;
+}
+
+.rotation-person-meta .rotation-person-name {
+  min-width: 0;
+  font: inherit;
+}
+
+.rotation-person-meta .profile-name-flag {
+  flex: none;
+  overflow: visible;
 }
 
 .rotation-person-meta span {
@@ -8491,6 +8503,20 @@ body:has(.profile-editor-modal) { overflow:hidden; }
   min-height: 32px;
 }
 
+.rotation-direct-toolbar > button,
+#also-person-rotation-range {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.2;
+}
+
+.rotation-direct-toolbar > button > svg,
+#also-person-rotation-range > svg {
+  flex: none;
+}
+
 .rotation-direct-toolbar > span {
   flex: 1 1 160px;
   color: var(--muted);
@@ -8525,6 +8551,7 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 
 .rotation-copy-actions {
   display: flex;
+  flex: none;
   gap: 4px;
   margin-left: auto;
 }

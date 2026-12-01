@@ -1,6 +1,6 @@
 # Rotation Ends and Additional Ranges
 
-Status: implemented for review. Apply migration 048 and pass all five audit 038 checks before merging the UI.
+Status: released in PR #59 on 2026-12-01 after migration 048 and all five audit 038 checks were confirmed.
 
 ## Optional effective end
 
