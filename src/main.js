@@ -3073,10 +3073,11 @@ function renderRotationRow(profile) {
   const pattern = rotation ? sanitizeRotationPattern(rotation.pattern) : Array.from({ length: 7 });
   const missingClass = rotation ? "" : " missing";
   const canEdit = canManageProfileDepartment(profile) && !isRolePreviewActive();
+  const flag = countryFlag(profile.basedIn);
   const personContent = `
     <div class="avatar">${avatar(profile)}</div>
     <div class="rotation-person-meta">
-      <strong>${profileName(profile)}</strong>
+      <strong title="${escapeHtml(profile.name || "Employee")}"><span class="rotation-person-name">${escapeHtml(profile.name || "Employee")}</span>${flag ? `<span class="profile-name-flag" aria-hidden="true" title="Based in ${countryLabel(profile.basedIn)}">${flag}</span>` : ""}</strong>
       <span>${rotation ? `Effective ${rotation.effectiveStart}${rotation.effectiveEnd?` to ${rotation.effectiveEnd}`:""}${draft?.alsoRange?` · Also ${draft.alsoRange.start} to ${draft.alsoRange.end}`:draft?.effectiveStart ? " · Personal date" : ""}` : "Missing weekly pattern"}</span>
       ${draft ? `<span class="rotation-dirty-marker" title="Unsaved rotation changes">${icons.activity} ${draft.action === "reset" ? "Reset pending" : draft.action === "move" ? "Date correction pending" : "Edited"}</span>` : ""}
     </div>
