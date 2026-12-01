@@ -1,5 +1,5 @@
 import {isSpecialLeave} from './specialLeave.mjs';
-import { datesBetween, parseDate, scheduleFor, departmentLeadForDate, holidayAppliesToProfile, weekdayIndex, toIso } from './scheduleLogic.mjs';
+import { datesBetween, parseDate, scheduleFor, departmentLeadForDate, holidayAppliesToProfile, weekdayIndex, toIso,rotationLeadTeamIds,inheritedRotationLeads } from './scheduleLogic.mjs';
 
 export const shiftSeries = [
   { id:'morning', label:'Morning', color:'#d9b95f' },
@@ -40,7 +40,8 @@ export function scopedAnalyticsState(state, { year, departmentId=null, directOnl
     .filter(holiday => holiday.profileIds.length);
   return { year, departments, profiles, statuses:state.statuses.map(({id,label,kind})=>({id,label,kind})),
     rotationRanges:(state.rotationRanges||[]).filter(r=>visible.has(r.profileId)&&r.effectiveStart<=`${year}-12-31`&&r.effectiveEnd>=`${year}-01-01`)
-      .map(r=>({...r,departmentId:ids.includes(r.departmentId)?r.departmentId:null,leadDays:ids.includes(r.departmentId)?r.leadDays:null})),
+      .map(r=>{const teams=(r.leadDepartmentIds||rotationLeadTeamIds(state,r.profileId,r.departmentId)).filter(id=>ids.includes(id));return {...r,departmentId:ids.includes(r.departmentId)?r.departmentId:null,leadDepartmentIds:teams,leadDays:teams.length?r.leadDays:null};}),
+    inheritedLeadRotations:inheritedRotationLeads(state).filter(r=>ids.includes(r.departmentId)).map(r=>({...r,sourceKey:`source:${inheritedRotationLeads(state).map(row=>row.sourceKey).indexOf(r.sourceKey)}`,pattern:r.pattern.map(id=>visible.has(id)?id:'')})),
     publicHolidays,
     rotationVersions:allowed(state.rotationVersions), scheduleOverrides:allowed(state.scheduleOverrides,'date'),
     departmentLeads:state.departmentLeads.filter(r=>ids.includes(r.departmentId)&&visible.has(r.profileId)&&r.date.slice(0,4)===String(year)),
@@ -84,7 +85,9 @@ export function analyticsRange(month, period='month', customMonths, {includeEarl
 export function resolveAnalyticsDays(snapshot) {
   const result=[];
   for(const date of datesBetween(`${snapshot.year}-01-01`,`${snapshot.year}-12-31`)) {
-    const leads=new Set(snapshot.departments.map(d=>departmentLeadForDate(snapshot,d.id,date).profile?.id).filter(Boolean));
+    const teams=snapshot.departments.filter(d=>!snapshot.departments.some(child=>child.parentDepartmentId===d.id)
+      ||snapshot.profiles.some(p=>membership(p).includes(d.id))||snapshot.departmentLeads.some(row=>row.departmentId===d.id&&row.date===date));
+    const leads=new Set(teams.map(d=>departmentLeadForDate(snapshot,d.id,date).profile?.id).filter(Boolean));
     for(const p of snapshot.profiles) {
       const status=scheduleFor(snapshot,p.id,date);
       const id=status.kind==='working'&&status.id!=='ground'&&leads.has(p.id)?'lead':status.id||'empty';

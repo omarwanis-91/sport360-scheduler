@@ -83,10 +83,35 @@ export function activeLeadRotation(leadRotations, departmentId, dateIso) {
     .sort((a, b) => b.effectiveStart.localeCompare(a.effectiveStart))[0];
 }
 
-export function weeklyLeadPattern(leadRotations, departmentId, dateIso, ranges = []) {
+export function rotationLeadTeamIds(state, profileId, scopeId) {
+  const person=(state.profiles||[]).find(p=>p.id===profileId);
+  const scope=departmentScopeIds(state,scopeId);
+  return [...new Set([person?.departmentId,...(person?.departmentIds||[])].filter(Boolean))]
+    .filter(id=>scope.has(id)&&!state.departments.some(d=>d.id===id&&d.isContainer)&&!state.departments.some(d=>d.parentDepartmentId===id));
+}
+
+export function inheritedRotationLeads(state) {
+  if(state.inheritedLeadRotations)return state.inheritedLeadRotations;
+  return (state.departmentLeadRotations||[]).flatMap(row=>{
+    if(!state.departments.some(d=>d.parentDepartmentId===row.departmentId))return [];
+    return [...departmentScopeIds(state,row.departmentId)].filter(id=>id!==row.departmentId&&!state.departments.some(d=>d.parentDepartmentId===id))
+      .map(id=>({...row,id:`inherited:${row.id}:${id}`,departmentId:id,sourceKey:row.departmentId,
+        pattern:row.pattern.map(profileId=>rotationLeadTeamIds(state,profileId,row.departmentId).includes(id)?profileId:'')}));
+  });
+}
+
+export function weeklyLeadPattern(leadRotations, departmentId, dateIso, ranges = [], context = null) {
   const rotation = activeLeadRotation(leadRotations || [], departmentId, dateIso);
   let pattern=Array.from({ length: 7 }, (_, day) => rotation?.pattern?.[day] || "");
-  for(const range of ranges.filter(r=>r.departmentId===departmentId&&r.leadDays&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso).sort((a,b)=>a.revision-b.revision)) {
+  if(context){
+    const inherited=inheritedRotationLeads({...context,departmentLeadRotations:leadRotations}).filter(r=>r.departmentId===departmentId&&r.effectiveStart<=dateIso);
+    const sources=[...new Set(inherited.map(r=>r.sourceKey))];
+    for(const row of sources.map(key=>activeLeadRotation(inherited.filter(r=>r.sourceKey===key),departmentId,dateIso)).filter(Boolean).sort((a,b)=>a.effectiveStart.localeCompare(b.effectiveStart))){
+      if(rotation&&rotation.effectiveStart>=row.effectiveStart)continue;
+      pattern=pattern.map((id,day)=>row.pattern[day]||id);
+    }
+  }
+  for(const range of ranges.filter(r=>(r.leadDepartmentIds||(context?rotationLeadTeamIds(context,r.profileId,r.departmentId):[r.departmentId])).includes(departmentId)&&r.leadDays&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso).sort((a,b)=>a.revision-b.revision)) {
     pattern=applyExplicitLeadDays(pattern,range.profileId,range.leadDays);
   }
   return pattern;
@@ -94,7 +119,7 @@ export function weeklyLeadPattern(leadRotations, departmentId, dateIso, ranges =
 
 export function rotationRangeSnapshot(ranges,profileId) {
   return (ranges||[]).filter(r=>r.profileId===profileId).sort((a,b)=>a.revision-b.revision)
-    .map(({id,profileId,departmentId,effectiveStart,effectiveEnd,pattern,leadDays,revision})=>({id,profileId,departmentId,effectiveStart,effectiveEnd,pattern:[...pattern],leadDays:leadDays?[...leadDays]:null,revision}));
+    .map(({id,profileId,departmentId,effectiveStart,effectiveEnd,pattern,leadDays,revision,leadDepartmentIds})=>({id,profileId,departmentId,effectiveStart,effectiveEnd,pattern:[...pattern],leadDays:leadDays?[...leadDays]:null,revision,...(leadDepartmentIds?{leadDepartmentIds:[...leadDepartmentIds]}:{})}));
 }
 
 export function applyExplicitLeadDays(pattern, profileId, leadDays) {
@@ -104,6 +129,7 @@ export function applyExplicitLeadDays(pattern, profileId, leadDays) {
 }
 
 export function rotationFutureVersions(state, departmentId, change, defaultStart) {
+  departmentId=change.leadDepartmentId||departmentId;
   const start = change.effectiveStart || defaultStart;
   const order = (a, b) => a.effectiveStart.localeCompare(b.effectiveStart) || a.id.localeCompare(b.id);
   const snapshot = row => ({ id: row.id, effectiveStart: row.effectiveStart, pattern: [...row.pattern] });
@@ -116,7 +142,7 @@ export function rotationFutureVersions(state, departmentId, change, defaultStart
 }
 
 // Used for unsaved previews and demo persistence; production validates again in the RPC.
-export function applyRotationDrafts(state, departmentId, changes, defaultStart) {
+export function applyRotationDrafts(state, scopeDepartmentId, changes, defaultStart) {
   const rotationVersions = structuredClone(state.rotationVersions);
   const departmentLeadRotations = structuredClone(state.departmentLeadRotations || []);
   const rotationRanges=structuredClone(state.rotationRanges||[]);
@@ -124,6 +150,7 @@ export function applyRotationDrafts(state, departmentId, changes, defaultStart) 
   const ordered = changes.map(change => ({ ...change, effectiveStart: change.effectiveStart || defaultStart }))
     .sort((a, b) => a.effectiveStart.localeCompare(b.effectiveStart) || a.profileId.localeCompare(b.profileId));
   for (const change of ordered) {
+    const departmentId=change.leadDepartmentId||scopeDepartmentId;
     if (change.action === "reset") {
       for(let i=rotationRanges.length-1;i>=0;i--)if(rotationRanges[i].profileId===change.profileId)rotationRanges.splice(i,1);
       for (let i = rotationVersions.length - 1; i >= 0; i--) {
@@ -183,7 +210,7 @@ export function applyRotationDrafts(state, departmentId, changes, defaultStart) 
     }
   }
   for (const change of ordered.filter(item => !item.effectiveEnd&&item.applyPrimary!==false&&item.futurePolicy === "replace" && item.action !== "reset" && !item.preserveLeads)) {
-    departmentLeadRotations.filter(row => row.departmentId === departmentId && row.effectiveStart >= change.effectiveStart)
+    departmentLeadRotations.filter(row => row.departmentId === (change.leadDepartmentId||scopeDepartmentId) && row.effectiveStart >= change.effectiveStart)
       .forEach(row => { row.pattern = applyExplicitLeadDays(row.pattern, change.profileId, change.leadDays); });
   }
   return { rotationVersions, departmentLeadRotations, rotationRanges };
@@ -222,9 +249,9 @@ export function departmentLeadForDate(state, departmentId, dateIso, { useDailyOv
   if (override && overrideProfile) return { profile: overrideProfile, source: "Daily override", override };
 
   const rotation = activeLeadRotation(state.departmentLeadRotations || [], departmentId, dateIso);
-  const profile = validProfile(weeklyLeadPattern(state.departmentLeadRotations||[],departmentId,dateIso,state.rotationRanges||[])[weekdayIndex(dateIso)]);
-  const range=(state.rotationRanges||[]).filter(r=>r.departmentId===departmentId&&r.profileId===profile?.id&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso&&r.leadDays?.[weekdayIndex(dateIso)]).sort((a,b)=>b.revision-a.revision)[0];
-  return { profile, source: range ? "Rotation range" : rotation && profile ? "Lead rotation" : "Unassigned", rotation,range };
+  const profile = validProfile(weeklyLeadPattern(state.departmentLeadRotations||[],departmentId,dateIso,state.rotationRanges||[],state)[weekdayIndex(dateIso)]);
+  const range=(state.rotationRanges||[]).filter(r=>(r.leadDepartmentIds||rotationLeadTeamIds(state,r.profileId,r.departmentId)).includes(departmentId)&&r.profileId===profile?.id&&r.effectiveStart<=dateIso&&r.effectiveEnd>=dateIso&&r.leadDays?.[weekdayIndex(dateIso)]).sort((a,b)=>b.revision-a.revision)[0];
+  return { profile, source: range ? "Rotation range" : profile ? "Lead rotation" : "Unassigned", rotation,range };
 }
 
 export function holidayAppliesToProfile(state, holiday, profileId) {
