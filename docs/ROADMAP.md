@@ -4,6 +4,9 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+The 2026-12-02 manager-demo refresh brings the latest merged mechanics and a fresh read-only operational baseline to the existing separate Vercel project. Account/keyword entry, independent saved testing copies, retained earlier copies, downloadable backups and updated live tutorial chapters support the manager pilot. This does not close the production backup/restore or real-manager signoff gates.
+
+
 The Special Leave weekend and automatic range-copy follow-up requires migration 050 and all five audit 040 checks. Marriage uses green, approved Special Leave preserves rotational weekends, and range copies preserve each team's Lead masks without a selector. See `docs/SPECIAL_WEEKENDS_AND_RANGE_COPIES.md`.
 
 Migration 049 and all five audit 039 checks were confirmed before PR #61 merged on 2026-12-01. Combined rotation edits route to real teams and existing container Lead history remains preserved.

@@ -4,6 +4,10 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Managers: verify the refreshed demo using account sign-in or keyword, complete the updated Tutorial chapters, download a testing backup, and report issues without modifying production.
+- [x] User confirmed migration 050 and all five audit 040 checks; PR #62 merged before refreshing the demo baseline.
+
+
 - [ ] Apply migration 050 and pass audit 040 before releasing green Marriage Leave, preserved Special Leave weekends and automatic per-team range copies. Verify Requests, Scheduler, My Profile, cancellation/restoration, hybrid copies and unchanged Annual/Sick balances using `docs/SPECIAL_WEEKENDS_AND_RANGE_COPIES.md`.
 
 - [ ] Activate bounded rotations after review: apply migration 048, pass all five audit 038 checks, and verify optional ends plus Also apply to range using `docs/ROTATION_RANGES.md`. October backfill must leave November/December versions, exceptions and balances intact.

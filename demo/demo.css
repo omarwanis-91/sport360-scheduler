@@ -1,0 +1,12 @@
+[hidden]{display:none!important}
+.demo-login{animation:none;width:min(480px,calc(100vw - 32px));gap:16px}
+.demo-login h1{font-size:26px;margin:0}
+.demo-login>p{line-height:1.6;margin:0;color:var(--text-muted,#b6b1bd)}
+.demo-login-tabs{display:flex;gap:8px}.demo-login-tabs button{flex:1;min-height:40px}
+.demo-login .drawer-form{gap:14px}.demo-login input{min-height:42px}
+.demo-login .demo-retention{font-size:12px;line-height:1.6;border-top:1px solid #ffffff18;padding-top:14px}
+.demo-workspace-note{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid #ffffff18;border-radius:12px;margin-bottom:14px;background:#171419}
+.demo-workspace-note strong{font-size:13px}.demo-workspace-note span{color:#bbb4bf;font-size:12px}
+.demo-workspace-note button{white-space:nowrap}
+.sidebar .demo-identity{overflow-wrap:anywhere}
+@media(max-width:650px){.demo-workspace-note{flex-wrap:wrap}.demo-login h1{font-size:23px}}
