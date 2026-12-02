@@ -2,6 +2,10 @@
 
 ## Current Shape
 
+The separate manager demo is built by `scripts/buildDemo.mjs` from production's current `src/` files. `demo/` supplies its login gate, guided lessons and checked build-time bridge; production's shell and store are unchanged. A private read-only export becomes the starting local state, including bounded rotations, per-team Lead masks, Annual ledgers and Special Leave restoration snapshots. Raw exports, generated deployments and portraits are ignored by Git.
+
+The demo's `/api/demo-access` verifies an existing Supabase Auth email/password or the configured keyword, then returns a copied identity and baseline. It never returns live access/refresh tokens or calls operational REST/RPC writes. Keyword entry opens the copied Admin. All schedule mutations use the local adapter. Browser state is namespaced by baseline and identity; earlier pilot storage is retained and offered separately. Tutorial state, drafts, presets and progress are separate from normal testing. History has no automatic expiry but depends on browser storage; testers can download a backup. The generated deployment is bound explicitly to the manager-demo Vercel project, with snapshots outside its public directory.
+
 Sport360 Scheduler is a desktop-first static web application built with vanilla JavaScript, HTML, and CSS. A small Node server serves local files. Supabase provides authentication, PostgreSQL data, RLS policies, and RPC functions.
 
 There is no frontend framework or bundler. A dependency-free Node build copies the deployable static files into `dist/` for hosting.

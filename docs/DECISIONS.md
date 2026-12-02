@@ -668,3 +668,11 @@ Special Leave keeps the person's scheduled weekends within the requested date ra
 **Status:** Accepted; simplifies D-083's copy dialog
 
 Also apply to range copies the displayed person pattern and each actual team's weekly Lead mask automatically. It has no Lead team selector. Combined views include all assigned teams within scope; leaf views preserve unrelated teams. Keep explicit team selection only when editing actual weekly Lead responsibilities. Store one range with linked secondary team masks so editing/removal, date bounds and stale guards remain coherent and atomic.
+
+
+## D-085 - Refreshed, Account-Aware Isolated Manager Demo
+
+**Date:** 2026-12-02
+**Status:** Accepted
+
+Refresh the existing demo from the latest merged app and an explicitly authorized read-only operational snapshot. Existing account/password sign-in identifies the copied user; the visible keyword fallback opens the copied Admin. Never expose live tokens to the demo app or connect its local adapter to production writes. Keep testing copies separate by browser, identity and baseline version. Retain prior local pilot histories rather than resetting them, and provide a downloadable testing backup. Browser history has no automatic expiry; clearing storage or switching browsers/devices does not preserve it automatically. Guided tutorial chapters use independent practice state, include current mechanics and skippable example actions, and retain surrounding inputs/results when dimming would obscure them.
