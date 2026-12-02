@@ -15,7 +15,7 @@ const photos=args[1]?JSON.parse(await readFile(path.resolve(args[1]),'utf8')):{}
 const state=snapshotState(snapshot,photos);
 if(!state.currentUserId)throw new Error('Snapshot has no linked Admin.');
 const release=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
-const version=`${snapshot.exportedAt.slice(0,10).replaceAll('-','')}-${createHash('sha256').update(JSON.stringify(state)).digest('hex').slice(0,10)}-${release.slice(0,7)}`;
+const version=`${snapshot.exportedAt.slice(0,10).replaceAll('-','')}-${createHash('sha256').update(JSON.stringify({state,photos})).digest('hex').slice(0,10)}-${release.slice(0,7)}`;
 await rm(output,{force:true,recursive:true});
 for(const dir of ['public/assets','api','server','private','.vercel'])await mkdir(path.join(output,dir),{recursive:true});
 await cp(path.join(root,'src'),path.join(output,'public/assets'),{recursive:true});
@@ -44,13 +44,15 @@ main=main.replace(/boot\(\);\s*$/,await readFile(path.join(root,'demo/bridge.js.
 await writeFile(path.join(output,'public/assets/main.js'),main);
 let store=await readFile(path.join(root,'src/supabaseStore.js'),'utf8');
 store=store.replace('const storageKey = "sport360-scheduler-state";','const storageKey = window.__SPORT360_DEMO__.key;').replace('structuredClone(seedState)','structuredClone(window.__SPORT360_DEMO__.state)');
+store=store.replace('      state.publicHolidays ||= [];','      for(const profile of state.profiles)if(profile.photoRef?.startsWith("demo-photo:"))profile.photo=window.__SPORT360_DEMO_PHOTOS__?.[profile.id] || "";\n      state.publicHolidays ||= [];');
 await writeFile(path.join(output,'public/assets/supabaseStore.js'),store);
 for(const [from,to]of [['login.html','index.html'],['login.mjs','demo-login.mjs'],['demo.css','demo.css']])await writeFile(path.join(output,'public',to),(await readFile(path.join(root,'demo',from),'utf8')).replaceAll('DEMO_VERSION',version));
+await cp(path.join(root,'demo/portraits.mjs'),path.join(output,'public/demo-portraits.mjs'));
 await cp(path.join(root,'demo/api.cjs'),path.join(output,'api/demo-access.js'));
 await cp(path.join(root,'demo/access.cjs'),path.join(output,'server/access.cjs'));
 const env=Object.fromEntries((await readFile(path.join(root,'.env.local'),'utf8')).split(/\r?\n/).filter(l=>/^[A-Z0-9_]+=/.test(l)).map(l=>{const i=l.indexOf('=');return [l.slice(0,i),l.slice(i+1).replace(/^["']|["']$/g,'')];}));
 await writeFile(path.join(output,'private/access.json'),JSON.stringify({keywordHash:createHash('sha256').update(process.env.SPORT360_DEMO_KEYWORD).digest('hex'),supabaseUrl:env.SPORT360_SUPABASE_URL,anonKey:env.SPORT360_SUPABASE_ANON_KEY}));
-await writeFile(path.join(output,'private/snapshot.json'),JSON.stringify({version,exportedAt:snapshot.exportedAt,state}));
+await writeFile(path.join(output,'private/snapshot.json'),JSON.stringify({version,exportedAt:snapshot.exportedAt,state,portraits:photos}));
 await writeFile(path.join(output,'package.json'),JSON.stringify({private:true,engines:{node:'22.x'}}));
 await writeFile(path.join(output,'vercel.json'),JSON.stringify({framework:null,buildCommand:'',outputDirectory:'public',functions:{'api/demo-access.js':{includeFiles:'{private,server}/**',maxDuration:30}},headers:[{source:'/api/(.*)',headers:[{key:'Cache-Control',value:'private, no-store'}]}]},null,2));
 // Hard binding prevents this generated deployment from inheriting the live project's root link.

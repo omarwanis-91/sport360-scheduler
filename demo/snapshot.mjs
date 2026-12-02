@@ -10,7 +10,7 @@ export function snapshotState(snapshot, photos = {}) {
     seniorityLevel:r.seniority_level,leadEligible:r.is_department_lead,departmentId:r.department_id,
     departmentIds:[...new Set([r.department_id,...rows('employee_profile_departments').filter(m=>m.profile_id===r.id).map(m=>m.department_id)].filter(Boolean))],
     scheduleGroupDepartmentId:rows('profile_schedule_placements').find(p=>p.profile_id===r.id)?.department_id || null,
-    photo:photos[r.id] || (/^data:/.test(r.photo_url || '') ? r.photo_url : ''),photoRef:photos[r.id] || '',
+    photo:'',photoRef:photos[r.id] ? `demo-photo:${r.id}` : '',
     userId:r.user_id,basedIn:r.based_in,yearlyVacationDays:r.yearly_vacation_days,
     remainingVacationDays:r.remaining_vacation_days,annualBalanceYear:r.annual_balance_year,annualCarriedDays:r.annual_carried_days || 0
   })).sort((a,b)=>a.name.localeCompare(b.name));

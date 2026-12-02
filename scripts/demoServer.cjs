@@ -13,4 +13,5 @@ const server=http.createServer(async(req,res)=>{
   if(!filename.startsWith(path.join(root,'public')+path.sep)){res.writeHead(404);res.end();return;}
   try{res.setHeader('Content-Type',types[path.extname(filename)]||'application/octet-stream');res.end(fs.readFileSync(filename));}catch{res.writeHead(404);res.end('Not found');}
 });
-server.listen(4175,'127.0.0.1',()=>console.log('Manager demo: http://127.0.0.1:4175'));
+const port=Number(process.env.SPORT360_DEMO_PORT || 4175);
+server.listen(port,'127.0.0.1',()=>console.log(`Manager demo: http://127.0.0.1:${port}`));

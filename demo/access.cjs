@@ -22,7 +22,7 @@ async function authorize(body, baseline, access, fetcher = fetch) {
     // Never return access/refresh tokens, passwords, or a live data client.
   } else throw new Error('Choose an account or keyword.');
   if(!user)throw new Error('A copied Admin profile is required.');
-  return {version:baseline.version,exportedAt:baseline.exportedAt,userId:user.id,method:body.method,state:{...baseline.state,currentUserId:user.id}};
+  return {version:baseline.version,exportedAt:baseline.exportedAt,userId:user.id,method:body.method,portraits:baseline.portraits || {},state:{...baseline.state,currentUserId:user.id}};
 }
 
 module.exports={authorize};

@@ -1,3 +1,4 @@
+import {preparePortraits} from './demo-portraits.mjs';
 const activeKey='sport360-demo-active-v2',legacyKey='sport360-scheduler-pilot-state-v1';
 const app=document.querySelector('#app'),gate=document.querySelector('#demo-access');
 const error=document.querySelector('#demo-access-error'),status=document.querySelector('#demo-access-status');
@@ -27,6 +28,7 @@ async function open(meta,state){
   if(started)return;
   if(!state?.profiles?.length||!state.users?.some(u=>u.id===state.currentUserId))throw new Error('This testing copy could not be loaded. Sign in again.');
   window.__SPORT360_CONFIG__={demoMode:true,release:meta.version};
+  if(!window.__SPORT360_DEMO_PHOTOS__)await preparePortraits(meta.version);
   window.__SPORT360_DEMO__={...meta,state};
   localStorage.setItem(activeKey,JSON.stringify(meta));
   gate.hidden=true;app.hidden=false;started=true;
@@ -39,6 +41,7 @@ async function submit(event){
   try {
     const response=await fetch('/api/demo-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:kind,...Object.fromEntries(fields)}),cache:'no-store'});
     const result=await response.json();if(!response.ok)throw new Error(result.error||'Unable to open the demo.');
+    await preparePortraits(result.version,result.portraits);
     let key=`sport360-demo-state-v2:${result.version}:${result.userId}`,state=result.state;
     const previous=document.querySelector('#demo-start-copy').value;
     if(kind==='keyword'&&previous!=='latest'){

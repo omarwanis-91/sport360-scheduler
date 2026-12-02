@@ -1,20 +1,24 @@
 import {test,expect} from '@playwright/test';
+const stable=value=>JSON.stringify(JSON.parse(value),(key,value)=>key==='photo'&&String(value).startsWith('blob:')?'copied-portrait':value);
 
 async function enter(page){
   await page.goto('/');await page.getByRole('button',{name:'Insert the keyword',exact:true}).click();
   await page.getByLabel('Keyword',{exact:true}).fill(process.env.SPORT360_DEMO_KEYWORD);
   await page.getByRole('button',{name:'Open Admin demo',exact:true}).click();
-  await expect(page.locator('.schedule-grid')).toBeVisible();
+    await expect(page.locator('.schedule-grid')).toBeVisible();
 }
 
 test('fresh snapshot, separate persistent histories, private server files and tutorial isolation',async({browser,request})=>{
   const a=await browser.newContext(),b=await browser.newContext();const pa=await a.newPage(),pb=await b.newPage();
   const external=[];
-  for(const p of [pa,pb])p.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:4175'))external.push(r.url());});
+  for(const p of [pa,pb])p.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:')&&!r.url().startsWith('blob:'))external.push(r.url());});
   await enter(pa);await enter(pb);
   const before=await pa.evaluate(()=>localStorage.getItem(window.__SPORT360_DEMO__.key));
   expect(JSON.parse(before).profiles).toHaveLength(11);
   expect(JSON.parse(before).rotationRanges).toHaveLength(13);
+  expect(JSON.parse(before).profiles.filter(p=>p.photoRef.startsWith("demo-photo:"))).toHaveLength(6);
+  expect(before.length).toBeLessThan(300000);
+  await expect.poll(()=>pa.locator("img").evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>0))).toBe(true);
   // Real page interaction persists an override in A, leaving B's copy intact.
   const cell=pa.locator('.shift-cell[data-date][data-profile-id]:not(.weekend):not(.vacation):not(.lead)').first();
   await cell.click();
@@ -26,7 +30,7 @@ test('fresh snapshot, separate persistent histories, private server files and tu
   expect(changed).toContain('Isolated browser A');
   expect(await pb.evaluate(()=>localStorage.getItem(window.__SPORT360_DEMO__.key))).not.toContain('Isolated browser A');
   await pa.reload();await expect(pa.locator('.schedule-grid')).toBeVisible();
-  expect(await pa.evaluate(()=>localStorage.getItem(window.__SPORT360_DEMO__.key))).toBe(changed);
+  expect(stable(await pa.evaluate(()=>localStorage.getItem(window.__SPORT360_DEMO__.key)))).toBe(stable(changed));
   await pa.getByRole('button',{name:'Tutorial',exact:true}).click();
   await pa.locator('[data-tutorial-start="scheduler-controls"]').first().click();
   await expect(pa.locator('#tutorial-step-title')).toBeVisible();
@@ -36,7 +40,7 @@ test('fresh snapshot, separate persistent histories, private server files and tu
   await expect(pa.locator('.tutorial-coach')).toHaveAttribute('data-step','2');
   await pa.locator('[data-tutorial-pause]').click();
   await pa.getByRole('button',{name:'Exit practice',exact:true}).click();
-  expect(await pa.evaluate(()=>localStorage.getItem(window.__SPORT360_DEMO__.key))).toBe(changed);
+  expect(stable(await pa.evaluate(()=>localStorage.getItem(window.__SPORT360_DEMO__.key)))).toBe(stable(changed));
   expect(external).toEqual([]);
   for(const url of ['/private/snapshot.json','/private/access.json','/server/access.cjs','/schedule-snapshot.json'])expect((await request.get(url)).status()).toBe(404);
   await a.close();await b.close();
