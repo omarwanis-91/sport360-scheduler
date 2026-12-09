@@ -39,7 +39,7 @@ test('fresh snapshot, separate persistent histories, private server files and tu
   await pa.locator('[data-tutorial-skip]').click();
   await expect(pa.locator('.tutorial-coach')).toHaveAttribute('data-step','2');
   await pa.locator('[data-tutorial-pause]').click();
-  await pa.getByRole('button',{name:'Exit practice',exact:true}).click();
+  await expect(pa.locator('.tutorial-practice-banner')).toBeHidden();
   expect(stable(await pa.evaluate(()=>localStorage.getItem(window.__SPORT360_DEMO__.key)))).toBe(stable(changed));
   expect(external).toEqual([]);
   for(const url of ['/private/snapshot.json','/private/access.json','/server/access.cjs','/schedule-snapshot.json'])expect((await request.get(url)).status()).toBe(404);
@@ -103,6 +103,7 @@ test('real request clicks advance the guide; Back and resume restore the form',a
   await expect(page.locator('#wf-request-form')).toBeVisible();
   const date=await page.locator('#wf-request-form [name="startDate"]').inputValue();
   await page.locator('[data-tutorial-pause]').click();
+  await expect(page.locator('.tutorial-practice-banner')).toBeHidden();
   await page.reload();
   await page.getByRole('button',{name:'Tutorial',exact:true}).click();
   await page.locator('[data-tutorial-resume]').first().click();
@@ -110,6 +111,6 @@ test('real request clicks advance the guide; Back and resume restore the form',a
   await expect(page.locator('#wf-request-form [name="startDate"]')).toHaveValue(date);
   await page.screenshot({path:'work/demo-current/tutorial-request.png'});
   await page.locator('[data-tutorial-pause]').click();
-  await page.getByRole('button',{name:'Exit practice',exact:true}).click();
+  await expect(page.locator('.tutorial-practice-banner')).toBeHidden();
   expect(stable(await page.evaluate(()=>localStorage.getItem(window.__SPORT360_DEMO__.key)))).toBe(stable(saved));
 });

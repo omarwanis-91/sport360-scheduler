@@ -230,13 +230,10 @@ export function createManagerTutorial(bridge) {
 
   function pause() {
     if (!session) return;
-    const fields = formSnapshot();
     session.paused = true;
-    persist();
-    hideOverlay();
-    bridge.render();
-    restoreFields(fields);
-    persist();
+    // Save the modal draft, then restore the regular copy so its scrim cannot
+    // block the paused lesson's Resume/Exit controls behind the modal.
+    return endPractice("tutorial", true);
   }
 
   function resume() {
