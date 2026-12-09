@@ -184,6 +184,7 @@ test('remote hierarchy saves use the guarded RPC and rejected saves keep the ori
   await page.route(`${url}/rest/v1/**`, async route => {
     const name = new URL(route.request().url()).pathname.split('/').at(-1);
     if (name === 'get_profile_schedule_placements') return route.fulfill({ json: { enabled: true, placements: [] } });
+    if (name === 'get_time_off_workflow') return route.fulfill({json:{enabled:false}});
     if (name === 'get_special_leave') return route.fulfill({ json: { enabled: false, policies: [], occasions: [], requests: [] } });
     if (name === 'get_rotation_ranges') return route.fulfill({ json: { enabled: false, ranges: [] } });
     if (route.request().method() !== 'GET') writes.push(name);

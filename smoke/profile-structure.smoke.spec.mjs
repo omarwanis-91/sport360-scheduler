@@ -194,6 +194,7 @@ test('remote Manager permissions and saves use guarded RPCs and preserve values 
   const target=()=>({id:'target',full_name:'Test Artist',employee_code:'A',department_id:'ops',seniority_level:level,title:level==='lead'?'Lead Video Editor':'Video Editor',yearly_vacation_days:15,remaining_vacation_days:5,annual_balance_year:2026});
   await page.route(`${url}/rest/v1/**`,async r=>{
     const name=new URL(r.request().url()).pathname.split('/').at(-1);
+    if(name==='get_time_off_workflow')return r.fulfill({json:{enabled:false}});
     if(name==='get_special_leave')return r.fulfill({json:{enabled:false,policies:[],occasions:[],requests:[]}});
     if(name==='get_rotation_ranges')return r.fulfill({json:{enabled:false,ranges:[]}});
     if(name==='get_profile_schedule_placements')return r.fulfill({status:404,contentType:'application/json',body:JSON.stringify({

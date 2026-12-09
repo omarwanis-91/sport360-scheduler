@@ -1,3 +1,5 @@
+import {applyDemoTimeOff} from "./timeOff.mjs";
+import {createTimeOffUI} from "./timeOffView.mjs";
 import { countries, countryEligible, countryFlag, countryLabel } from "./countries.mjs";
 import { seedState } from "./data.js";
 import { appConfig } from "./config.js";
@@ -96,6 +98,7 @@ const seniorityLevels = [
   ["artist", "Artist"]
 ];
 
+let timeOffUI;
 let dataStore;
 let state = structuredClone(seedState);
 let coverageTargets = loadCoverageTargets();
@@ -265,6 +268,7 @@ function displayScheduleNote(note = "") {
 
 function normalizeStateForUi() {
   state.rotationRanges||=[];
+  state.timeOff ||= {enabled:false};
   state.specialLeave ||= {enabled:false,types:[],requests:[]};
   state.onboardingSubmissions ||= [];
   const annualStatus = byId(state.statuses, "vacation");
@@ -640,6 +644,7 @@ function canEditProfile(profile) {
 
 function canRequestVacationFor(profile) {
   if (!profile) return false;
+  if(timeOffUI?.enabled()&&isLead()&&canManageProfileDepartment(profile))return true;
   return isAdmin() || currentProfile()?.id === profile.id;
 }
 
@@ -835,6 +840,10 @@ function shiftPresentation(profile, dateIso, departmentId = "") {
 
 function pendingAnnualForWorkingDate(profileId, dateIso, schedule = scheduleFor(profileId, dateIso)) {
   if (!isAnnualEligibleSchedule(schedule)) return null;
+  if(timeOffUI?.enabled()){
+    const request=state.timeOff.requests.find(r=>r.profileId===profileId&&r.days.some(d=>d.date===dateIso&&d.status==='pending'));
+    if(request)return {...request,timeOff:true,startDate:request.days[0].date,endDate:request.days.at(-1).date};
+  }
   return vacationRequestForDate(profileId, dateIso, "pending");
 }
 
@@ -1108,12 +1117,14 @@ function render() {
     </aside>
     <main class="workspace ${isRolePreviewActive() ? "role-preview-active" : ""}" ${ui.drawer?.type === "profile" ? 'inert aria-hidden="true"' : ""}>
       ${renderRolePreviewBanner()}
+      ${timeOffUI?.enabled()?timeOffUI.pickerBar():""}
       ${renderActiveView()}
       ${ui.drawer?.type === "profile" ? "" : renderAppNotice()}
     </main>
     ${renderDrawer()}
   `;
     bindEvents();
+    timeOffUI?.afterRender();
     focusAppShell();
   } catch (error) {
     showFatalError(error);
@@ -1590,7 +1601,7 @@ function renderMyProfile() {
         ${renderProfileInfoCards(profile, "compact")}
       </div>
       <div class="my-profile-side">
-        ${state.lowDaysEnabled ? renderMyLowDays(profile) : ""}
+        ${timeOffUI?.enabled()?timeOffUI.renderProfile(profile):state.lowDaysEnabled ? renderMyLowDays(profile) : ""}
         <section class="list-panel my-shifts">
           <span class="eyebrow">Upcoming</span>
           ${upcoming.map((date) => renderUpcomingShiftRow(profile, date)).join("")}
@@ -1720,6 +1731,11 @@ function renderAnnualHistory(profile) {
     <tbody>${balances.map(b => `<tr><th>${b.year}</th><td>${b.allowance}</td><td>${b.carried || 0}</td><td>${b.allowance+(b.carried || 0)}</td><td class="${b.remaining < 0 ? "annual-negative" : ""}">${b.remaining}${b.remaining < 0 ? " · Negative balance" : ""}</td></tr>`).join("")}</tbody></table></section>`;
 }
 
+function requestsForSummary(){
+  if(!timeOffUI?.enabled())return state.vacationRequests;
+  return [...state.timeOff.requests,...state.vacationRequests.filter(r=>!r.timeOffRequestId),...state.specialLeave.requests.filter(r=>!r.timeOffRequestId)];
+}
+
 function renderProfileInfoCards(profile, density = "regular") {
   const departmentSummary = profileDepartmentNames(profile).join(", ") || "None";
   const role = profile.userId ? roleForProfile(profile) : "Unclaimed";
@@ -1729,7 +1745,7 @@ function renderProfileInfoCards(profile, density = "regular") {
     return schedule.kind === "working" && schedule.id !== "ground";
   });
   const nextWorkingSchedule = nextWorkingDate ? scheduleFor(profile.id, nextWorkingDate) : null;
-  const requests = vacationRequestsForProfile(profile.id);
+  const requests = requestsForSummary().filter(r=>r.profileId===profile.id);
   const pendingRequests = requests.filter((request) => request.status === "pending").length;
   return `
     <section class="profile-info-grid ${density}">
@@ -1886,7 +1902,7 @@ function renderScheduler() {
   const actions = `<div class="top-actions scheduler-top-actions">
     ${canManageSystemSettings() && state.lowDaysEnabled && !ui.holidaySelection
       ? '<button class="ghost" data-open-drawer="holidays">Public Holidays</button>'
-        + (state.holidaySelectionEnabled ? '<button class="ghost" id="enter-public-holiday">Enter Public Holiday</button>' : "") : ""}
+        + (state.holidaySelectionEnabled ? `<button class="ghost" id="enter-public-holiday">${timeOffUI?.enabled()?'Add holiday':'Enter Public Holiday'}</button>` : "") : ""}
     ${state.lowDaysEnabled && (isAdmin() || isLead()) ? '<button class="ghost" id="scheduler-low-days">Low Days</button>' : ""}
     ${state.eventsEnabled ? '<button class="ghost" data-open-drawer="events">Events</button>' : ""}
   </div>`;
@@ -1990,7 +2006,7 @@ function renderDateHead(date, profiles) {
   const leadLabel = leads.length > 1
     ? `${leads.length} leads`
     : leads[0]?.profile ? `Lead: ${leads[0].profile.name.split(" ")[0]}` : leadInfo.label || "No lead";
-  const holiday = holidayForDepartment(ui.selectedDepartmentId, date);
+  const holiday = holidayForDepartment(ui.selectedDepartmentId, date) || (timeOffUI?.enabled()?state.timeOff.announcements.find(h=>h.dates.includes(date)&&state.timeOff.grants.some(g=>g.holidayId===h.id&&profiles.some(p=>p.id===g.profileId))):null);
   const selected = ui.holidaySelection && profiles.length > 0
     && profiles.filter(profile=>countryEligible(profile,ui.holidaySelection.eligibleCountries)).every((profile) => ui.holidaySelection.cells.has(`${date}/${profile.id}`));
   const action = ui.holidaySelection
@@ -2071,13 +2087,14 @@ function renderShiftCell(profile, date) {
       <span class="shift-icon">${icon}</span>
       <span class="shift-label">${escapeHtml(label)}</span>
       <small>${source}</small>
-      ${pendingVacation ? `<span class="cell-alert">Pending annual</span>` : ""}
+      ${pendingVacation ? `<span class="cell-alert">${pendingVacation.timeOff?"Pending time off":"Pending annual"}</span>` : ""}
       ${canAssignLead ? `<span class="assign-lead-action" title="Assign daily lead" data-assign-schedule-lead="${profile.id}" data-date="${date}">${icons.lead}<em>Lead</em></span>` : ""}
     </button>
   `;
 }
 
 function renderRequests() {
+  if(timeOffUI?.enabled())return timeOffUI.renderRequests();
   if(state.specialLeave.enabled&&ui.requestsTab==="special")return renderSpecialLeavePage();
   const requests = visibleVacationRequests();
   const filteredRequests = ui.requestFilter === "all" ? requests : requests.filter((request) => request.status === ui.requestFilter);
@@ -2421,7 +2438,7 @@ function teamJobTitle(profile) {
 
 function renderTeamDepartmentOverview(department, departments, profiles) {
   if (!department) {
-    const pending = state.vacationRequests.filter((request) => request.status === "pending").length;
+    const pending = requestsForSummary().filter((request) => request.status === "pending").length;
     const unassigned = profiles.filter((profile) => !profileDepartmentIds(profile).length).length;
     return `
       <article class="team-overview-card">
@@ -2690,7 +2707,7 @@ function departmentStats(department, dates = datesInRange()) {
     ? profileBelongsToDepartment(profile, department.id)
     : profileDepartmentIds(profile).includes(department.id));
   const leadCount = dates.reduce((count, date) => count + departmentLeadsForDate(department.id, date).length, 0);
-  const pendingRequests = state.vacationRequests.filter((request) => {
+  const pendingRequests = requestsForSummary().filter((request) => {
     const profile = byId(state.profiles, request.profileId);
     return profile && profileBelongsToDepartment(profile, department.id) && request.status === "pending";
   }).length;
@@ -3384,6 +3401,7 @@ function renderSettings() {
     </div>
     ${activeTab === "preview" ? renderRolePreviewSettings(admin) : activeTab === "special" && admin ? renderSpecialSettings(state.specialLeave,isMutationPending(),ui.specialTypeDraft) : `
       <div class="settings-panels" id="settings-schedule-panel" role="tabpanel" aria-labelledby="settings-schedule-tab">
+        ${timeOffUI?.enabled()?timeOffUI.settings():""}
         ${state.holidayEntitlementsEnabled ? `<section class="list-panel calendar-workflow-panel" aria-labelledby="low-day-settings-title">
           <h2 id="low-day-settings-title">Low Days</h2>
           <form id="low-day-expiry-form" class="low-day-expiry-form">
@@ -3698,6 +3716,7 @@ function renderMiniActivity(entries) {
 
 function renderDrawer() {
   if (!ui.drawer) return "";
+  if(ui.drawer.type==="time-off")return timeOffUI.renderDrawer();
   const isCreation = isCreationDrawer();
   const isProfile = ui.drawer.type === "profile";
   const isCentered = isProfile || isCreation || ["request-detail", "rotation-paste", "rotation-delete", "rotation-future","rotation-range","rotation-range-remove"].includes(ui.drawer.type);
@@ -3817,6 +3836,7 @@ function renderLowDayRow(credit) {
 }
 
 function renderMyLowDays(profile) {
+  if(timeOffUI?.enabled())return timeOffUI.renderProfile(profile);
   const credits = state.lowDayCredits.filter((credit) => credit.profileId === profile.id);
   const available = credits.filter((credit) => ["open", "due"].includes(lowDayStatus(credit))).length;
   return `<section class="list-panel calendar-workflow-panel" aria-labelledby="my-low-days-title">
@@ -3856,6 +3876,7 @@ function negativeAnnualBalances(profiles) {
 }
 
 function renderTeamAlerts(credits, holidayAlerts, motion, annualAlerts = []) {
+  if(timeOffUI?.enabled())return `<section id="team-alerts-panel" role="tabpanel" aria-labelledby="team-alerts-tab">${annualAlerts.length?`<section class="annual-balance-alerts"><h2>Negative Annual balances</h2>${annualAlerts.map(({profile,balances})=>`<button class="annual-balance-alert" data-open-drawer="person" data-profile-id="${profile.id}">${profileName(profile)} · ${balances.map(b=>`${b.year}: ${b.remaining}`).join(" · ")}</button>`).join("")}</section>`:""}${timeOffUI.owed(visibleProfiles().filter(p=>(ui.peopleDepartmentId==="all"||profileBelongsToDepartment(p,ui.peopleDepartmentId))&&(isAdmin()||canManageProfileDepartment(p))))}</section>`;
   const people = [...new Set(credits.map((credit) => credit.profileId))].map((id) => byId(state.profiles, id))
     .filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   const selected = people.some(({ id }) => id === ui.lowDayPerson) ? ui.lowDayPerson : "";
@@ -3903,18 +3924,28 @@ function renderReplacementCard(credit) {
 }
 
 function canOverrideDayOff(profile, date) {
+  if(timeOffUI?.enabled()&&(state.timeOff.grants.some(g=>g.profileId===profile?.id&&g.workedDate===date)||state.timeOff.requests.some(r=>r.profileId===profile?.id&&r.days.some(d=>d.date===date&&d.status==='worked'))))return false;
   return canManageLowDay(profile) && canConfirmWorkedDay(state, profile.id, date)
     && (state.holidaySelectionEnabled || !["vacation", "sick"].includes(scheduleFor(profile.id, date).id));
 }
 
 function protectedDailyShift(profileId, date) {
   const shift = scheduleFor(profileId, date);
-  return ["low_day", "vacation"].includes(shift.id) || isSpecialLeave(shift.id) || shift.confirmedWork
+  return (timeOffUI?.enabled() && (shift.id === "public_holiday" || state.timeOff.grants.some(g=>g.profileId===profileId&&g.workedDate===date)))
+    || ["low_day", "vacation"].includes(shift.id) || isSpecialLeave(shift.id) || shift.confirmedWork
     || (!state.holidayShiftOverridesEnabled && shift.id === "public_holiday"
       && publicHolidayForProfile(state, profileId, date)?.batchId);
 }
 
 function renderWorkedDayAction(profile, date) {
+  if(timeOffUI?.enabled()){
+    const request=state.timeOff.requests.find(r=>r.profileId===profile.id&&r.days.some(d=>d.date===date&&['pending','approved','worked'].includes(d.status)));
+    const grant=state.timeOff.grants.find(g=>g.profileId===profile.id&&g.assignedDate===date);
+    const review=request?`<button type="button" class="ghost wide" data-wf-review="${request.id}">Review time-off request</button>`:'';
+    const work=canOverrideDayOff(profile,date)?`<button type="button" class="ghost wide" data-open-drawer="low-day-work" data-profile-id="${profile.id}" data-date="${date}">Override day off</button>`:'';
+    if(grant)return review+(canManageProfileDepartment(profile)&&!isRolePreviewActive()?`<button type="button" class="ghost wide" data-wf-return-grant="${grant.id}">Return holiday day to balance</button>`:'')+work;
+    if(request&&['vacation','low_day'].includes(scheduleFor(profile.id,date).id))return review+work;
+  }
   if(isSpecialLeave(scheduleFor(profile.id,date).id)) {
     const request=state.specialLeave.requests.find(r=>r.profileId===profile.id&&r.status==='approved'&&r.chargedDates.includes(date));
     return '<p class="hint">Manage this date in Requests → Special Leave. Annual and Sick balances stay separate.</p>'
@@ -3947,7 +3978,8 @@ function lowDayWorkDrawer() {
     <div class="detail-line"><span>Employee</span><strong>${profileName(profile)}</strong></div>
     <div class="detail-line"><span>Worked date</span><strong>${date}</strong></div>
     <div class="detail-line"><span>Reason</span><strong>${escapeHtml(holiday?.name || displayStatusLabel(shift))}</strong></div>
-    <div class="detail-line"><span>Take replacement by</span><strong>${addDays(date, state.lowDayExpiryDays || 30)}</strong></div>
+    <div class="detail-line"><span>Take replacement by</span><strong>${(timeOffUI?.enabled()&&state.timeOff.grants.find(g=>g.profileId===profile.id&&g.assignedDate===date)?.dueDate)||addDays(date, state.lowDayExpiryDays || 30)}</strong></div>
+    ${timeOffUI?.enabled()&&holiday?'<p class="hint">The existing Holiday Day returns to your balance; no extra Low Day is created.</p>':""}
     ${shift.id === "vacation" ? '<p class="hint">Any recorded Annual charge for this day will be returned to its year’s balance.</p>' : ""}
     <fieldset class="worked-shift-picker"><legend>Shift worked</legend>
       <div class="status-choice-grid">
@@ -4287,7 +4319,7 @@ function shiftDrawer() {
   const canEdit = canManageProfileDepartment(profile) && editableDate(ui.drawer.date)
     && !protectedDailyShift(profile.id, ui.drawer.date);
   const workCredit = workedDayCredit(state, profile.id, ui.drawer.date);
-  const canClearWorked = state.holidayEntitlementsEnabled && workCredit && !workCredit.replacementDate
+  const canClearWorked = (timeOffUI?.enabled()&&state.timeOff.grants.some(g=>g.profileId===profile.id&&g.workedDate===ui.drawer.date)&&canManageLowDay(profile)) || state.holidayEntitlementsEnabled && workCredit && !workCredit.replacementDate
     && canManageLowDay(profile) && editableDate(ui.drawer.date);
   const rotation = activeRotation(profile.id, ui.drawer.date);
   const rotationStatus = schedule.rotationStatus;
@@ -4312,7 +4344,7 @@ function shiftDrawer() {
       </div>
       ${pendingVacation ? `
         <button type="button" class="request-context pending" data-open-drawer="request-detail" data-request-id="${pendingVacation.id}">
-          <strong>Pending annual request</strong>
+          <strong>${pendingVacation.timeOff?"Pending time-off request":"Pending annual request"}</strong>
           <span>${pendingVacation.startDate} to ${pendingVacation.endDate}</span>
         </button>
       ` : ""}
@@ -4659,7 +4691,7 @@ function calendarDayDrawer() {
       ${schedule.note ? `<p class="hint">${displayScheduleNote(schedule.note)}</p>` : ""}
       ${pendingVacation ? `
         <button type="button" class="request-context pending" data-open-drawer="request-detail" data-request-id="${pendingVacation.id}">
-          <strong>Pending annual request</strong>
+          <strong>${pendingVacation.timeOff?"Pending time-off request":"Pending annual request"}</strong>
           <span>${pendingVacation.startDate} to ${pendingVacation.endDate}</span>
         </button>
       ` : ""}
@@ -4910,7 +4942,7 @@ function renderBulkShiftRow(profile, date, canEdit) {
       <div class="bulk-status-options">
         ${renderDailyStatusGroups(`status-${profile.id}`, schedule.id, canEdit)}
       </div>
-      ${pendingVacation ? `<button type="button" class="request-context pending compact" data-open-drawer="request-detail" data-request-id="${pendingVacation.id}"><strong>Pending annual</strong><span>${pendingVacation.startDate} to ${pendingVacation.endDate}</span></button>` : ""}
+      ${pendingVacation ? `<button type="button" class="request-context pending compact" data-open-drawer="request-detail" data-request-id="${pendingVacation.id}"><strong>${pendingVacation.timeOff?"Pending time off":"Pending annual"}</strong><span>${pendingVacation.startDate} to ${pendingVacation.endDate}</span></button>` : ""}
       <div class="bulk-row-controls">
         <input name="note-${profile.id}" placeholder="Note" value="${escapeHtml(existingOverride?.note || "")}" ${canEdit ? "" : "disabled"}>
         <label class="clear-toggle ${existingOverride ? "" : "disabled"}">
@@ -6149,12 +6181,18 @@ async function confirmWorkedDay(event) {
   const leadAssignments = input.statusId === "ground" ? assignedLeadDatesForProfile(profile.id, [date]) : [];
   Object.assign(ui.drawer, { workStatus: input.statusId, workNote: input.note });
   await runMutation("low-day-confirm", {
-    pending: "Confirming the worked shift…", success: (dueDate) => `Work confirmed. Take the replacement by ${dueDate}.`,
+    pending: "Confirming the worked shift…", success: (dueDate) => dueDate ? `Work confirmed. Take the replacement by ${dueDate}.` : "Worked shift saved. Holiday entitlement returned.",
     failure: "The worked shift could not be confirmed."
   }, async () => {
+    if(dataStore.mode==='demo'&&timeOffUI?.enabled()&&state.timeOff.grants.some(g=>g.profileId===profile.id&&g.assignedDate===date)){
+      applyDemoTimeOff(state,'work',input,{role:effectiveRole(),profileId:currentProfile()?.id,managedIds:state.profiles.filter(canManageProfileDepartment).map(p=>p.id),today:todayIso});
+      audit('time_off.holiday_worked','profile',profile.id,`Worked ${date}; holiday entitlement returned.`);await saveState();ui.drawer=null;openLeadReplacement(leadAssignments);return null;
+    }
     const result = dataStore.mode === "demo" ? confirmDemoLowDay(state, input) : await dataStore.confirmLowDay(input);
+    if(result.workflowChanged){await reloadState({preserveDepartment:true,background:true});ui.drawer=null;openLeadReplacement(leadAssignments);return result.credit?.dueDate;}
     applyLowDayResult(result);
     applyAnnualBalanceResult(profile, result.refund);
+    if(dataStore.mode==='demo'&&timeOffUI?.enabled())for(const r of state.timeOff.requests.filter(r=>r.profileId===profile.id))for(const d of r.days)if(d.date===date&&d.source==='annual'&&d.status==='approved')d.status='worked';
     if (dataStore.mode === "demo") audit("low_day.earned", "profile", profile.id, `Worked ${date} · use by ${result.credit.dueDate}`);
     await saveState();
     openLeadReplacement(leadAssignments);
@@ -6529,6 +6567,9 @@ async function saveShiftOverride(event) {
 }
 
 async function clearShiftOverride() {
+  const workedGrant=timeOffUI?.enabled()&&state.timeOff.grants.find(g=>g.profileId===ui.drawer?.profileId&&g.workedDate===ui.drawer?.date);
+  if(workedGrant){await timeOffCommandRestore(workedGrant.id);return;}
+
   const profile = byId(state.profiles, ui.drawer.profileId);
   if (!profile || !canManageProfileDepartment(profile) || !editableDate(ui.drawer.date)) return;
   const existing = state.scheduleOverrides.find((entry) => entry.profileId === ui.drawer.profileId && entry.date === ui.drawer.date);
@@ -6565,11 +6606,13 @@ async function clearWorkedDay(event) {
     pending: "Clearing worked shift…", success: "Worked shift and unused credit cleared.", failure: "The worked shift could not be cleared."
   }, async () => {
     const result = dataStore.mode === "demo" ? clearDemoWorkedDay(state, credit) : await dataStore.clearWorkedDay(credit);
+    if(result.workflowChanged){await reloadState({preserveDepartment:true,background:true});ui.drawer=null;openLeadReplacement(leadAssignments);return;}
     state.lowDayCredits = state.lowDayCredits.filter((item) => item.id !== credit.id);
     state.scheduleOverrides = state.scheduleOverrides.filter((item) => item.profileId !== profileId || item.date !== date);
     if (result.override) state.scheduleOverrides.push(result.override);
     applyAnnualBalanceResult(profile, result.refund);
     if (dataStore.mode === "demo") audit("low_day.work_cleared", "profile", profileId, date);
+    if(dataStore.mode==='demo'&&timeOffUI?.enabled())for(const r of state.timeOff.requests.filter(r=>r.profileId===profileId))for(const d of r.days)if(d.date===date&&d.source==='annual'&&d.status==='worked')d.status='approved';
     await saveState();
     openLeadReplacement(leadAssignments);
   });
@@ -7446,4 +7489,36 @@ async function refreshAtAnnualBoundary() {
 setInterval(refreshAtAnnualBoundary, 60_000);
 window.addEventListener("focus", refreshAtAnnualBoundary);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshAtAnnualBoundary(); });
+
+async function timeOffCommandRestore(grantId){
+ await runMutation('holiday-work-restore',{pending:'Restoring holiday…',success:'Holiday restored.',failure:'The holiday could not be restored.'},async()=>{
+  if(dataStore.mode==='demo'){applyDemoTimeOff(state,'restore_work',{grantId},{role:effectiveRole(),profileId:currentProfile()?.id,managedIds:state.profiles.filter(canManageProfileDepartment).map(p=>p.id),today:todayIso});await saveState();}
+  else{await dataStore.timeOffCommand('restore_work',{grantId});await reloadState({preserveDepartment:true,background:true});}
+  ui.drawer=null;render();
+ });
+}
+timeOffUI=createTimeOffUI({
+ schedule:scheduleFor,
+ impact:(p,dates)=>{const people=visibleProfiles().filter(person=>profileDepartmentIds(person).some(id=>profileDepartmentIds(p).includes(id)));const department=byId(state.departments,p.departmentId);return dates.map(date=>{const before=coverageForDate(people,date).available,shift=scheduleFor(p.id,date);return {date,before,after:Math.max(0,before-(shift.kind==='working'&&shift.id!=='ground'?1:0)),target:coverageTargetForDepartment(department),events:scopedEvents(profileDepartmentIds(p),date,date).map(e=>e.title)};});},
+ state:()=>state,ui:()=>ui,profile:currentProfile,userId:()=>currentUser()?.id,today:todayIso,
+ supervisor:()=>isAdmin()||isLead(),admin:isAdmin,readonly:isRolePreviewActive,
+ manage:p=>isAdmin()||canManageProfileDepartment(p),manageDepartment:canManageDepartment,name:profileName,avatar,topbar:renderTopbar,render,notify,
+ async mutate(action,input,done){
+  if(isRolePreviewActive()||isMutationPending())return;
+  const affected=action==='allocate'?input.batches:action==='submit'&&input.direct?[input]:action==='decide'&&input.decision==='approved'?[{profileId:state.timeOff.requests.find(r=>r.id===input.requestId)?.profileId,dates:input.dates||state.timeOff.requests.find(r=>r.id===input.requestId)?.days.filter(d=>d.status==='pending').map(d=>d.date)||[]}]:[];
+  const leads=affected.flatMap(p=>assignedLeadDatesForProfile(p.profileId,p.dates));
+  await runMutation('time-off-'+action,{pending:'Saving time off…',success:'Time off updated.',failure:'The time-off change could not be saved.'},async()=>{
+   let result;
+   if(dataStore.mode==='demo'){
+    const value=applyDemoTimeOff(state,action,input,{role:effectiveRole(),profileId:currentProfile()?.id,managedIds:state.profiles.filter(canManageProfileDepartment).map(p=>p.id),today:todayIso});
+    result=action==='announce'?{holidayId:value}:action==='submit'?{requestId:value}:{};
+    audit('time_off.'+action,'profile',input.profileId||currentProfile()?.id,'Time-off workflow');await saveState();
+   }else{result=await dataStore.timeOffCommand(action,input);if(!await reloadState({preserveDepartment:true,background:true}))throw new Error('Saved successfully, but refresh failed. Reload before making another change.');}
+   if(done)done(result);
+   if(leads.length)openLeadReplacement(leads,ui.drawer);
+   render();
+  });
+ }
+});
+
 boot();

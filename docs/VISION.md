@@ -17,7 +17,8 @@ Build a dark, compact, Supabase-backed workforce scheduler that supports:
 - Daily schedule overrides and exceptions.
 - Annual requests, approval, balance deduction, and schedule impact.
 - Special Leave requests with Admin-managed types and individually agreed dates, independent of Annual and Sick balances.
-- Public holidays, replacement days for confirmed work on a day off, and deadline alerts.
+- Country-eligible holiday entitlements independent of allocated dates, separate Low Days for confirmed work, and deadline alerts.
+- One exact-date request workflow for Annual, Holiday Days, Low Days, planned holiday leave and Special Leave, with calendar selection and scoped supervisor substitutions.
 - Team and organization events visible on the schedule and during Annual review.
 - Personal and employee calendar views.
 - Clear activity history for important operational changes.
@@ -39,7 +40,7 @@ Video Unit contains Video Edit and Motion Graphics; people belong to either team
 
 ### Employee
 
-Reads personal and directly assigned department schedules, rotations, profiles, and hierarchy. Creates personal annual requests and edits only their own name and profile photo.
+Reads personal and directly assigned department schedules, rotations, profiles, and hierarchy. Requests personal Annual, Holiday Days, Low Days, planned holiday leave and Special Leave using dates or their calendar; edits only their own name and profile photo.
 
 ## Product Principles
 

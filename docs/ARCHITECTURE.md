@@ -16,6 +16,7 @@ There is no frontend framework or bundler. A dependency-free Node build copies t
 | `src/supabaseStore.js` | Supabase REST/Auth client and persistence adapter. |
 | `src/annualBalances.mjs` | Cairo year calculation, per-year approval preview, and isolated demo renewal/deductions. |
 | `src/specialLeave.mjs` and `src/specialLeaveView.mjs` | Special Leave type catalog, date previews, isolated local workflow, type settings and request presentation. Production writes use protected RPCs. |
+| `src/timeOff.mjs` and `src/timeOffView.mjs` | Exact-date funding previews, atomic isolated local mutations, shared recipient/request/review/calendar UI, holiday allocation and Days owed. Production uses the private migration 051 ledger and RPCs. |
 | `src/analyticsLogic.mjs` | Saved-schedule resolution using the Scheduler's pure helpers, scoped demo snapshots, aggregation, and safe CSV export. |
 | `src/analyticsView.mjs` | Native SVG Analytics charts, exact-value inspection, accessible data tables, and dashboard layout. |
 | `src/data.js` | Seed/demo state and initial domain data. |
@@ -53,7 +54,7 @@ The application uses view-level render functions rather than routes. Primary vie
 
 - My Profile
 - Scheduler
-- Annual Requests
+- Requests (shared time-off inbox after migration 051)
 - Team, one integrated workspace for department context, hierarchy, and people management
 - Rotations
 - Activity
@@ -280,3 +281,13 @@ Migration 049 interprets existing container-saved Lead ranges through private `r
 Migration 050 changes the private Special Leave date resolver to exclude effective Weekend statuses and reject empty eligible ranges. The request/approval RPCs retain their locks, conflicts and permissions. A guarded migration restores active approved Weekend coverage and marks its original request-day snapshots excluded_weekend; the scoped reader omits those dates while retaining request history. Demo normalization applies the equivalent one-time restoration when prior snapshots are available. Marriage's stable status uses green.
 
 Automatic range copies extend the scoped save RPC with alsoLeadDaysByDepartment. The outer transaction locks all relevant teams/profiles, validates each visible assigned mask, date/pattern and stale snapshot, delegates ordinary edits to the private prior scoped RPC, and writes one copied rotation_ranges row. Private rotation_range_lead_teams rows hold secondary masks and cascade on removal/reset. The read helper projects leadDaysByDepartment only for visible assigned teams; Scheduler, profile and Analytics resolvers use the same per-team mask. The get_rotation_ranges copyLeadTeams capability gates the simplified copy form. See docs/SPECIAL_WEEKENDS_AND_RANGE_COPIES.md.
+
+## Holiday Entitlement and Shared Time Off (migration 051)
+
+The store loads `get_time_off_workflow()` as a capability-gated, role-scoped snapshot. Until that RPC exists, existing Annual/Special/Holiday interfaces remain active. After migration 051, `timeOffView.mjs` owns shared request intake, exact-date selection, decisions, holiday declarations/allocation and Days owed. Supervisors choose self or a managed employee before any new request. Artists select in My Profile; supervisors select in Scheduler. Both preserve ordinary date-range entry.
+
+Six private RLS-enabled tables store dated policies, announcements, person-level grant units, requests, exact funded dates and employee-visible request updates. Authenticated clients use only `get_time_off_workflow` and `time_off_command`; the latter serializes credit operations and locks affected profiles. Partial unique indexes reserve dates and grant/Low Day units. No frontend role choice grants write access.
+
+Approved dates bridge into existing `public_holidays`, Low Days, Annual and Special Leave records, retaining one schedule resolver and existing balance-year/carry/refund logic. Internal child records link to their shared parent and are hidden from duplicate inbox rows. Triggers protect reserved credits, exact approved dates and legacy child APIs. Worked holiday confirmation returns its unit without a new Low Day; restoration refuses a unit already reserved/rebooked. Prior holiday allocations, deadlines, booked shortfall credits and schedule rows are imported without changing Annual balances or stored schedule rows.
+
+Future explicitly planned holiday dates reconcile on announcement. Pending stays pending; approved stays approved with an idempotent refund to the original Annual charge year. Ordinary Annual and completed history are excluded. See `docs/HOLIDAY_TIME_OFF_WORKFLOWS.md` for activation and navigation.

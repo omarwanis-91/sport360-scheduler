@@ -48,6 +48,9 @@ jobs:
       - name: Verify Special Leave weekends and automatic range copies
         run: npm run test:special-weekends-db
 
+      - name: Verify holiday entitlements and shared time-off history
+        run: npm run test:time-off-db
+
       - name: Build production bundle
         run: npm run build
         env:
