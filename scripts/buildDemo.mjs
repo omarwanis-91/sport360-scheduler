@@ -1,0 +1,72 @@
+import {readFile,writeFile,mkdir,cp,rm} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {snapshotState} from '../demo/snapshot.mjs';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const output=path.join(root,'dist-demo');
+if(path.dirname(output)!==root||path.basename(output)!=='dist-demo')throw new Error('Demo output must stay inside the workspace.');
+const args=process.argv.slice(2),input=args[0];
+if(!input||!process.env.SPORT360_DEMO_KEYWORD)throw new Error('Usage: SPORT360_DEMO_KEYWORD=... node scripts/buildDemo.mjs <private read-only export.json> [photos.json]');
+const snapshotFile=JSON.parse((await readFile(path.resolve(input),'utf8')).replace(/^\uFEFF/,''));
+const snapshot=Array.isArray(snapshotFile)?snapshotFile[0].snapshot:snapshotFile;
+if(!snapshot.tables?.employee_profiles?.length)throw new Error('A complete operational snapshot is required.');
+for(const table of ['holiday_window_policies','holiday_announcements','holiday_day_grants','time_off_requests','time_off_days','time_off_events']){
+  if(!Array.isArray(snapshot.tables[table]))throw new Error(`Migration 051 snapshot table is missing: ${table}`);
+}
+const photos=args[1]?JSON.parse(await readFile(path.resolve(args[1]),'utf8')):{};
+const state=snapshotState(snapshot,photos);
+if(!state.currentUserId)throw new Error('Snapshot has no linked Admin.');
+const release=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+const version=`${snapshot.exportedAt.slice(0,10).replaceAll('-','')}-${createHash('sha256').update(JSON.stringify({state,photos})).digest('hex').slice(0,10)}-${release.slice(0,7)}`;
+await rm(output,{force:true,recursive:true});
+for(const dir of ['public/assets','api','server','private','.vercel'])await mkdir(path.join(output,dir),{recursive:true});
+await cp(path.join(root,'src'),path.join(output,'public/assets'),{recursive:true});
+for(const name of ['tutorial.mjs','tutorialLessons.mjs','tutorialScenarios.mjs','tutorialTimeOff.mjs','tutorial.css']){
+  let content=await readFile(path.join(root,'demo',name),'utf8');
+  content=content.replaceAll('manager-tutorial-v3',version);
+  if(name==='tutorial.mjs')content=content.replace('const progressKey = "sport360-manager-tutorial-progress-v1";',`const progressKey = window.__SPORT360_DEMO__.key + ':tutorial-progress-v2';`).replace('const sessionKey = "sport360-manager-tutorial-session-v1";',`const sessionKey = window.__SPORT360_DEMO__.key + ':tutorial-session-v2';`);
+  await writeFile(path.join(output,'public/assets',name),content);
+}
+let main=(await readFile(path.join(root,'src/main.js'),'utf8')).replaceAll('\r\n','\n');
+const patch=(before,after)=>{if(!main.includes(before))throw new Error(`Demo integration needs review: ${before.slice(0,80)}`);main=main.replace(before,after);};
+main=`import {createManagerTutorial} from './tutorial.mjs?v=${version}';\n`+main;
+patch('const storageKey = "sport360-scheduler-state";','const storageKey = window.__SPORT360_DEMO__.key;');
+patch('let dataStore;','let managerTutorial;\nfunction demoAuxKey(name){return `${storageKey}:${managerTutorial?.isActive()?"tutorial:":""}${name}`;}\nlet dataStore;');
+main=main.replaceAll('"sport360-coverage-targets"','demoAuxKey("coverage-targets")').replaceAll('"sport360-rotation-presets"','demoAuxKey("rotation-presets")');
+main=main.replace('`sport360-rotation-drafts:${state.currentUserId}`','`${demoAuxKey("rotation-drafts")}:${state.currentUserId}`');
+patch('${navButton("rotations", "Rotations", icons.rotations)}','${navButton("rotations", "Rotations", icons.rotations)}\n${navButton("tutorial", "Tutorial", icons.scheduler)}');
+patch('else if (ui.activeView === "settings") content = renderSettings();','else if (ui.activeView === "tutorial") content = managerTutorial.renderPage();\n  else if (ui.activeView === "settings") content = renderSettings();');
+patch('${renderRolePreviewBanner()}','${renderRolePreviewBanner()}\n${managerTutorial?.renderBanner() || ""}\n${managerTutorial?.isActive()?"":`<div class="demo-workspace-note"><div><strong>Independent demo</strong> <span>Snapshot ${window.__SPORT360_DEMO__.exportedAt.slice(0,10)} · saved in this browser</span></div><button class="ghost" id="demo-backup">Download my testing copy</button></div>`}');
+patch('    bindEvents();\n    timeOffUI?.afterRender();\n    focusAppShell();','    bindEvents();\n    timeOffUI?.afterRender();\n    managerTutorial?.afterRender();\n    document.querySelector("#demo-backup")?.addEventListener("click",()=>window.dispatchEvent(new Event("sport360-demo-backup")));\n    document.querySelector("#demo-signout")?.addEventListener("click",()=>window.dispatchEvent(new Event("sport360-demo-signout")));\n    focusAppShell();');
+patch('state.users.map((user) => `<option','state.users.filter(user=>window.__SPORT360_DEMO__.method==="keyword"||user.id===state.currentUserId).map((user) => `<option');
+patch('<button class="ghost wide" id="reset-demo">Reset demo data</button>','<button class="ghost wide" id="demo-signout">Leave demo / switch account</button>');
+patch('return stored ? JSON.parse(stored) : structuredClone(seedState);','return stored ? JSON.parse(stored) : structuredClone(window.__SPORT360_DEMO__.state);');
+if(!/boot\(\);\s*$/.test(main))throw new Error('Demo boot integration needs review.');
+main=main.replace(/boot\(\);\s*$/,await readFile(path.join(root,'demo/bridge.js.txt'),'utf8'));
+await writeFile(path.join(output,'public/assets/main.js'),main);
+// Keep practice recovery hooks demo-only; production's shared request UI is unchanged.
+let requestView=await readFile(path.join(root,'src/timeOffView.mjs'),'utf8');
+const viewHook='return {enabled,renderRequests,renderDrawer,renderProfile,owed,settings,pickerBar,afterRender};';
+if(!requestView.includes(viewHook))throw new Error('Demo request practice integration needs review.');
+const defaults={draft:null,stage:'',picker:false,filter:'pending',personFilter:'',reviewId:'',substitute:false,holidayId:'',allocation:{},gridDates:[],owner:'',pickerBefore:[]};
+const fields=Object.keys(defaults).join(',');
+requestView=requestView.replace(viewHook,`return {enabled,renderRequests,renderDrawer,renderProfile,owed,settings,pickerBar,afterRender,snapshot:()=>structuredClone({${fields}}),restore:saved=>{({${fields}}=structuredClone(saved||${JSON.stringify(defaults)}));},reset:()=>{({${fields}}=${JSON.stringify(defaults)});}};`);
+await writeFile(path.join(output,'public/assets/timeOffView.mjs'),requestView);
+let store=await readFile(path.join(root,'src/supabaseStore.js'),'utf8');
+store=store.replace('const storageKey = "sport360-scheduler-state";','const storageKey = window.__SPORT360_DEMO__.key;').replace('structuredClone(seedState)','structuredClone(window.__SPORT360_DEMO__.state)');
+store=store.replace('      state.publicHolidays ||= [];','      for(const profile of state.profiles)if(profile.photoRef?.startsWith("demo-photo:"))profile.photo=window.__SPORT360_DEMO_PHOTOS__?.[profile.id] || "";\n      state.publicHolidays ||= [];');
+await writeFile(path.join(output,'public/assets/supabaseStore.js'),store);
+for(const [from,to]of [['login.html','index.html'],['login.mjs','demo-login.mjs'],['demo.css','demo.css']])await writeFile(path.join(output,'public',to),(await readFile(path.join(root,'demo',from),'utf8')).replaceAll('DEMO_VERSION',version));
+await cp(path.join(root,'demo/portraits.mjs'),path.join(output,'public/demo-portraits.mjs'));
+await cp(path.join(root,'demo/api.cjs'),path.join(output,'api/demo-access.js'));
+await cp(path.join(root,'demo/access.cjs'),path.join(output,'server/access.cjs'));
+const env=Object.fromEntries((await readFile(path.join(root,'.env.local'),'utf8')).split(/\r?\n/).filter(l=>/^[A-Z0-9_]+=/.test(l)).map(l=>{const i=l.indexOf('=');return [l.slice(0,i),l.slice(i+1).replace(/^["']|["']$/g,'')];}));
+await writeFile(path.join(output,'private/access.json'),JSON.stringify({keywordHash:createHash('sha256').update(process.env.SPORT360_DEMO_KEYWORD).digest('hex'),supabaseUrl:env.SPORT360_SUPABASE_URL,anonKey:env.SPORT360_SUPABASE_ANON_KEY}));
+await writeFile(path.join(output,'private/snapshot.json'),JSON.stringify({version,exportedAt:snapshot.exportedAt,state,portraits:photos}));
+await writeFile(path.join(output,'package.json'),JSON.stringify({private:true,engines:{node:'22.x'}}));
+await writeFile(path.join(output,'vercel.json'),JSON.stringify({framework:null,buildCommand:'',outputDirectory:'public',functions:{'api/demo-access.js':{includeFiles:'{private,server}/**',maxDuration:30}},headers:[{source:'/api/(.*)',headers:[{key:'Cache-Control',value:'private, no-store'}]}]},null,2));
+// Hard binding prevents this generated deployment from inheriting the live project's root link.
+await writeFile(path.join(output,'.vercel/project.json'),JSON.stringify({projectId:'prj_rivLcHSUq92WFKij3g8tgjeIcL7U',orgId:'team_ZUKa3u5lV6h2jyB86F1dQfyo',projectName:'sport360-scheduler-manager-demo'}));
+console.log(JSON.stringify({output,version,exportedAt:snapshot.exportedAt,people:state.profiles.length,rotations:state.rotationVersions.length,ranges:state.rotationRanges.length,annualRequests:state.vacationRequests.length,specialRequests:state.specialLeave.requests.length,overrides:state.scheduleOverrides.length}));

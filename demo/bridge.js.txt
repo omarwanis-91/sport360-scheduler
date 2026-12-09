@@ -1,0 +1,33 @@
+const tutorialDefaultUi = structuredClone(ui);
+function tutorialUiSnapshot() {
+  const saved=structuredClone(ui);
+  saved.timeOffState=timeOffUI?.snapshot();
+  saved.analytics={...saved.analytics,key:'',status:'idle',snapshot:null,days:null,model:null,error:''};
+  saved.mutation={key:'',status:'idle',message:''};saved.rotationPreview=null;
+  return saved;
+}
+managerTutorial=createManagerTutorial({
+  today:todayIso,icons,state:()=>state,ui:()=>ui,busy:isMutationPending,snapshotUi:tutorialUiSnapshot,render,
+  navigate(view,values={}){ui.drawer=null;Object.assign(ui,values,{activeView:view});render();},
+  beginPractice(){
+    const original={state:structuredClone(state),ui:tutorialUiSnapshot(),store:dataStore,coverage:structuredClone(coverageTargets),presets:structuredClone(rotationPresets)};
+    dataStore={...dataStore,async load(){return structuredClone(state);},async persist(){managerTutorial.persist();}};
+    return original;
+  },
+  replacePractice(next,context){
+    timeOffUI?.reset();state=next;for(const profile of state.profiles)profile.title=derivedProfileTitle(state,profile);
+    const token=ui.analytics.token+1;
+    Object.assign(ui,structuredClone(tutorialDefaultUi),{loading:false,activeView:'scheduler',selectedDepartmentId:context.teamId,peopleDepartmentId:context.teamId,startDate:context.date,calendarMonth:context.date.slice(0,7),rotationLeadEffectiveStart:context.date,rotationDraftsOwner:state.currentUserId});
+    ui.analytics.month=context.date.slice(0,7);ui.analytics.token=token;
+    coverageTargets={};rotationPresets=[];noticeQueue.length=0;
+  },
+  restorePractice(next,savedUi){
+    state=next;timeOffUI?.restore(savedUi.timeOffState);Object.assign(ui,structuredClone(tutorialDefaultUi),savedUi,{loading:false});
+    ui.rotationDraftsOwner=state.currentUserId;ui.analytics.token++;noticeQueue.length=0;
+  },
+  async endPractice(original,view){
+    dataStore=original.store;state=await dataStore.load();Object.assign(ui,original.ui,{activeView:view,drawer:null,loading:false});
+    timeOffUI?.restore(original.ui.timeOffState);ui.analytics.token++;coverageTargets=original.coverage;rotationPresets=original.presets;noticeQueue.length=0;
+  }
+});
+boot();

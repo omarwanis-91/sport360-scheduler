@@ -20,3 +20,6 @@ data.sql
 migration_history_schema.sql
 migration_history_data.sql
 .vercel
+dist-demo/
+demo-private/
+work/
