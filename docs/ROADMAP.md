@@ -4,6 +4,10 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+The holiday entitlement/shared request redesign is implemented for review on 2026-12-09. Migration 051 and all five audit 041 checks gate release to the original site. Verify equal country-scoped entitlement, skip/later allocation, Holiday → Low Days → Annual funding, exact-date calendar picking, supervisor self/employee intake, substitutions, late replacement requests, planned holiday conversion/refunds and legacy booking restoration. See `docs/HOLIDAY_TIME_OFF_WORKFLOWS.md`. No production data is changed by local verification.
+
+Migration 050 and all five audit 040 checks were confirmed before PR #62 merged.
+
 The Special Leave weekend and automatic range-copy follow-up requires migration 050 and all five audit 040 checks. Marriage uses green, approved Special Leave preserves rotational weekends, and range copies preserve each team's Lead masks without a selector. See `docs/SPECIAL_WEEKENDS_AND_RANGE_COPIES.md`.
 
 Migration 049 and all five audit 039 checks were confirmed before PR #61 merged on 2026-12-01. Combined rotation edits route to real teams and existing container Lead history remains preserved.

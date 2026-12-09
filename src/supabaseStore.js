@@ -157,6 +157,7 @@ function createLocalStore() {
 function createRemoteStore(client) {
   return {
     mode: "supabase",
+    async timeOffCommand(action,input) { return this.client.rpc("time_off_command",{p_action:action,p_input:input}); },
     async getAnalytics({year,departmentId,directOnly}) {
       return client.rpc("get_schedule_analytics",{p_year:year,p_department_id:departmentId||null,p_direct_only:Boolean(directOnly)});
     },
@@ -893,6 +894,9 @@ async function loadRemoteState(client, session) {
   const schedulerTools = lowDaysEnabled ? await readSchedulerTools(client) : {};
   const specialLeave = await readSpecialLeave(client);
   const rotationRangeState=await readRotationRanges(client);
+  const timeOff=await readTimeOff(client);
+  const specialParents=new Map((timeOff.requests||[]).flatMap(r=>r.days.filter(d=>d.specialRequestId).map(d=>[d.specialRequestId,r.id])));
+  for(const request of specialLeave.requests||[])request.timeOffRequestId=specialParents.get(request.id)||null;
   if(currentRole?.role === "lead" && currentProfile?.seniorityLevel === "manager") {
     const permissions=await client.rpc("get_profile_structure_permissions");
     mappedProfiles.forEach(profile=>{const entry=(permissions||[]).find(row=>row.profile_id===profile.id);profile.structurePermissions={teams:entry?.can_edit_teams===true,position:entry?.can_edit_position===true};});
@@ -913,7 +917,7 @@ async function loadRemoteState(client, session) {
     lowDaysEnabled,
     ...calendar,
     ...schedulerTools,
-    specialLeave,
+    specialLeave,timeOff,
     rotationRanges:rotationRangeState.ranges,rotationRangesEnabled:rotationRangeState.enabled,
     rotationTeamScopesEnabled:rotationRangeState.teamScopes===true,inheritedLeadRotations:rotationRangeState.inheritedLeads||[],
     rotationCopyTeamsEnabled:rotationRangeState.copyLeadTeams===true,
@@ -1075,7 +1079,7 @@ function fromDbOverride(row) {
 function fromDbLowDayCredit(row) {
   return { id: row.id, profileId: row.profile_id, workedDate: row.worked_date, dueDate: row.due_date,
     workedStatusId: row.worked_status_id, reason: row.reason, replacementDate: row.replacement_date,
-    holidayBatchId: row.holiday_batch_id, holidayName: row.holiday_name };
+    holidayGrantId:row.holiday_grant_id,holidayBatchId: row.holiday_batch_id, holidayName: row.holiday_name };
 }
 
 function fromDbLowDayCalendar(calendar, admin) {
@@ -1135,7 +1139,7 @@ function fromDbSpecialResult(result) {
 
 function fromDbLowDayResult(result) {
   const balance = result.refund?.balance;
-  return { credit: result.credit ? fromDbLowDayCredit(result.credit) : null, previousDate: result.previousDate,
+  return { workflowChanged:result.timeOffWorkflow===true,credit: result.credit ? fromDbLowDayCredit(result.credit) : null, previousDate: result.previousDate,
     refund: balance ? { request: fromDbVacationRequest(result.refund.request),
       balance: { profileId: balance.profile_id, year: balance.balance_year, allowance: balance.allowance_days,
         remaining: balance.remaining_days, carried:balance.carried_days || 0, source: balance.source } } : null,
@@ -1182,7 +1186,7 @@ function fromDbVacationRequest(row) {
     startDate: row.start_date,
     endDate: row.end_date,
     reason: row.reason || "",
-    status: row.status,
+    status: row.status,timeOffRequestId:row.time_off_request_id || null,
     requestedAt: row.requested_at,
     decidedBy: row.decided_by,
     decidedAt: row.decided_at,
@@ -1237,4 +1241,9 @@ function fromDbAudit(row) {
     detail: row.detail?.message || "",
     createdAt: row.created_at
   };
+}
+
+async function readTimeOff(client){
+ try{return await client.rpc('get_time_off_workflow');}
+ catch(error){if(/schema cache|could not find the function/i.test(error.message))return {enabled:false};throw error;}
 }

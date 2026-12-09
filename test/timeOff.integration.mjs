@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import { existsSync,readFileSync } from 'node:fs';
+import { dirname,join,delimiter } from 'node:path';
+import { pathToFileURL } from 'node:url';
+process.on('uncaughtException',error=>{console.error(error.stack,error.where||'');process.exit(1);});
+const runtime=process.env.PATH.split(delimiter).map(bin=>join(dirname(bin),'@electric-sql/pglite')).find(root=>existsSync(join(root,'package.json')));
+if(!runtime)throw new Error('Run npm run test:time-off-db.');
+const {PGlite}=await import(pathToFileURL(join(runtime,'dist/index.js')).href),db=new PGlite();
+const file=p=>readFileSync(new URL(p,import.meta.url),'utf8').replaceAll("now() at time zone 'Africa/Cairo'","timestamp '2026-11-30 12:00:00'"),id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
+const admin=id(1),manager=id(2),lead=id(3),artist=id(4),employeeManager=id(5),hybridManager=id(6);
+const unit=id(10),edit=id(11),motion=id(12),outside=id(13);
+const pa=id(21),pm=id(22),pl=id(23),pe=id(24),pem=id(25),phm=id(26),unassigned=id(27),hybrid=id(28),outsider=id(29);
+await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;
+ create table auth.users(id uuid primary key,email text);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid',true),'')::uuid $$;
+ grant usage on schema auth to authenticated,anon;
+ insert into auth.users values('${admin}','admin@test'),('${manager}','manager@test'),('${lead}','lead@test'),('${artist}','artist@test'),('${employeeManager}','employee-manager@test'),('${hybridManager}','hybrid-manager@test');
+ set app.uid='${admin}';`);
+await db.exec(file('../supabase/migrations/001_initial_scheduler_schema.sql').replace('create extension if not exists "pgcrypto";',''));
+await db.exec(`alter table public.employee_profiles add column seniority_level text default 'artist',add column is_department_lead boolean default true;alter table public.employee_profiles alter column department_id drop not null;
+ alter table public.departments add column parent_department_id uuid;
+ create table public.employee_profile_departments(profile_id uuid references public.employee_profiles(id) on delete cascade,department_id uuid references public.departments(id),created_at timestamptz default now(),primary key(profile_id,department_id));
+ alter table public.employee_profile_departments enable row level security;
+ create function public.current_profile_id() returns uuid language sql stable security definer set search_path=public as $$ select id from public.employee_profiles where user_id=auth.uid() $$;
+ create function public.is_claimed_user() returns boolean language sql stable security definer set search_path=public as $$ select public.current_profile_id() is not null $$;
+ create function public.apply_vacation_overrides(uuid,date,date,uuid) returns void language plpgsql as $$ begin return; end $$;
+ insert into public.departments(id,name,parent_department_id) values('${unit}','Video Unit',null),('${edit}','Video Edit','${unit}'),('${motion}','Motion Graphics','${unit}'),('${outside}','Other',null);
+ insert into public.user_roles(user_id,role) values('${admin}','admin'),('${manager}','lead'),('${lead}','lead'),('${artist}','employee'),('${employeeManager}','employee'),('${hybridManager}','lead');
+ insert into public.employee_profiles(id,user_id,department_id,employee_code,email,full_name,title,seniority_level,yearly_vacation_days,remaining_vacation_days) values
+ ('${pa}','${admin}','${edit}','A','admin@test','Admin','Manual Admin','manager',15,5),
+ ('${pm}','${manager}','${edit}','M','manager@test','Manager','Manual Manager','manager',15,5),
+ ('${pl}','${lead}','${edit}','L','lead@test','Lead','Manual Lead','lead',21,9),
+ ('${pe}','${artist}','${edit}','E','artist@test','Artist','Manual Artist','artist',21,8),
+ ('${pem}','${employeeManager}','${edit}','EM','employee-manager@test','Employee Manager','Manual Manager','manager',21,7),
+ ('${phm}','${hybridManager}','${edit}','HM','hybrid-manager@test','Hybrid Manager','Manual Manager','manager',21,6),
+ ('${unassigned}',null,null,'U','unassigned@test','Unassigned','Pending assignment','artist',21,4),
+ ('${hybrid}',null,'${edit}','H','hybrid@test','Hybrid','Manual Hybrid','artist',21,3),
+ ('${outsider}',null,'${outside}','O','outsider@test','Outside','Manual Outside','artist',21,2);
+ insert into public.employee_profile_departments(profile_id,department_id) values('${phm}','${motion}'),('${hybrid}','${motion}'),('${pe}','${unit}');
+ insert into public.rotation_versions(profile_id,effective_start,pattern) values('${pe}','2026-11-01',array_fill('morning'::text,array[7]));
+ insert into public.schedule_overrides(profile_id,shift_date,status_id) values('${pe}','2026-11-03','sick');
+ insert into public.vacation_requests(profile_id,start_date,end_date,status) values('${pe}','2026-11-10','2026-11-11','pending');`);
+const boundaries=file('../supabase/migrations/027_strict_role_department_boundaries.sql');
+await db.exec(boundaries.split('drop policy if exists "claimed users can read departments"')[0]);
+await db.exec(boundaries.match(/create(?: or replace)? function public.update_own_profile\(\s*p_profile_id uuid,\s*p_full_name text,\s*p_photo_url text\s*\)[\s\S]+?\$\$;/)[0]);
+await db.exec(file('../supabase/migrations/023_simplify_profile_hierarchy.sql').match(/create or replace function public.save_admin_profile\([\s\S]+?\$\$;/)[0]);
+await db.exec(file('../supabase/migrations/033_annual_year_rollover.sql').replace(/-- BEGIN CRON INSTALL[\s\S]*?-- END CRON INSTALL/,''));
+await db.exec(`grant usage on schema public to authenticated;grant select,insert,update,delete on all tables in schema public to authenticated;
+ drop policy "profiles visible to authenticated" on public.employee_profiles;
+ create policy "role scoped profiles read" on public.employee_profiles for select to authenticated using(public.current_user_can_read_profile(id));
+ create policy "role scoped profile departments read" on public.employee_profile_departments for select to authenticated using(public.current_user_can_access_department(department_id) and public.current_user_can_read_profile(profile_id));
+ create policy "admins manage profile departments" on public.employee_profile_departments for all to authenticated using(public.current_role()='admin') with check(public.current_role()='admin');`);
+
+await db.exec(file('../supabase/migrations/035_team_profile_structure.sql'));
+await db.exec(`create table public.department_lead_rotation_versions(id uuid primary key default gen_random_uuid(), department_id uuid, effective_start date, pattern jsonb);`);
+for (const name of ['034_department_analytics','036_low_days_and_public_holidays','037_schedule_events_and_manager_preview','038_scheduler_holiday_selections','039_public_holiday_shift_overrides','040_holiday_entitlement_and_low_day_expiry','042_profile_schedule_placement']) {
+ await db.exec(file(`../supabase/migrations/${name}.sql`));
+}
+const rows=async(q,p=[])=>(await db.query(q,p)).rows;
+for(const name of ['043_country_holidays_and_annual_carry','044_low_day_calendar_backdating','045_scheduler_placement_visibility'])await db.exec(file(`../supabase/migrations/${name}.sql`));
+await db.exec("alter table public.department_lead_rotation_versions add column created_by uuid,add column created_at timestamptz default now(),add constraint lead_date_unique unique(department_id,effective_start);");
+for(const name of ['029_direct_rotation_patterns','030_explicit_rotation_leads_and_reset','031_staged_rotation_changes','032_rotation_future_version_review'])await db.exec(file(`../supabase/migrations/${name}.sql`));
+await db.exec(`create or replace function public.profile_belongs_to_department(p uuid,d uuid) returns boolean language sql stable security definer set search_path=public as $$ with recursive scope as(select id from public.departments where id=d union all select c.id from public.departments c join scope parent on c.parent_department_id=parent.id) select public.profile_team_ids(p)&&array(select id from scope) $$;`);
+await db.exec(file('../supabase/migrations/048_bounded_rotation_ranges.sql'));
+await db.exec(file('../supabase/migrations/049_rotation_team_scopes.sql'));
+await db.exec(file('../supabase/migrations/046_special_leave.sql'));
+await db.exec(file('../supabase/migrations/047_flexible_special_leave_types.sql'));
+const login=async(who)=>{await db.exec('reset role');await rows("select set_config('app.uid',$1,false)",[who]);await db.exec('set role authenticated');};
+await db.exec(file('../supabase/migrations/050_special_leave_weekends_and_range_copies.sql'));
+await db.exec(`update public.employee_profiles set based_in=case when id='${outsider}' then 'UAE' else 'EGY' end;
+ insert into public.rotation_versions(profile_id,effective_start,pattern) select id,'2026-12-01',array['morning','morning','morning','morning','morning','weekend','weekend'] from public.employee_profiles;
+ insert into public.public_holidays(holiday_date,name,department_ids,day_off,batch_id,selected_profiles,eligible_countries) values('2026-11-20','Legacy Eid','{}',true,'${id(90)}',array['${pe}']::uuid[],array['EGY']);
+ insert into public.holiday_entitlements(batch_id,days,profile_ids,expiry_days,eligible_countries) values('${id(90)}',2,array['${pe}']::uuid[],30,array['EGY']);
+ insert into public.low_day_credits(id,profile_id,worked_date,worked_status_id,reason,holiday_batch_id,holiday_name,holiday_credit_number,expiry_days,replacement_date) values('${id(91)}','${pe}','2026-11-20',null,'holiday_shortfall','${id(90)}','Legacy Eid',1,30,'2026-12-02');
+ insert into public.schedule_overrides(profile_id,shift_date,status_id,note) values('${pe}','2026-12-02','low_day','Legacy booking');
+ insert into public.public_holidays(id,holiday_date,name,department_ids,day_off) values('${id(92)}','2026-11-30','Legacy national day',array['${edit}']::uuid[],true);`);
+const original=(await rows('select to_jsonb(o) row from public.schedule_overrides o order by id')).map(r=>r.row);
+const balances=()=>rows('select profile_id,balance_year,remaining_days,carried_days from public.annual_balance_years order by profile_id,balance_year');
+const opening=await balances();
+await db.exec(file('../supabase/migrations/051_holiday_entitlements_and_time_off.sql'));
+assert.deepEqual(await balances(),opening);
+assert.deepEqual((await rows('select to_jsonb(o) row from public.schedule_overrides o order by id')).map(r=>r.row),original);
+assert.equal((await rows('select * from public.holiday_day_grants where holiday_id=$1',[id(90)])).length,2);
+assert.ok((await rows('select holiday_grant_id from public.low_day_credits where id=$1',[id(91)]))[0].holiday_grant_id);
+const inspect=async(q,p=[])=>{await db.exec('reset role');try{return await rows(q,p);}finally{await db.exec('set role authenticated');}};
+const command=async(action,input)=>(await rows('select public.time_off_command($1,$2) r',[action,JSON.stringify(input)]))[0].r;
+const workflow=async()=>(await rows('select public.get_time_off_workflow() r'))[0].r;
+const request=async(profile,dates,intent='annual',extra={})=>command('submit',{profileId:profile,dates,intent,chargeYear:2026,...extra});
+await login(artist);
+await assert.rejects(()=>rows('select * from public.holiday_day_grants'),/permission denied/);
+await assert.rejects(()=>command('policy',{days:40,effectiveFrom:'2027-01-01'}),/Only Admin/);
+await assert.rejects(()=>request(outsider,['2027-01-04']),/access denied/i);
+const planned=(await request(pe,['2027-01-04'],'planned_holiday')).requestId;
+const pending=(await request(pe,['2027-01-05'],'planned_holiday')).requestId;
+await assert.rejects(()=>request(pe,['2027-01-04']),/available working/);
+await assert.rejects(()=>request(pe,['2027-01-09']),/available working/);
+await assert.rejects(()=>command('decide',{requestId:planned,decision:'approved'}),/access denied/i);
+await login(manager);const beforeApprove=await balances();
+await command('decide',{requestId:planned,decision:'approved'});
+let flow=await workflow();assert.equal(flow.requests.find(r=>r.id===planned).days[0].source,'annual');
+await db.exec('reset role');assert.equal((await balances()).find(b=>b.profile_id===pe).remaining_days,beforeApprove.find(b=>b.profile_id===pe).remaining_days-1);
+await login(admin);
+const announced=(await command('announce',{name:'January Eid',countries:['EGY'],dates:['2027-01-04','2027-01-05']})).holidayId;
+flow=await workflow();assert.equal(flow.grants.filter(g=>g.profileId===pe&&g.holidayId===announced).length,2);
+assert.equal(flow.grants.filter(g=>g.profileId===hybrid&&g.holidayId===announced).length,2);
+assert.equal(flow.grants.filter(g=>g.profileId===outsider&&g.holidayId===announced).length,0);
+assert.equal(flow.requests.find(r=>r.id===planned).status,'approved');assert.equal(flow.requests.find(r=>r.id===planned).days[0].source,'holiday');
+assert.equal(flow.requests.find(r=>r.id===pending).status,'pending');assert.equal(flow.requests.find(r=>r.id===pending).days[0].source,'holiday');
+await db.exec('reset role');assert.deepEqual((await balances()).filter(b=>beforeApprove.some(old=>old.profile_id===b.profile_id)),beforeApprove);
+await login(manager);await command('decide',{requestId:pending,decision:'rejected'});
+// A late date is a holiday exception, never silently changed to Annual.
+const late=(await request(pe,['2027-03-01'],'holiday',{holidayId:announced})).requestId;
+assert.equal((await workflow()).requests.find(r=>r.id===late).days[0].source,'late_holiday');
+await command('decide',{requestId:late,decision:'approved'});
+// Scoped substitute assignment preserves the employee's original dates.
+const low=(await request(pe,['2027-03-02'])).requestId;
+await command('decide',{requestId:low,decision:'approved',dates:['2027-03-03']});
+flow=await workflow();assert.deepEqual(flow.requests.find(r=>r.id===low).originalDates,['2027-03-02']);assert.deepEqual(flow.requests.find(r=>r.id===low).days.map(d=>d.date),['2027-03-03']);
+// Cross-team decisions cannot access another profile, and failed multi-person allocation is atomic.
+await assert.rejects(()=>request(outsider,['2027-03-04']),/access denied/i);
+const beforeFailure=await workflow();
+await assert.rejects(()=>command('allocate',{batches:[{profileId:pe,intent:'annual',dates:['2027-03-04'],chargeYear:2026},{profileId:outsider,intent:'annual',dates:['2027-03-05'],chargeYear:2026}]}),/access denied/i);
+assert.deepEqual(await workflow(),beforeFailure);
+// End-to-end source cascade uses two Holiday units, one valid Low Day and a pending Annual excess.
+await login(admin);
+await rows("insert into public.schedule_overrides(profile_id,shift_date,status_id) values($1,$2,'weekend')",[pe,'2026-11-29']);
+await rows("select public.confirm_low_day_work($1,$2,'morning','Worked weekend')",[pe,'2026-11-29']);
+const splitHoliday=(await command('announce',{name:'Two official weekend days',countries:['EGY'],dates:['2026-12-05','2026-12-06']})).holidayId;
+const split=(await request(pe,['2026-12-07','2026-12-08','2026-12-09','2026-12-10'],'holiday',{holidayId:splitHoliday,direct:true})).requestId;
+flow=await workflow();const splitDays=flow.requests.find(r=>r.id===split).days;
+assert.deepEqual(splitDays.map(d=>d.source),['holiday','holiday','low_day','annual']);assert.deepEqual(splitDays.map(d=>d.status),['approved','approved','approved','pending']);
+await command('cancel',{requestId:split});
+await rows('select public.clear_low_day_work($1,$2)',[pe,'2026-11-29']);
+assert.equal((await workflow()).requests.find(r=>r.id===split).days[2].creditId,splitDays[2].creditId);
+// Imported bookings stay intact on install, and can be returned without duplicating entitlement.
+await login(admin);
+flow=await workflow();
+const imported=flow.grants.find(g=>g.legacyCreditId===id(91));
+await assert.rejects(()=>rows('select public.book_low_day($1,null)',[id(91)]),/holiday booking|Holiday Days/);
+await command('return_grant',{grantId:imported.id});
+assert.equal((await inspect('select replacement_date from public.low_day_credits where id=$1',[id(91)]))[0].replacement_date,null);
+assert.equal((await rows('select count(*) n from public.schedule_overrides where profile_id=$1 and shift_date=$2',[pe,'2026-12-02']))[0].n,0);
+assert.equal((await workflow()).grants.find(g=>g.id===imported.id).dueDate,imported.dueDate);
+// Old organization-wide entries migrate without changing the calendar; first edit scopes its saved roster.
+const legacyWide=(await workflow()).grants.find(g=>g.holidayId===id(92)&&g.profileId===pe);
+assert.ok(legacyWide);await command('return_grant',{grantId:legacyWide.id});
+assert.equal((await inspect('select count(*) n from public.public_holidays h where holiday_date=$1 and public.holiday_applies(h,$2)',['2026-11-30',pe]))[0].n,0);
+// Working an assigned holiday returns that same unit and does not award an extra Low Day.
+const workedHoliday=(await command('announce',{name:'Worked holiday',countries:['EGY'],dates:['2026-11-30']})).holidayId;
+const workRequest=(await request(pe,['2026-11-30'],'holiday',{holidayId:workedHoliday,direct:true})).requestId;
+let workedGrant=(await workflow()).grants.find(g=>g.holidayId===workedHoliday&&g.profileId===pe);
+const creditCount=(await inspect('select count(*) n from public.low_day_credits'))[0].n;
+await assert.rejects(()=>rows("insert into public.schedule_overrides(profile_id,shift_date,status_id) values($1,$2,'night')",[pe,'2026-11-30']),/holiday booking/);
+let workResult=(await rows("select public.confirm_low_day_work($1,$2,'morning','Confirmed work') r",[pe,'2026-11-30']))[0].r;
+await assert.rejects(()=>rows("select public.confirm_low_day_work($1,$2,'night','Again')",[pe,'2026-11-30']),/already confirmed/);
+assert.equal(workResult.timeOffWorkflow,true);assert.equal(workResult.credit,undefined);
+assert.equal((await inspect('select count(*) n from public.low_day_credits'))[0].n,creditCount);
+flow=await workflow();assert.equal(flow.requests.find(r=>r.id===workRequest).days[0].status,'worked');assert.equal(flow.grants.find(g=>g.id===workedGrant.id).assignedDate,null);
+await assert.rejects(()=>request(pe,['2026-11-30']),/available working/);
+await command('restore_work',{grantId:workedGrant.id});
+assert.equal((await workflow()).requests.find(r=>r.id===workRequest).days[0].status,'approved');
+// Cancel and rebook exact Holiday/Annual/Special days through their parent; old child APIs cannot bypass it.
+await command('cancel',{requestId:planned});
+const special=(await request(pe,['2027-04-05'],'special',{specialTypeId:'marriage'})).requestId;
+await command('decide',{requestId:special,decision:'approved'});
+flow=await workflow();const child=flow.requests.find(r=>r.id===special).days[0].specialRequestId;
+await assert.rejects(()=>rows("select public.decide_special_leave_request($1,'cancelled')",[child]),/time-off request/);
+await command('cancel',{requestId:special});
+const annual=(await request(pe,['2027-04-06'])).requestId;
+const preBalance=(await balances()).find(b=>b.profile_id===pe&&b.balance_year===2026).remaining_days;
+await command('decide',{requestId:annual,decision:'approved'});await command('cancel',{requestId:annual});
+assert.equal((await balances()).find(b=>b.profile_id===pe&&b.balance_year===2026).remaining_days,preBalance);
+// Reservations cannot be bypassed through old pending APIs, duplicate submissions or raw credit booking.
+const reserved=(await request(pe,['2027-04-07'])).requestId;
+await assert.rejects(()=>rows("insert into public.vacation_requests(profile_id,start_date,end_date,charge_year) values($1,$2,$2,2026)",[pe,'2027-04-07']),/active time-off/);
+await command('cancel',{requestId:reserved});
+const currentDue=(await workflow()).grants.find(g=>g.holidayId===announced).dueDate;
+await command('policy',{effectiveFrom:'2027-02-01',days:10});
+assert.equal((await workflow()).grants.find(g=>g.holidayId===announced).dueDate,currentDue);
+const policyHoliday=(await command('announce',{name:'New policy holiday',countries:['EGY'],dates:['2027-02-02']})).holidayId;
+assert.equal((await workflow()).announcements.find(h=>h.id===policyHoliday).dueDate,'2027-02-12');
+await db.exec('reset role');
+const audit=await rows(file('../supabase/audit/041_holiday_entitlements_and_time_off_audit.sql'));
+assert.equal(audit.length,5);assert.deepEqual(audit.filter(r=>!r.passed),[]);
+console.log('Time-off scope, reservations, country grants, legacy preservation, exact dates, cascade, conversion/refund, late/substitute approval, cancellation and worked-holiday restoration passed.');
+await db.close();

@@ -668,3 +668,15 @@ Special Leave keeps the person's scheduled weekends within the requested date ra
 **Status:** Accepted; simplifies D-083's copy dialog
 
 Also apply to range copies the displayed person pattern and each actual team's weekly Lead mask automatically. It has no Lead team selector. Combined views include all assigned teams within scope; leaf views preserve unrelated teams. Keep explicit team selection only when editing actual weekly Lead responsibilities. Store one range with linked secondary team masks so editing/removal, date bounds and stale guards remain coherent and atomic.
+
+
+## D-086 - Holiday Entitlements and Shared Exact-Date Requests
+
+**Date:** 2026-12-09
+**Status:** Accepted; supersedes holiday-shortfall generation for newly declared holidays
+
+Admin declares official dates and eligible countries. Every eligible person receives the full number of dates, including when their rotation has weekends; hybrid memberships never multiply entitlement. Allocation is a separate, skippable calendar operation. Unallocated Holiday Days and worked-day Low Days share Team Alerts → Days owed but remain separate sources. Grant eligibility and deadlines are snapshots. The replacement policy defaults to 30 calendar days after the last official date and has an effective start; the first official date selects the policy. Later policy changes do not rewrite existing deadlines.
+
+Selections use Holiday Days, then valid Low Days, then pending Annual for excess dates. A holiday replacement after its deadline is a supervisor-approved holiday exception, not Annual. Reserve exact dates and credit units pending a decision. Supervisors can approve, reject or assign the same number of substitute dates directly, retaining original dates and recording an employee-visible update. All new request types start by asking supervisors whether they request for themselves or a managed employee. Artists select their own dates or click My Profile; supervisors can select in Scheduler. Weekends and unavailable dates are disabled. Existing taken bookings stay protected; eligible historical replacement recording remains available.
+
+Planned holiday leave explicitly tells employees it uses Annual while awaiting an announcement. Only eligible matching future tagged dates convert. Pending dates retain their pending state; approved dates retain approval and refund their original Annual charge year exactly once. Ordinary Annual and completed leave do not silently change. Special Leave retains removable catalog types and isolation from Annual/Sick. Working an allocated holiday releases its entitlement and never also awards a Low Day. All write authorization remains server-side.

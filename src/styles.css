@@ -9386,3 +9386,36 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 .rotation-range-people .checkbox-row { display:flex; align-items:center; gap:10px; margin:0; }
 .rotation-range-people input { width:16px; height:16px; accent-color:var(--red); flex:none; margin:0; }
 :is(.rotation-versions,.rotation-range-versions) > div { flex-wrap:wrap; gap:8px; }
+/* Shared time-off selection, entitlement cards and review calendar. */
+.time-off-controls{display:flex;align-items:end;flex-wrap:wrap;gap:10px}
+.time-off-controls label{display:grid;gap:6px;min-width:150px}
+.time-off-controls button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:34px}
+.time-off-breakdown{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.time-off-source{border:1px solid #ffffff20;border-radius:7px;padding:5px 9px;font-size:12px;color:#d0c7d0}
+.time-off-source.holiday{color:#a4d1b0;border-color:#7edc9840;background:#7edc9810}
+.time-off-source.late_holiday{color:#e1c0a0;border-color:#cfa46b55}
+.time-off-source.annual{color:#b0d0b8}.time-off-intent{border-left:2px solid #af4865;padding:10px 13px;background:#af486510;font-size:13px;line-height:1.6}
+.time-off-date-chips,.time-off-policy-list{display:flex;gap:8px;flex-wrap:wrap}.time-off-policy-list{margin-top:14px;font-size:12px;color:#bbb2be}
+.time-off-grid-scroll{max-height:58vh;overflow:auto;border:1px solid #ffffff17;border-radius:12px}
+.time-off-grid{border-collapse:separate;border-spacing:5px;width:100%;font-size:12px}
+.time-off-grid th{min-width:125px;padding:8px;text-align:left;background:#161417;vertical-align:middle}
+.time-off-grid thead th{position:sticky;top:0;z-index:2}.time-off-grid th:first-child{min-width:220px;max-width:260px;position:sticky;left:0;z-index:3}
+.time-off-grid thead th:first-child{z-index:4}.time-off-grid th button{display:block;font-size:11px;margin-top:6px}
+.time-off-cell{width:100%;min-width:120px;min-height:58px;display:flex;flex-direction:column;align-items:start;justify-content:center;gap:4px;padding:10px;border:1px solid #ffffff1b;border-left-width:3px;border-radius:9px;background:#ffffff04;color:#e1dbe3;text-align:left}
+.time-off-cell small{font-size:11px;color:#a79eab}.time-off-cell.morning{border-left-color:#d3b45a;background:#d3b45a12}.time-off-cell.night{border-left-color:#a897d1;background:#a897d112}.time-off-cell.midday{border-left-color:#cc9569}.time-off-cell.ground{border-left-color:#6aafa4}.time-off-cell.lead{border-left-color:#cf6485}
+.time-off-cell.weekend,.time-off-cell.vacation,.time-off-cell.public_holiday,.time-off-cell.sick{background:repeating-linear-gradient(135deg,#ffffff03 0px,#ffffff03 12px,#ffffff0a 12px,#ffffff0a 13px);opacity:.42}
+.time-off-cell:disabled{cursor:default}.time-off-cell:not(:disabled):hover{border-color:#b84a69;background:#b84a6918;box-shadow:0 0 14px #b84a6917}
+.time-off-cell.selected,.time-off-picked{outline:2px solid #d35e7d;outline-offset:-2px;background-color:#b133512b!important}
+.time-off-picker-bar{position:sticky;top:8px;z-index:30;display:flex;gap:18px;align-items:center;justify-content:space-between;padding:14px 18px;background:#21151ff5;border:1px solid #a6425c;border-radius:12px;margin-bottom:14px;box-shadow:0 8px 24px #0008}
+.time-off-picker-bar>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.time-off-picker-bar strong{font-size:13px}
+.time-off-pickable{opacity:1!important;cursor:pointer!important}.time-off-pickable:hover{box-shadow:0 0 16px #ba3d5d40!important;outline:1px solid #ce5474}
+.time-off-unpickable{opacity:.25!important;pointer-events:none!important}.time-off-owed h3{margin-top:20px}
+.time-off-owed .replacement-card{display:flex;flex-direction:column;align-items:start;gap:9px;padding:15px}.time-off-owed small{color:#a89faa}.time-off-owed .section-heading label{font-size:12px;display:flex;align-items:center;gap:8px}
+@media(max-width:700px){.time-off-picker-bar{flex-wrap:wrap}.time-off-grid th:first-child{min-width:160px}}
+
+.drawer.time-off-modal{z-index:50;background:linear-gradient(135deg,#21181c,#111114 70%);backdrop-filter:blur(18px)}
+.time-off-grid th>small{display:block;font-size:11px;font-weight:400;color:var(--muted);margin-top:6px}
+.time-off-impact{display:flex;flex-wrap:wrap;gap:8px;font-size:12px}.time-off-impact>span{display:grid;gap:4px;padding:9px;border:1px solid var(--line);border-radius:8px}.time-off-impact .low-coverage{border-color:#a65c6570;color:#e1aab0}.time-off-impact small{color:var(--muted)}
+.time-off-cell:focus-visible{outline:2px solid #d35e7d;outline-offset:2px}
+
+.time-off-date-chips{max-height:150px;overflow:auto}.time-off-date-chips button{font-size:12px;padding:5px 8px}
