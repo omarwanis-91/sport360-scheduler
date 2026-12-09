@@ -10,8 +10,8 @@
     "backup:manual": "node scripts/freePlanBackup.js",
     "backup:verify": "node scripts/verifyFreePlanBackup.js",
     "phase4:local": "node scripts/phase4LocalVerify.js",
-    "check": "node --check scripts/localServer.js && node --check scripts/runtimeConfig.js && node --check scripts/smokeServer.js && node --check scripts/freePlanBackup.js && node --check scripts/verifyFreePlanBackup.js && node --check scripts/phase4LocalVerify.js && node --check playwright.live.config.mjs && node --check live/phase4-role-boundaries.spec.mjs && node --check src/config.js && node --check src/data.js && node --check src/supabaseStore.js && node --check src/countries.mjs && node --check src/annualBalances.mjs && node --check src/scheduleLogic.mjs && node --check src/analyticsLogic.mjs && node --check src/analyticsView.mjs && node --check src/profileStructure.mjs && node --check src/lowDays.mjs && node --check src/main.js && node --check src/specialLeave.mjs && node --check src/specialLeaveView.mjs && node --check src/timeOff.mjs && node --check src/timeOffView.mjs",
-    "test": "node --test test/scheduleLogic.test.mjs test/annualBalances.test.mjs test/analyticsLogic.test.mjs test/profileStructure.test.mjs test/specialLeave.test.mjs test/rotationRanges.test.mjs test/timeOff.test.mjs",
+    "check": "node --check scripts/localServer.js && node --check scripts/runtimeConfig.js && node --check scripts/smokeServer.js && node --check scripts/freePlanBackup.js && node --check scripts/verifyFreePlanBackup.js && node --check scripts/phase4LocalVerify.js && node --check playwright.live.config.mjs && node --check live/phase4-role-boundaries.spec.mjs && node --check src/config.js && node --check src/data.js && node --check src/supabaseStore.js && node --check src/countries.mjs && node --check src/annualBalances.mjs && node --check src/scheduleLogic.mjs && node --check src/analyticsLogic.mjs && node --check src/analyticsView.mjs && node --check src/profileStructure.mjs && node --check src/lowDays.mjs && node --check src/main.js && node --check src/specialLeave.mjs && node --check src/specialLeaveView.mjs && node --check src/timeOff.mjs && node --check src/timeOffView.mjs && node --check scripts/buildDemo.mjs && node --check scripts/demoServer.cjs && node --check demo/access.cjs && node --check demo/api.cjs && node --check demo/login.mjs && node --check demo/snapshot.mjs && node --check demo/portraits.mjs && node --check demo/tutorial.mjs && node --check demo/tutorialLessons.mjs && node --check demo/tutorialScenarios.mjs && node --check demo/tutorialTimeOff.mjs",
+    "test": "node --test test/scheduleLogic.test.mjs test/annualBalances.test.mjs test/analyticsLogic.test.mjs test/profileStructure.test.mjs test/specialLeave.test.mjs test/rotationRanges.test.mjs test/timeOff.test.mjs test/demoAccess.test.cjs test/demoSnapshot.test.mjs",
     "test:structure-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/teamStructure.integration.mjs",
     "test:analytics-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/analytics.integration.mjs",
     "test:annual-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/annualRollover.integration.mjs",
@@ -21,7 +21,9 @@
     "test:special-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/specialLeave.integration.mjs",
     "test:time-off-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/timeOff.integration.mjs",
     "test:special-weekends-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/specialWeekendsAndCopies.integration.mjs",
-    "test:rotation-ranges-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/rotationRanges.integration.mjs"
+    "test:rotation-ranges-db": "npm exec --yes --package=@electric-sql/pglite@0.5.15 -- node test/rotationRanges.integration.mjs",
+    "build:demo": "node scripts/buildDemo.mjs",
+    "test:demo": "playwright test --config=playwright.demo.config.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1"

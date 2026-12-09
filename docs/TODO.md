@@ -4,7 +4,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
-- [ ] Activate shared holiday/time-off workflow: review the PR, apply migration 051, pass all five audit 041 checks, then merge. Follow `docs/HOLIDAY_TIME_OFF_WORKFLOWS.md` to test Admin, scoped supervisor and artist intake/picking, allocation overflow, late/substitute decisions, planned holiday refunds and preserved legacy bookings. Original site only; demo refresh is separate.
+- [x] User confirmed migration 051 and all five audit 041 checks before PR #64 merged.
+- [ ] Verify the refreshed independent manager demo and shared Requests tutorial using `docs/MANAGER_DEMO.md`. Follow `docs/HOLIDAY_TIME_OFF_WORKFLOWS.md` for production role checks and preserved legacy bookings.
 - [x] User confirmed migration 050 and all five audit 040 checks before PR #62 merged.
 
 - [ ] Apply migration 050 and pass audit 040 before releasing green Marriage Leave, preserved Special Leave weekends and automatic per-team range copies. Verify Requests, Scheduler, My Profile, cancellation/restoration, hybrid copies and unchanged Annual/Sick balances using `docs/SPECIAL_WEEKENDS_AND_RANGE_COPIES.md`.

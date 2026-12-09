@@ -4,7 +4,9 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
-The holiday entitlement/shared request redesign is implemented for review on 2026-12-09. Migration 051 and all five audit 041 checks gate release to the original site. Verify equal country-scoped entitlement, skip/later allocation, Holiday → Low Days → Annual funding, exact-date calendar picking, supervisor self/employee intake, substitutions, late replacement requests, planned holiday conversion/refunds and legacy booking restoration. See `docs/HOLIDAY_TIME_OFF_WORKFLOWS.md`. No production data is changed by local verification.
+The holiday entitlement/shared request redesign shipped in PR #64 after the user confirmed migration 051 and all five audit 041 checks. Verify equal country-scoped entitlement, skip/later allocation, Holiday → Low Days → Annual funding, exact-date calendar picking, supervisor self/employee intake, substitutions, late replacement requests, planned holiday conversion/refunds and legacy booking restoration. See `docs/HOLIDAY_TIME_OFF_WORKFLOWS.md`.
+
+The manager demo refresh uses the latest merged production source and a read-only operational snapshot from 2026-12-09. The separate demo project keeps per-browser, per-identity histories and isolated guided practice. See `docs/MANAGER_DEMO.md`; the operational snapshot and copied portraits remain private build inputs.
 
 Migration 050 and all five audit 040 checks were confirmed before PR #62 merged.
 
