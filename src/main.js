@@ -5296,7 +5296,7 @@ function closeDrawerWithMotion() {
     if (ui.drawer !== closingDrawer) return;
     ui.pendingPhotoFile = null;
     ui.pendingPhotoDataUrl = "";
-    if (closingDrawer?.replacement) openLeadReplacement(closingDrawer.remaining, closingDrawer.returnDrawer);
+    if (closingDrawer?.replacement) ui.drawer = closingDrawer.returnDrawer || null;
     else ui.drawer = null;
     render();
     if (closingDrawer?.type === "profile") {
