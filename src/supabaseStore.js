@@ -33,6 +33,7 @@ function createLocalStore() {
     async load() {
       const stored = localStorage.getItem(storageKey);
       const state = normalizeDemoProfileStructure(syncDemoAnnualBalances(stored ? JSON.parse(stored) : structuredClone(seedState)));
+      state.staffing ||= {enabled:true,rules:[]};
       state.publicHolidays ||= [];
       state.lowDayCredits ||= [];
       state.lowDaysEnabled = true;
@@ -351,6 +352,7 @@ function createRemoteStore(client) {
       });
       return fromDbLowDayCalendar(calendar, true);
     },
+    async saveStaffingRules(departmentId,rules){return client.rpc("save_department_shift_staffing",{p_department:departmentId,p_rules:rules});},
     async saveLowDayExpiry(days) {
       return await client.rpc("save_low_day_expiry", { p_days: days });
     },
@@ -895,6 +897,7 @@ async function loadRemoteState(client, session) {
   const specialLeave = await readSpecialLeave(client);
   const rotationRangeState=await readRotationRanges(client);
   const timeOff=await readTimeOff(client);
+  const staffing=await readStaffing(client);
   const specialParents=new Map((timeOff.requests||[]).flatMap(r=>r.days.filter(d=>d.specialRequestId).map(d=>[d.specialRequestId,r.id])));
   for(const request of specialLeave.requests||[])request.timeOffRequestId=specialParents.get(request.id)||null;
   if(currentRole?.role === "lead" && currentProfile?.seniorityLevel === "manager") {
@@ -917,7 +920,7 @@ async function loadRemoteState(client, session) {
     lowDaysEnabled,
     ...calendar,
     ...schedulerTools,
-    specialLeave,timeOff,
+    specialLeave,timeOff,staffing,
     rotationRanges:rotationRangeState.ranges,rotationRangesEnabled:rotationRangeState.enabled,
     rotationTeamScopesEnabled:rotationRangeState.teamScopes===true,inheritedLeadRotations:rotationRangeState.inheritedLeads||[],
     rotationCopyTeamsEnabled:rotationRangeState.copyLeadTeams===true,
@@ -1246,4 +1249,9 @@ function fromDbAudit(row) {
 async function readTimeOff(client){
  try{return await client.rpc('get_time_off_workflow');}
  catch(error){if(/schema cache|could not find the function/i.test(error.message))return {enabled:false};throw error;}
+}
+
+async function readStaffing(client){
+ try{return await client.rpc('get_department_shift_staffing');}
+ catch(error){if(/schema cache|could not find the function/i.test(error.message))return {enabled:false,rules:[]};throw error;}
 }

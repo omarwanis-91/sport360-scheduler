@@ -8,7 +8,8 @@ The demo is https://sport360-scheduler-manager-demo.vercel.app. It is a separate
 - **Insert the keyword:** opens the copied Admin. The keyword is readable while typing and is supplied privately when building, never committed.
 - Each browser, identity and snapshot version has separate local state. Two managers can use the same link and keyword on their own browsers without sharing changes. Signing into another browser or device does not transfer history.
 - There is no automatic two-week reset or expiry. Normal browser storage retains history; clearing site data, private browsing and storage eviction can remove it. Use **Download my testing copy** to keep a JSON backup.
-- An update starts a fresh latest baseline and retains existing copies under **Earlier testing copies** on the entry page. The original November pilot key is never deleted or overwritten.
+- A data refresh starts a fresh latest baseline and retains existing copies under **Earlier testing copies** on the entry page. The original November pilot key is never deleted or overwritten.
+- Code-only updates with the same snapshot date retain the active browser's saved work and portrait cache. Only an explicit data refresh starts a new baseline. From December 14, apply fixes to both original and demo until the user says "Stop applying to demo".
 
 ## Refresh and deployment
 
@@ -25,6 +26,8 @@ The API performs only an Auth password grant when requested. Every operational w
 Open **Tutorial** in the demo sidebar. Chapters progress from orientation and daily scheduling through the shared Requests inbox, Special Leave, rotations, team structure, Low Days, Holiday Days, events, Analytics and Role Preview, with optional Admin setup practice. Select the desired team before starting.
 
 Request lessons cover supervisor self/employee intake, artist profile picking, schedule picking, chosen Annual year, approval/rejection/cancellation, direct substitutes, negative balances and lead replacement. Holiday lessons cover country eligibility, equal entitlement, skipped allocation, Days owed, Holiday → Low Days → Annual overflow, late replacement decisions, returned allocations, working an assigned holiday and pending/approved planned-holiday conversion. Dated holiday replacement policy lessons retain existing grant deadlines. These examples are created only in the isolated practice copy.
+
+December 14 adds department selection in allocation and practice lessons for Admin shift thresholds, projected request staffing warnings and department/date-filtered Team alerts. The guide distinguishes Warning below X from Danger at Y or fewer, including zero, and keeps these advisory settings separate for each department.
 
 Lessons highlight real app controls and wait for their result. Input steps include **Skip step**, which applies the example action in the practice copy. Result-dependent steps keep the surrounding UI visible; focused explanatory steps can dim unrelated content. **Back**, **Pause**, **Resume**, **Chapters** and **Exit practice** retain the existing recovery behavior. Practice uses its own state, drafts, presets and progress; leaving restores the normal testing copy. Admin lessons clearly identify their temporary practice role.
 

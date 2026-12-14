@@ -182,4 +182,28 @@ await db.exec('reset role');
 const audit=await rows(file('../supabase/audit/041_holiday_entitlements_and_time_off_audit.sql'));
 assert.equal(audit.length,5);assert.deepEqual(audit.filter(r=>!r.passed),[]);
 console.log('Time-off scope, reservations, country grants, legacy preservation, exact dates, cascade, conversion/refund, late/substitute approval, cancellation and worked-holiday restoration passed.');
+// Department shift thresholds are advisory, private and independent of the time-off ledger.
+await db.exec(file('../supabase/migrations/052_department_shift_staffing.sql'));
+const savedBalances=await balances(),savedOverrides=await rows('select to_jsonb(o) row from public.schedule_overrides o order by id');
+const saveStaff=(team,rules)=>rows('select public.save_department_shift_staffing($1,$2::jsonb) result',[team,JSON.stringify(rules)]);
+const readStaff=async()=> (await rows('select public.get_department_shift_staffing() result'))[0].result;
+await login(admin);
+await saveStaff(edit,[{statusId:'morning',warningBelow:3,dangerAtOrBelow:1}]);
+await saveStaff(motion,[{statusId:'night',warningBelow:2,dangerAtOrBelow:0}]);
+assert.equal((await readStaff()).rules.length,2);
+await assert.rejects(()=>saveStaff(edit,[{statusId:'morning',warningBelow:2,dangerAtOrBelow:2}]),/check constraint/);
+assert.equal((await readStaff()).rules.find(r=>r.departmentId===edit).warningBelow,3);
+await assert.rejects(()=>saveStaff(unit,[]),/container/);
+await assert.rejects(()=>saveStaff(edit,[{statusId:'night',warningBelow:2},{statusId:'night',warningBelow:3}]),/once/);
+for(const who of [manager,lead,artist,employeeManager]){
+ await login(who);assert.deepEqual((await readStaff()).rules.map(r=>r.departmentId),[edit]);
+ await assert.rejects(()=>saveStaff(edit,[]),/Only Admin/);
+ await assert.rejects(()=>rows('select * from public.department_shift_staffing'),/permission denied/);
+}
+await login(hybridManager);assert.equal((await readStaff()).rules.length,2);
+await login(id(999));await assert.rejects(()=>readStaff(),/Profile access/);
+await db.exec('reset role;set role anon');await assert.rejects(()=>readStaff(),/permission denied/);
+await db.exec('reset role');assert.deepEqual(await balances(),savedBalances);assert.deepEqual(await rows('select to_jsonb(o) row from public.schedule_overrides o order by id'),savedOverrides);
+const staffingAudit=await rows(file('../supabase/audit/042_department_shift_staffing_audit.sql'));assert.equal(staffingAudit.length,5);assert.deepEqual(staffingAudit.filter(r=>!r.passed),[]);
+console.log('Staffing threshold scope, Admin-only writes, zero/inclusive danger, atomic validation, private tables, audit and unchanged schedules/balances passed.');
 await db.close();

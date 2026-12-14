@@ -4,6 +4,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Release department holiday selection and shift staffing alerts: apply migration 052, pass all five audit 042 checks, review/merge the matching PR and verify both original and demo using `docs/DEPARTMENT_STAFFING.md`. Continue applying fixes to both until the user says "Stop applying to demo".
+
 - [x] User confirmed migration 051 and all five audit 041 checks before PR #64 merged.
 - [ ] Verify the refreshed independent manager demo and shared Requests tutorial using `docs/MANAGER_DEMO.md`. Follow `docs/HOLIDAY_TIME_OFF_WORKFLOWS.md` for production role checks and preserved legacy bookings.
 - [x] User confirmed migration 050 and all five audit 040 checks before PR #62 merged.

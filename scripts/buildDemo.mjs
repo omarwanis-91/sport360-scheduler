@@ -58,7 +58,7 @@ let store=await readFile(path.join(root,'src/supabaseStore.js'),'utf8');
 store=store.replace('const storageKey = "sport360-scheduler-state";','const storageKey = window.__SPORT360_DEMO__.key;').replace('structuredClone(seedState)','structuredClone(window.__SPORT360_DEMO__.state)');
 store=store.replace('      state.publicHolidays ||= [];','      for(const profile of state.profiles)if(profile.photoRef?.startsWith("demo-photo:"))profile.photo=window.__SPORT360_DEMO_PHOTOS__?.[profile.id] || "";\n      state.publicHolidays ||= [];');
 await writeFile(path.join(output,'public/assets/supabaseStore.js'),store);
-for(const [from,to]of [['login.html','index.html'],['login.mjs','demo-login.mjs'],['demo.css','demo.css']])await writeFile(path.join(output,'public',to),(await readFile(path.join(root,'demo',from),'utf8')).replaceAll('DEMO_VERSION',version));
+for(const [from,to]of [['login.html','index.html'],['login.mjs','demo-login.mjs'],['demo.css','demo.css']])await writeFile(path.join(output,'public',to),(await readFile(path.join(root,'demo',from),'utf8')).replaceAll('DEMO_VERSION',version).replaceAll('DEMO_EXPORTED_AT',snapshot.exportedAt));
 await cp(path.join(root,'demo/portraits.mjs'),path.join(output,'public/demo-portraits.mjs'));
 await cp(path.join(root,'demo/api.cjs'),path.join(output,'api/demo-access.js'));
 await cp(path.join(root,'demo/access.cjs'),path.join(output,'server/access.cjs'));

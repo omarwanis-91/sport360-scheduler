@@ -1,5 +1,5 @@
 import {applyDemoTimeOff,initializeTimeOff,timeOffEligible} from './timeOff.mjs';
-import {addDays} from './scheduleLogic.mjs';
+import {addDays,scheduleFor} from './scheduleLogic.mjs';
 
 // Fixtures are created only after the tutorial has forked its practice state.
 export function prepareTimeOffPractice(state,c){
@@ -32,7 +32,15 @@ export function prepareTimeOffPractice(state,c){
     state.scheduleOverrides.push({id:'practice-worked',profileId:c.employeeId,date:workedDate,statusId:'night',note:'Practice worked shift'});
     if(historical){let date=addDays(workedDate,1);while(date<=addDays(workedDate,30)&&!timeOffEligible(state,c.employeeId,date))date=addDays(date,1);c.historicalDate=date;}
   };
-  if(['request-approve','request-reject','request-substitute','request-lead','event-review'].includes(id))seedRequest('annual',id==='request-lead'?[c.date]:[c.date,c.nextDate]);
+  if(['request-approve','request-reject','request-substitute','request-lead','event-review','request-staffing-review'].includes(id))seedRequest('annual',id==='request-lead'?[c.date]:[c.date,c.nextDate]);
+  state.staffing||={enabled:true,rules:[]};
+  if(['request-staffing-review','team-staffing','admin-staffing'].includes(id)){
+    state.staffing.rules=state.staffing.rules.filter(r=>r.departmentId!==c.teamId);
+    if(id!=='admin-staffing'){
+      const count=state.profiles.filter(p=>p.departmentIds.includes(c.teamId)&&scheduleFor(state,p.id,c.date).id==='morning').length;
+      state.staffing.rules.push({departmentId:c.teamId,statusId:'morning',warningBelow:count+1,dangerAtOrBelow:Math.max(0,count-1)});
+    }
+  }
   if(id==='request-lead'){
     state.timeOff.requests[0].profileId=c.actorId;
     state.timeOff.requests[0].days=state.timeOff.requests[0].days.map(d=>({...d}));
@@ -121,6 +129,8 @@ export function updateTimeOffChapters(chapters,c,b){
       click(`.month-day[data-profile-id="${c.employeeId}"][data-date="${c.date}"]`,'Pick your working date','Dim weekends and unavailable dates cannot be chosen.'),click('[data-wf-use-dates]','Return with the selection','Use the selected working date.',()=>q('[data-wf-remove-date]')),submit()]),
     lesson('request-approve','Review and approve a request','Compare team staffing and events before deciding.','requests',[
       filter('pending'),open(),read('.time-off-impact','Inspect staffing and events','Compare working people before and after, targets where configured and events on the requested dates.'),read('.time-off-grid','Inspect team shifts','Check the surrounding team’s actual shifts.'),approve(),read('.drawer-stack','Check the saved decision','Only the requested working dates become leave. Annual deductions use the selected balance year.')]),
+    lesson('request-staffing-review','Check department shift staffing','See a projected Danger warning before deciding.','requests',[
+      filter('pending'),open(),read('.staffing-alert.danger','Inspect the affected department and shift','Each row names the department, shift and weekday, with saved → projected staff. A hybrid can affect both actual teams. Danger includes the configured number or fewer; these alerts advise and do not block approval.'),read('.time-off-grid','Compare the actual team schedule','Daily Lead stays counted in their underlying working shift. Unrelated departments do not enter this review.'),approve()]),
     lesson('request-reject','Reject a pending request','Release its date and credit reservations.','requests',[
       filter('pending'),open(),click('[data-wf-decision="rejected"]','Reject pending dates','Rejection does not create leave or charge Annual.',()=>request()?.status==='rejected'),close(),filter('rejected'),read('.list-panel','Retain the decision','The rejected record remains visible in history.')]),
     lesson('request-substitute','Assign alternative dates directly','Preserve the employee’s original dates without a separate acceptance step.','requests',[
@@ -160,7 +170,7 @@ export function updateTimeOffChapters(chapters,c,b){
   ]};
   const holiday={id:'holidays',level:'Holiday entitlement and coverage',title:'Allocate and request Holiday Days',description:'Entitlement is separate from assignments, Low Days and Annual fallback.',lessons:[
     lesson('holiday-allocate','Allocate Holiday → Low Days → Annual','Use two holiday units, one Low Day and a pending Annual excess.','team',[
-      alerts(),click(`[data-wf-use-holiday="${c.holidayId}"][data-profile-id="${c.employeeId}"]`,'Assign / review days','A prepared Admin declaration gave this employee two Holiday Days.',()=>!!q('[data-wf-save-allocation]')),
+      alerts(),click(`[data-wf-use-holiday="${c.holidayId}"][data-profile-id="${c.employeeId}"]`,'Assign / review days','A prepared Admin declaration gave this employee two Holiday Days.',()=>!!q('[data-wf-save-allocation]')),read('#wf-allocation-department','Allocate by department','Select day affects only the displayed team. Switching departments keeps selections; a shared person’s same date is saved once.'),
       fill('#wf-grid-start',c.date,'Show the first allocation date'),fill('#wf-grid-end',c.fourth,'Extend the allocation calendar'),click('[data-wf-grid-range]','Show dates','This changes the calendar being viewed, not the official holiday dates.'),
       ...[c.date,c.nextDate,c.end,c.fourth].map((date,i)=>click(`[data-wf-cell="${date}"][data-profile-id="${c.employeeId}"]`,`Select working date ${i+1}`,'Watch the source summary change as entitlement is used.')),
       read('.drawer .time-off-breakdown','Check the split','Two Holiday Days, one Low Day and one Annual date are selected. Invalid or reserved dates cannot be selected.'),
@@ -183,6 +193,8 @@ export function updateTimeOffChapters(chapters,c,b){
   const admin=chapters.find(x=>x.id==='admin-reference');
   admin.lessons=admin.lessons.filter(l=>!['admin-holiday','admin-expiry'].includes(l.id));
   admin.lessons.push(
+    lesson('admin-staffing','Set department shift thresholds','Configure optional Warning and Danger levels independently for each department.','settings',[
+      click('#settings-schedule-tab','Open Schedule settings','Shift staffing alerts are system settings managed by Admin.'),select('#staffing-settings-department',c.teamId,'Choose the department'),fill('#staffing-settings-form [name="morning-warning"]','3','Warn below three'),fill('#staffing-settings-form [name="morning-danger"]','1','Danger at one or fewer'),click('#staffing-settings-form button','Save department thresholds','Blank inputs disable that severity; zero is a valid Danger threshold.',()=>s().staffing.rules.some(r=>r.departmentId===c.teamId&&r.statusId==='morning'&&r.warningBelow===3&&r.dangerAtOrBelow===1)),read('.staffing-settings','Keep other teams independent','Two Morning staff warn, one or zero are Danger, and three are clear. On Ground, Night and Mid-day have separate rules.')]),
     lesson('admin-holiday-create','Declare a country-eligible holiday','Grant equal entitlement, then skip allocation for later.','scheduler',[
       ...holidays(),read('.time-off-grid','Allocate working shifts separately','Weekends do not consume entitlement. Each eligible person received two units once, even if a hybrid.'),skipAllocation(),nav('team','Open Days owed'),alerts(),read('.time-off-owed','Find the unused Holiday Days','Managers can return here later to allocate or employees can request their days.')]),
     lesson('admin-holiday-policy','Set a dated holiday replacement policy','Keep existing deadlines while changing future entitlement.','settings',[
@@ -191,5 +203,8 @@ export function updateTimeOffChapters(chapters,c,b){
     ...['pending','approved'].map(status=>lesson(`admin-holiday-planned-${status}`,`Convert ${status} planned holiday leave`,'Match future country-eligible dates and preserve the decision state.','requests',[
       filter(status),open(),read('.drawer-stack','Inspect Annual fallback','This prepared request explicitly anticipated an announcement.'),close(),nav('scheduler','Declare the matching holiday'),...holidays(),skipAllocation(),nav('requests','Inspect conversion'),filter(status),open(),read('.drawer-stack','Check Holiday funding','The request keeps its prior pending/approved state. An approved Annual charge returns to its original year exactly once; ordinary Annual and completed history are excluded.')]))
   );
+  chapters.find(x=>x.id==='team').lessons.push(lesson('team-staffing','Find saved department staffing alerts','Use an explicit date range in Team Alerts.','team',[
+    alerts(),fill('#staffing-alert-range [name="from"]',c.date,'Choose the first staffing date'),fill('#staffing-alert-range [name="through"]',c.nextDate,'Choose the last staffing date'),click('#staffing-alert-range button','Show department alerts','The range can cover up to 366 days.'),read('.staffing-team-panel','Read the saved schedule warnings','Each department has its own thresholds. Counts include approved leave; pending requests are previewed when reviewed. The initial range is the next 30 days.')
+  ]));
   return chapters;
 }

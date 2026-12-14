@@ -1,3 +1,5 @@
+import {staffingShifts,validateStaffingRules,staffingCoverage} from "./staffing.mjs";
+import {renderStaffingWarnings,renderStaffingSettings} from "./staffingView.mjs";
 import {applyDemoTimeOff} from "./timeOff.mjs";
 import {createTimeOffUI} from "./timeOffView.mjs";
 import { countries, countryEligible, countryFlag, countryLabel } from "./countries.mjs";
@@ -162,6 +164,7 @@ const ui = {
   rolePreviewDraftDepartmentId: "",
   settingsTab: "schedule",
   lowDayExpiryDraft: null,
+  staffingDepartmentId: "", staffingDraft: null, staffingFrom: todayIso, staffingThrough: addDays(todayIso,29),
   mutation: { key: "", status: "idle", message: "" }
 };
 
@@ -2174,7 +2177,8 @@ function specialLeaveDetailDrawer() {
       }).join("")}`;
     }).join("")}</details>`;
   }
-  return renderSpecialDetail({state,request,profile,canDecide:request.status==="pending"&&managed,
+  const staffingDates=request.status==="pending"?specialLeavePreview(state,profile,request,{recorded:true}).dates||[]:request.chargedDates||[];
+  return staffingWarnings(staffingDates,request.status==="pending"?staffingDates.map(date=>({profileId:profile.id,date})):[],[profile.id])+renderSpecialDetail({state,request,profile,canDecide:request.status==="pending"&&managed,
     canCancel:!isRolePreviewActive()&&(request.status==="pending"||request.status==="approved"&&managed),pending:isMutationPending(),renderName:profileName,avatar})+coverage;
 }
 
@@ -3401,6 +3405,7 @@ function renderSettings() {
     </div>
     ${activeTab === "preview" ? renderRolePreviewSettings(admin) : activeTab === "special" && admin ? renderSpecialSettings(state.specialLeave,isMutationPending(),ui.specialTypeDraft) : `
       <div class="settings-panels" id="settings-schedule-panel" role="tabpanel" aria-labelledby="settings-schedule-tab">
+        ${renderStaffingSettings(state,staffingDepartments(),ui.staffingDepartmentId,isMutationPending(),ui.staffingDraft)}
         ${timeOffUI?.enabled()?timeOffUI.settings():""}
         ${state.holidayEntitlementsEnabled ? `<section class="list-panel calendar-workflow-panel" aria-labelledby="low-day-settings-title">
           <h2 id="low-day-settings-title">Low Days</h2>
@@ -3875,8 +3880,20 @@ function negativeAnnualBalances(profiles) {
   }).filter(item=>item.balances.length).sort((a,b)=>a.profile.name.localeCompare(b.profile.name));
 }
 
+function staffingDepartments(){return visibleDepartments().filter(d=>!d.isContainer&&!state.departments.some(c=>c.parentDepartmentId===d.id));}
+function staffingWarnings(dates,absences=[],profileIds=absences.map(a=>a.profileId)){
+  const teams=new Set(state.profiles.filter(p=>profileIds.includes(p.id)).flatMap(p=>profileTeamIds(state,p)));
+  const departmentIds=staffingDepartments().filter(d=>teams.has(d.id)).map(d=>d.id);
+  return renderStaffingWarnings(state,staffingCoverage(state,{dates,absences,departmentIds}));
+}
+function renderTeamStaffing(){
+  if(!state.staffing?.enabled)return '';
+  const scope=ui.peopleDepartmentId==='all'?staffingDepartments():staffingDepartments().filter(d=>departmentScopeIds(ui.peopleDepartmentId).includes(d.id));
+  const dates=datesBetween(ui.staffingFrom,ui.staffingThrough),rules=state.staffing.rules.filter(r=>scope.some(d=>d.id===r.departmentId));
+  return `<section class="list-panel staffing-team-panel"><h2>Shift staffing alerts</h2><form id="staffing-alert-range" class="time-off-controls"><label>From<input name="from" type="date" required value="${ui.staffingFrom}"></label><label>Through<input name="through" type="date" required min="${ui.staffingFrom}" value="${ui.staffingThrough}"></label><button class="ghost">Show alerts</button></form><p class="hint">${scope.map(d=>escapeHtml(d.name)).join(' · ')} · saved schedules in the selected range. Pending leave is previewed during review.</p>${rules.length?renderStaffingWarnings(state,staffingCoverage(state,{departmentIds:scope.map(d=>d.id),dates}),{empty:true}):'<p class="hint">No shift thresholds configured for these departments.</p>'}</section>`;
+}
 function renderTeamAlerts(credits, holidayAlerts, motion, annualAlerts = []) {
-  if(timeOffUI?.enabled())return `<section id="team-alerts-panel" role="tabpanel" aria-labelledby="team-alerts-tab">${annualAlerts.length?`<section class="annual-balance-alerts"><h2>Negative Annual balances</h2>${annualAlerts.map(({profile,balances})=>`<button class="annual-balance-alert" data-open-drawer="person" data-profile-id="${profile.id}">${profileName(profile)} · ${balances.map(b=>`${b.year}: ${b.remaining}`).join(" · ")}</button>`).join("")}</section>`:""}${timeOffUI.owed(visibleProfiles().filter(p=>(ui.peopleDepartmentId==="all"||profileBelongsToDepartment(p,ui.peopleDepartmentId))&&(isAdmin()||canManageProfileDepartment(p))))}</section>`;
+  if(timeOffUI?.enabled())return `<section id="team-alerts-panel" role="tabpanel" aria-labelledby="team-alerts-tab">${renderTeamStaffing()}${annualAlerts.length?`<section class="annual-balance-alerts"><h2>Negative Annual balances</h2>${annualAlerts.map(({profile,balances})=>`<button class="annual-balance-alert" data-open-drawer="person" data-profile-id="${profile.id}">${profileName(profile)} · ${balances.map(b=>`${b.year}: ${b.remaining}`).join(" · ")}</button>`).join("")}</section>`:""}${timeOffUI.owed(visibleProfiles().filter(p=>(ui.peopleDepartmentId==="all"||profileBelongsToDepartment(p,ui.peopleDepartmentId))&&(isAdmin()||canManageProfileDepartment(p))))}</section>`;
   const people = [...new Set(credits.map((credit) => credit.profileId))].map((id) => byId(state.profiles, id))
     .filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   const selected = people.some(({ id }) => id === ui.lowDayPerson) ? ui.lowDayPerson : "";
@@ -4031,6 +4048,7 @@ function lowDayBookingDrawer() {
     </section>
     <output id="low-day-selected" aria-live="polite">${selected ? `Selected: ${dateLabel(selected)}` : "Choose a working day"}</output>
     <p class="hint" id="low-day-coverage" aria-live="polite"></p>
+    ${selected?staffingWarnings([selected],[{profileId:profile.id,date:selected}]):""}
     ${status === "taken" ? '<p class="hint">This replacement day has been taken and remains in the history.</p>' : `<button class="primary wide" id="save-low-day-booking" ${isMutationPending() || !eligible.has(selected) ? "disabled" : ""}>Save Replacement Day</button>`}
     ${!dates.length && status !== "taken" ? '<p class="hint">There are no eligible scheduled working days within this credit’s window.</p>' : ""}
     ${status === "booked" ? `<button type="button" class="ghost wide" id="cancel-low-day-booking" ${isMutationPending() ? "disabled" : ""}>Cancel Booking</button>` : ""}
@@ -4779,6 +4797,7 @@ function requestDetailDrawer() {
         <h3 id="approval-events-title">Scheduled events</h3>
         ${renderEventRows(events)}
       </section>` : ""}
+      ${staffingWarnings(impact.rows.map(r=>r.date),request.status==="pending"?impact.rows.filter(r=>r.changesToVacation).map(r=>({profileId:profile.id,date:r.date})):[],[profile.id])}
       ${renderVacationTeamImpact(request, profile, department, impact)}
       <div class="impact-section">
         <div class="section-title">
@@ -5751,6 +5770,11 @@ function bindEvents() {
   const eventForm = document.querySelector("#event-form");
   bindDateRange(eventForm, "startsOn", "endsOn");
   document.querySelector("#low-day-expiry-form")?.addEventListener("submit", saveLowDayExpiry);
+  document.querySelector('#staffing-settings-department')?.addEventListener('change',e=>{ui.staffingDepartmentId=e.target.value;ui.staffingDraft=null;render();});
+  document.querySelector('#staffing-settings-form')?.addEventListener('submit',saveStaffingThresholds);
+  const staffingRange=document.querySelector('#staffing-alert-range');
+  if(staffingRange){staffingRange.elements.from.addEventListener('change',()=>{staffingRange.elements.through.min=staffingRange.elements.from.value;if(staffingRange.elements.through.value<staffingRange.elements.from.value)staffingRange.elements.through.value=staffingRange.elements.from.value;});staffingRange.addEventListener('submit',e=>{e.preventDefault();const from=staffingRange.elements.from.value,through=staffingRange.elements.through.value;if(through<from||dateDiff(from,through)>365){notify('Choose a staffing alert range of up to 366 days.','error');return;}ui.staffingFrom=from;ui.staffingThrough=through;render();});}
+
   document.querySelector("#clear-worked-day-form")?.addEventListener("submit", clearWorkedDay);
   eventForm?.addEventListener("submit", (event) => void saveEvent(event, false));
   eventForm?.elements.scope?.addEventListener("change", (event) => {
@@ -6359,6 +6383,18 @@ async function saveHolidaySelection(event, remove) {
     await saveState();
     openLeadReplacement(leadAssignments, remove ? { type: "holidays" } : null);
   });
+}
+
+async function saveStaffingThresholds(event){
+ event.preventDefault();if(!isAdmin()||isRolePreviewActive()||isMutationPending()||!state.staffing?.enabled)return;
+ const form=event.currentTarget,departmentId=form.dataset.departmentId;
+ ui.staffingDraft={departmentId,rules:staffingShifts.map(([statusId])=>({statusId,warningBelow:form.elements[statusId+'-warning'].value,dangerAtOrBelow:form.elements[statusId+'-danger'].value}))};
+ let rules;try{rules=validateStaffingRules(ui.staffingDraft.rules);}catch(error){notify(error.message,'error');return;}
+ await runMutation('staffing-settings',{pending:'Saving thresholds…',success:'Department shift thresholds saved.',failure:'Thresholds could not be saved.'},async()=>{
+  if(dataStore.mode==='demo'){state.staffing.rules=state.staffing.rules.filter(r=>r.departmentId!==departmentId).concat(rules.map(r=>({...r,departmentId})));audit('staffing.thresholds_updated','department',departmentId,'Department shift thresholds updated');await saveState();}
+  else state.staffing=await dataStore.saveStaffingRules(departmentId,rules);
+  ui.staffingDepartmentId=departmentId;ui.staffingDraft=null;render();
+ });
 }
 
 async function saveLowDayExpiry(event) {
@@ -7498,6 +7534,7 @@ async function timeOffCommandRestore(grantId){
  });
 }
 timeOffUI=createTimeOffUI({
+ departments:staffingDepartments,allocationDepartment:()=>ui.peopleDepartmentId!=="all"?ui.peopleDepartmentId:ui.selectedDepartmentId,staffing:staffingWarnings,
  schedule:scheduleFor,
  impact:(p,dates)=>{const people=visibleProfiles().filter(person=>profileDepartmentIds(person).some(id=>profileDepartmentIds(p).includes(id)));const department=byId(state.departments,p.departmentId);return dates.map(date=>{const before=coverageForDate(people,date).available,shift=scheduleFor(p.id,date);return {date,before,after:Math.max(0,before-(shift.kind==='working'&&shift.id!=='ground'?1:0)),target:coverageTargetForDepartment(department),events:scopedEvents(profileDepartmentIds(p),date,date).map(e=>e.title)};});},
  state:()=>state,ui:()=>ui,profile:currentProfile,userId:()=>currentUser()?.id,today:todayIso,

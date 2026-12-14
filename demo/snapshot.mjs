@@ -22,6 +22,7 @@ export function snapshotState(snapshot, photos = {}) {
   const leadRotation = r=>({id:r.id,departmentId:r.department_id,effectiveStart:r.effective_start,pattern:r.pattern});
   const specialDays=rows('special_leave_request_days');
   return {
+    staffing:{enabled:true,rules:rows("department_shift_staffing").map(r=>({departmentId:r.department_id,statusId:r.status_id,warningBelow:r.warning_below,dangerAtOrBelow:r.danger_at_or_below}))},
     currentUserId:users.find(u=>u.role==='admin')?.id,users,profiles,departments,
     userRoles:rows('user_roles').map(r=>({userId:r.user_id,role:r.role})),onboardingSubmissions:[],
     statuses:rows('shift_statuses').sort((a,b)=>a.sort_order-b.sort_order).map(r=>({id:r.id,label:r.label,kind:r.kind,color:r.color})),

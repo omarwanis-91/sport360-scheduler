@@ -28,7 +28,7 @@ async function open(meta,state){
   if(started)return;
   if(!state?.profiles?.length||!state.users?.some(u=>u.id===state.currentUserId))throw new Error('This testing copy could not be loaded. Sign in again.');
   window.__SPORT360_CONFIG__={demoMode:true,release:meta.version};
-  if(!window.__SPORT360_DEMO_PHOTOS__)await preparePortraits(meta.version);
+  if(!window.__SPORT360_DEMO_PHOTOS__)await preparePortraits(meta.mediaVersion||meta.version);
   window.__SPORT360_DEMO__={...meta,state};
   localStorage.setItem(activeKey,JSON.stringify(meta));
   gate.hidden=true;app.hidden=false;started=true;
@@ -59,8 +59,9 @@ async function submit(event){
 document.querySelector('#demo-account').onsubmit=submit;document.querySelector('#demo-keyword').onsubmit=submit;
 try{
   const meta=JSON.parse(localStorage.getItem(activeKey));
-  // A new deployment forks the latest seed; previous states remain available in Earlier copies.
-  if(meta?.version==='DEMO_VERSION'&&localStorage.getItem(meta.key))await open(meta,JSON.parse(localStorage.getItem(meta.key)));
+  // Code-only updates retain this browser's testing work. A new data snapshot
+  // still starts separately and keeps the earlier copy available at the gate.
+  if(meta&&(meta.version==='DEMO_VERSION'||meta.exportedAt==='DEMO_EXPORTED_AT')&&localStorage.getItem(meta.key))await open({...meta,mediaVersion:meta.mediaVersion||meta.version,version:'DEMO_VERSION'},JSON.parse(localStorage.getItem(meta.key)));
 }catch(e){showError(e.message);}
 
 window.addEventListener('sport360-demo-signout',()=>{localStorage.removeItem(activeKey);location.reload();});
