@@ -671,7 +671,7 @@ test("admins can assign hierarchy roles and weekly or daily department leads", a
   }
   await page.locator(".date-head.today").click();
   if (weekend) {
-    await expect(page.getByRole("combobox", { name: "Daily lead override", exact: true })).toBeVisible();
+    await expect(page.locator(".lead-choice-grid")).toBeVisible();
   } else {
     await expect(page.getByRole("heading", { name: "Coverage", exact: true })).toBeVisible();
   }
@@ -708,10 +708,9 @@ test("parent department daily lead overrides can return to weekly rotation", asy
   await page.getByRole("button", { name: "Edit daily leads", exact: true }).click();
   await page.locator(`.date-head[data-date="${today}"]`).click();
 
-  const dailyLeadSelect = page.getByRole("combobox", { name: "Daily lead override", exact: true });
-  await expect(dailyLeadSelect).toHaveValue("emp-002");
-  await dailyLeadSelect.selectOption("");
-  await page.getByRole("button", { name: "Stage Lead", exact: true }).click();
+  await expect(page.locator(`[data-lead-pick="emp-002"][data-date="${today}"]`)).toHaveAttribute('aria-pressed','true');
+  await page.locator(`[data-lead-weekly="${today}"]`).click();
+  await page.getByRole("button", { name: "Stage leads", exact: true }).click();
   await page.locator("#save-scheduler-edit").click();
 
   await expect(page.getByText("Saved 1 lead change.", { exact: true })).toBeVisible();

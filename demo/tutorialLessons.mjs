@@ -162,7 +162,7 @@ export function buildTutorialChapters(context, bridge) {
             click(cell(c.actorId), "Open the current lead's day", `Open ${c.actorName}'s cell. The daily lead and underlying shift are separate.`, () => drawer("shift")),
             pickShift("sick", "Sick"),
             click("#shift-form button.primary", "Save the absence", "The application prompts for a replacement when coverage is lost.", () => drawer("lead") && ui().drawer.replacement),
-            read(".lead-only-summary", "This date needs coverage", "Choose an available teammate. Skip for now leaves the gap for later."),
+            read("#lead-grid-editor", "This date needs coverage", "Choose an available teammate. Skip for now leaves the gap for later."),
             click(`[data-lead-pick="${c.employeeId}"][data-date="${c.date}"]`, "Select the replacement", `Choose ${c.employeeName}.`),
             click("#lead-form button.primary", "Save the replacement", "The absent person stays Sick and the new lead covers this date.", () => state().departmentLeads.some((row) => row.date === c.date && row.profileId === c.employeeId)),
             read(cell(), "Check the new lead", "The replacement now appears as Lead on the board.")
@@ -216,7 +216,7 @@ export function buildTutorialChapters(context, bridge) {
         lesson("annual-lead", "Approve a lead's leave and repair coverage", "Skip a prompt, then fill the missing lead from Scheduler.",
           "You approved a lead's leave and repaired the first affected day's coverage.", "requests", [
             showRequest(), approve(),
-            read(".lead-only-summary", "A replacement is needed", "The first affected daily lead opens after approval."),
+            read("#lead-grid-editor", "A replacement is needed", "Affected dates appear together. Click an available working shift for each replacement."),
             click("#skip-lead-replacement", "Skip for now", "This postpones the assignment while keeping the approved leave."),
             read(".workspace", "Return to the affected dates", "Continue opens Scheduler at the dates that need coverage.", () => navigate("scheduler")),
             click("#toggle-scheduler-edit", "Edit daily leads", "Use the dedicated lead mode to repair the gap."),
