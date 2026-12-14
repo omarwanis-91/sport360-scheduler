@@ -704,3 +704,11 @@ Choosing holiday countries/dates and then choosing shifts remains a local draft.
 Admin can remove a mistaken declaration through an in-app impact review. Revoke unused entitlement, restore upcoming Holiday Day bookings and cancel their reservations, preserving request and grant identities. Leave unrelated Annual/Low Day portions unchanged. Reverse planned-holiday conversions to their original Annual charge year and decision state exactly once. Taken or worked Holiday Days remain protected. Keep removed declarations archived rather than erasing recorded history, exclude their entitlement from future planning and guard legacy booking paths.
 
 Holiday selection uses a reserved summary area with a short counter present even at zero. Funding changes stay inside that area so the date/shift grid does not move when the first cell is selected or cleared.
+
+
+## D-089 - Country Holiday Allowances and Individual Exceptions
+
+**Date:** 2026-12-14
+**Status:** Accepted; refines D-086 for new declarations
+
+Admin sets day counts beside selected countries in Add holiday, before Choose shifts. Default to the full official date count and allow whole days from zero to that count. A collapsed Person exceptions section replaces the country amount only for explicitly selected eligible people. Keep the existing department allocation, skip/later, request funding and approval flow. Intentional differences do not generate missing-day credits or unequal-allocation warnings. Country eligibility, issued units and deadlines remain snapshots; later profile changes do not recalculate them. Retain existing declarations, balances and history. Apply this feature and its guided tutorial to the separate manager demo as well as the original site.

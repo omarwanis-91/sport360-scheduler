@@ -17,7 +17,7 @@ Build a dark, compact, Supabase-backed workforce scheduler that supports:
 - Daily schedule overrides and exceptions.
 - Annual requests, approval, balance deduction, and schedule impact.
 - Special Leave requests with Admin-managed types and individually agreed dates, independent of Annual and Sick balances.
-- Country-eligible holiday entitlements independent of allocated dates, separate Low Days for confirmed work, and deadline alerts.
+- Country-eligible holiday entitlements with country day counts and optional individual agreements, independent of allocated dates, separate Low Days for confirmed work, and deadline alerts.
 - One exact-date request workflow for Annual, Holiday Days, Low Days, planned holiday leave and Special Leave, with calendar selection and scoped supervisor substitutions.
 - Team and organization events visible on the schedule and during Annual review.
 - Personal and employee calendar views.

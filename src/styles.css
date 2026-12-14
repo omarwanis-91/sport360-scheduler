@@ -9428,6 +9428,22 @@ body:has(.profile-editor-modal) { overflow:hidden; }
 .time-off-date-chips{max-height:150px;overflow:auto}.time-off-date-chips button{font-size:12px;padding:5px 8px}
 
 .holiday-department-choice{display:grid;gap:7px;max-width:320px;font-size:13px;color:var(--muted)}
+.country-choices.holiday-country-allowances{display:grid;gap:10px;min-width:0}
+.holiday-allowance-row{display:grid;grid-template-columns:minmax(0,1fr) 110px;align-items:center;gap:14px;min-width:0}
+.holiday-allowance-row>label{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0;font-size:13px}
+.holiday-allowance-row label>input[type="checkbox"]{flex:0 0 15px;width:15px;height:15px;min-height:0;padding:0;margin:0}
+.holiday-allowance-row .holiday-days-field{display:grid;grid-template-columns:auto 66px;gap:8px;color:var(--muted);font-size:12px}
+.holiday-allowance-row .holiday-days-field>span{white-space:nowrap;overflow-wrap:normal}
+.holiday-allowance-row input[type="number"]{width:100%;height:34px;min-width:0;margin:0}
+.holiday-allowance-row label>span{min-width:0;overflow-wrap:anywhere}
+.holiday-allowance-row small{display:block;margin-top:3px;font-size:11px;color:var(--muted);font-weight:400}
+.holiday-person-exceptions{padding:12px;border:1px solid var(--border);border-radius:10px;min-width:0}
+.holiday-person-exceptions summary{cursor:pointer;font-size:13px;font-weight:600}
+.holiday-person-exceptions summary span{color:var(--muted);margin-left:5px;font-weight:400}
+.holiday-person-exceptions>.hint{margin:12px 0;line-height:1.6}
+#wf-person-exceptions{display:grid;gap:12px}
+.holiday-allowance-summary{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
+.holiday-allowance-summary>span{display:inline-flex;align-items:center;gap:5px}
 .holiday-selection-feedback{height:76px;display:grid;grid-template-rows:44px 20px;gap:6px;overflow:hidden}
 .holiday-funding-summary{overflow:auto;min-height:0}.holiday-funding-summary .time-off-breakdown{margin:0;min-height:32px}
 .holiday-selection-feedback>p{margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}

@@ -9,7 +9,26 @@ export function initializeTimeOff(state){
   const flow=state.timeOff||={enabled:true,announcements:[],policies:[{id:'opening',effectiveFrom:'1900-01-01',days:state.lowDayExpiryDays||30}],grants:[],requests:[],events:[]};
   for(const key of ['announcements','policies','grants','requests','events'])flow[key]||=[];
   flow.holidayLifecycle=true;
+  flow.holidayAllowances=true;
   return flow;
+}
+export function resolveHolidayAllowances(state,input){
+  const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+  if(!Array.isArray(input.dates)||!Array.isArray(input.countries))throw new Error('Choose countries and official dates.');
+  const dates=[...new Set(input.dates)].sort(),countries=[...new Set(input.countries)];
+  if(!String(input.name||'').trim()||String(input.name).trim().length>100||!dates.length||dates.length>366||dates.some(d=>typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d)||!countries.length||countries.some(c=>!['EGY','UAE','KSA'].includes(c)))throw new Error('Choose a name, countries and official dates.');
+  const supplied=input.countryAllowances===undefined?{}:input.countryAllowances,exceptions=input.personExceptions===undefined?[]:input.personExceptions;
+  const validDays=n=>Number.isInteger(n)&&n>=0&&n<=dates.length;
+  if(!object(supplied)||Object.keys(supplied).some(c=>!countries.includes(c))||Object.values(supplied).some(n=>!validDays(n)))throw new Error(`Country allowances must be whole days from 0 to ${dates.length} for selected countries.`);
+  if(!Array.isArray(exceptions)||exceptions.length>1000)throw new Error('Choose valid person exceptions.');
+  const countryAllowances=Object.fromEntries(countries.map(c=>[c,supplied[c]??dates.length]));
+  const eligible=state.profiles.filter(p=>countryEligible(p,countries)),seen=new Set();
+  for(const entry of exceptions){
+    if(!object(entry)||!eligible.some(p=>p.id===entry.profileId)||seen.has(entry.profileId)||!validDays(entry.days))throw new Error(`Person exceptions must name distinct eligible people and use whole days from 0 to ${dates.length}.`);
+    seen.add(entry.profileId);
+  }
+  const personExceptions=exceptions.map(({profileId,days})=>({profileId,days}));
+  return {dates,countries,countryAllowances,personExceptions,people:eligible.map(p=>({profileId:p.id,days:personExceptions.find(e=>e.profileId===p.id)?.days??countryAllowances[p.basedIn]??dates.length}))};
 }
 export const timeOffReserved=(flow,kind,id,exclude)=>flow.requests.some(r=>r.id!==exclude&&r.days.some(d=>d.status==='pending'&&d.source===kind&&(kind==='low_day'?d.creditId:d.grantId)===id));
 export function timeOffEligible(state,profileId,date,exclude){
@@ -162,11 +181,10 @@ function mutateDemoTimeOff(state,action,input,{role,profileId,managedIds=[],toda
   }
   if(action==='announce'){
     if(role!=='admin')throw new Error('Only Admin declares public holidays.');
-    const dates=[...new Set(input.dates||[])].sort(),countries=[...new Set(input.countries||[])];
-    if(!String(input.name||'').trim()||!dates.length||dates.length>366||!countries.length||countries.some(c=>!['EGY','UAE','KSA'].includes(c)))throw new Error('Choose a name, countries and official dates.');
+    const {dates,countries,countryAllowances,personExceptions,people}=resolveHolidayAllowances(state,input);
     const policy=flow.policies.filter(p=>p.effectiveFrom<=dates[0]).sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
-    const h={id:crypto.randomUUID(),name:input.name.trim(),dates,countries,days:dates.length,dueDate:addDays(dates.at(-1),policy?.days||30),policyId:policy?.id};flow.announcements.push(h);
-    for(const p of state.profiles.filter(p=>countryEligible(p,countries)))for(let unit=1;unit<=h.days;unit++)flow.grants.push({id:crypto.randomUUID(),holidayId:h.id,profileId:p.id,unit,dueDate:h.dueDate,assignedDate:null});
+    const h={id:crypto.randomUUID(),name:input.name.trim(),dates,countries,days:dates.length,countryAllowances,personExceptions,dueDate:addDays(dates.at(-1),policy?.days||30),policyId:policy?.id};flow.announcements.push(h);
+    for(const p of people)for(let unit=1;unit<=p.days;unit++)flow.grants.push({id:crypto.randomUUID(),holidayId:h.id,profileId:p.profileId,unit,dueDate:h.dueDate,assignedDate:null});
     reconcilePlans(state,h,today);return h.id;
   }
   if(action==='submit'){

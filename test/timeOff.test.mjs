@@ -13,6 +13,33 @@ function fixture(){
 }
 function announce(s,dates=['2026-12-12','2026-12-13']){return applyDemoTimeOff(s,'announce',{name:'Eid',countries:['EGY'],dates},admin);}
 const submit=(s,input,actor=artist)=>applyDemoTimeOff(s,'submit',{profileId:person,chargeYear:2026,...input},actor);
+
+test('country allowances and person exceptions snapshot grants once, including zero and unset countries',()=>{
+ const s=fixture(),uae=s.profiles[0],ksa=s.profiles[1],unset=s.profiles[2];uae.basedIn='UAE';ksa.basedIn='KSA';unset.basedIn=null;
+ const h=applyDemoTimeOff(s,'announce',{name:'Four day holiday',dates:['2026-12-14','2026-12-15','2026-12-16','2026-12-17'],countries:['EGY','UAE','KSA'],countryAllowances:{EGY:4,UAE:2,KSA:0},personExceptions:[{profileId:person,days:1}]},admin);
+ const count=id=>s.timeOff.grants.filter(g=>g.holidayId===h&&g.profileId===id).length;
+ assert.equal(count(person),1);assert.equal(count(uae.id),2);assert.equal(count(ksa.id),0);assert.equal(count(unset.id),4);
+ const grants=structuredClone(s.timeOff.grants);uae.basedIn='EGY';initializeTimeOff(s);assert.deepEqual(s.timeOff.grants,grants);
+ assert.deepEqual(s.timeOff.announcements.find(a=>a.id===h).countryAllowances,{EGY:4,UAE:2,KSA:0});
+});
+
+test('invalid country or person allowances fail atomically; missing amounts keep full defaults',()=>{
+ const s=fixture();s.profiles[0].basedIn='UAE';const before=structuredClone(s),input={name:'Eid',dates:['2026-12-14','2026-12-15'],countries:['EGY']};
+ for(const extra of [{countryAllowances:{EGY:3}},{countryAllowances:{EGY:-1}},{countryAllowances:{EGY:1.5}},{countryAllowances:{EGY:'1'}},{countryAllowances:{UAE:1}},{personExceptions:[{profileId:person,days:3}]},{personExceptions:[{profileId:s.profiles[0].id,days:1}]},{personExceptions:[{profileId:person,days:0},{profileId:person,days:1}]},{personExceptions:[{profileId:'missing',days:1}]}]){
+  assert.throws(()=>applyDemoTimeOff(s,'announce',{...input,...extra},admin));assert.deepEqual(s,before);
+ }
+ const h=applyDemoTimeOff(s,'announce',{...input,personExceptions:[{profileId:person,days:0}]},admin);
+ assert.equal(s.timeOff.grants.filter(g=>g.holidayId===h&&g.profileId===person).length,0);
+ assert.ok(s.timeOff.grants.some(g=>g.holidayId===h&&g.unit===2));
+});
+
+test('planned holiday conversion stops at the individual allowance and refunds only converted Annual',()=>{
+ const s=fixture(),dates=['2026-12-14','2026-12-15'],r=submit(s,{intent:'planned_holiday',dates});applyDemoTimeOff(s,'decide',{requestId:r,decision:'approved'},admin);
+ const afterApproval=s.profiles.find(p=>p.id===person).remainingVacationDays;
+ const h=applyDemoTimeOff(s,'announce',{name:'Limited allowance',dates,countries:['EGY'],countryAllowances:{EGY:1}},admin);
+ const record=s.timeOff.requests.find(x=>x.id===r);assert.deepEqual(record.days.map(d=>d.source),['holiday','annual']);assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,afterApproval+1);
+ applyDemoTimeOff(s,'remove_holiday',{holidayId:h},admin);assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,afterApproval);
+});
 test('official weekends grant the same entitlement and country eligibility is a snapshot',()=>{
  const s=fixture();s.profiles[0].basedIn='UAE';const h=announce(s);
  assert.equal(s.timeOff.grants.filter(g=>g.profileId===person).length,2);assert.equal(s.timeOff.grants.filter(g=>g.profileId===s.profiles[0].id).length,0);

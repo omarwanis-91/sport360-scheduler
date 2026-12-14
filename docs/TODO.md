@@ -4,8 +4,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
-- [ ] Verify compact Settings panels in original/demo: inner padding, bounded form width, adjacent threshold columns and narrow-screen wrapping. No migration required.
-- [ ] Discuss holiday allowances in the declaration step: default days per selected country, with optional individual exceptions, before shift allocation. Existing entitlement behavior remains unchanged until agreed.
+- [x] Merge PR #68 after passing checks; verify compact Settings panels and threshold saving in original/demo. No migration required.
+- [ ] Release country holiday allowances and optional person exceptions: apply migration 054, pass all five audit 044 checks, review the matching PR and verify original/demo using `docs/HOLIDAY_ALLOWANCES.md`.
 
 - [ ] Release holiday draft cancellation/removal: apply migration 053, pass all five audit 043 checks, review/merge the matching PR and verify original/demo using `docs/HOLIDAY_LIFECYCLE.md`.
 
