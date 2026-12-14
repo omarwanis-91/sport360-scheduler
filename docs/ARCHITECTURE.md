@@ -62,6 +62,8 @@ The application uses view-level render functions rather than routes. Primary vie
 
 Settings separates Schedule (Public Holidays and Shift Labels) from Role Preview. Preview mode is session-local. Migration 037's `get_scheduler_tools` RPC returns eligible linked Employee profiles and shared teams for Managers with Lead access. Production authorization remains enforced through Supabase RLS/RPCs.
 
+Schedule Settings uses a left-aligned 1000px maximum content width and consistent panel padding. The staffing threshold form is independently bounded to 560px, so its flexible label column cannot push number inputs to the far edge of a wide screen. These layout rules are scoped to Settings panels.
+
 Team uses one shared department selection, a collapsible Browse departments section above the content, and prominent Hierarchy/Directory/Alerts tabs. Department browsing stays in normal document flow and is closed initially. The nested list follows stored parent relationships; it does not infer membership or grant access to ancestors or siblings. Selecting a hidden department through the top selector expands its visible ancestors. Directory retains its four existing display modes.
 
 Authorized hierarchy cards can be dragged between Manager, Lead, and Artist rows or moved through their accessible level menu. Migration 035 hardens the existing `update_profile_hierarchy` RPC: Admin or Manager position with Lead access only, within managed teams. A hybrid person's position requires management of every assigned team. The server returns the canonical derived title after a move. Access roles and scheduled Lead shifts remain separate. Employees and read-only Role Preview have no move controls.
