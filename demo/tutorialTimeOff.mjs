@@ -59,7 +59,7 @@ export function prepareTimeOffPractice(state,c){
   if(id==='credit-cancel')seedRequest('low_day',[c.date],true);
   if(id==='credit-history'){seedCredit(true);seedRequest('low_day',[c.historicalDate]);}
   if(id==='credit-work')state.scheduleOverrides.push({id:'practice-off',profileId:c.employeeId,date:c.today,statusId:'weekend',note:''});
-  if(['holiday-allocate','holiday-request','holiday-return','holiday-late','admin-holiday-policy'].includes(id))seedHoliday();
+  if(['holiday-allocate','holiday-request','holiday-return','holiday-late','admin-holiday-policy','admin-holiday-remove'].includes(id))seedHoliday();
   if(id==='holiday-allocate')seedCredit();
   if(id==='holiday-return'){seedRequest('holiday',[c.date],true);c.grantId=state.timeOff.requests[0].days[0].grantId;}
   if(id==='holiday-late'){
@@ -110,9 +110,9 @@ export function updateTimeOffChapters(chapters,c,b){
     fill('#wf-holiday [name="name"]','Practice announcement','Name the holiday'),
     read('#wf-holiday .country-choices','Choose eligible countries','Each eligible person receives the full number of official dates. Scheduled weekends never consume entitlement; hybrids receive one entitlement.'),
     fill('#wf-holiday [name="startDate"]',c.date,'Set the official start'),fill('#wf-holiday [name="endDate"]',c.nextDate,'Set the official end'),
-    click('#wf-holiday button.primary','Save and choose shifts','The next window can be skipped; only explicit planned holiday requests reconcile automatically.',()=>!!q('[data-wf-save-allocation]'))
+    click('#wf-holiday button.primary','Choose shifts in a draft','Nothing is saved yet. Cancel discards this declaration; Finish later deliberately saves it without allocations.',()=>!!q('[data-wf-save-allocation]'))
   ];
-  const skipAllocation=()=>click('[data-wf-close]','Finish later / skip allocation','The declaration remains saved and unused entitlement stays in Days owed.',()=>!ui().drawer);
+  const skipAllocation=()=>click('[data-wf-finish-later]','Finish later / skip allocation','The declaration remains saved and unused entitlement stays in Days owed.',()=>!ui().drawer);
 
   const requests={id:'annual',level:'Requests · basics to decisions',title:'Use the shared Requests inbox',description:'Choose a person, select exact days, review, approve, reject or assign alternatives.',lessons:[
     lesson('request-self','Request for yourself','Learn the supervisor’s first self/employee choice.','requests',[
@@ -197,6 +197,10 @@ export function updateTimeOffChapters(chapters,c,b){
       click('#settings-schedule-tab','Open Schedule settings','Shift staffing alerts are system settings managed by Admin.'),select('#staffing-settings-department',c.teamId,'Choose the department'),fill('#staffing-settings-form [name="morning-warning"]','3','Warn below three'),fill('#staffing-settings-form [name="morning-danger"]','1','Danger at one or fewer'),click('#staffing-settings-form button','Save department thresholds','Blank inputs disable that severity; zero is a valid Danger threshold.',()=>s().staffing.rules.some(r=>r.departmentId===c.teamId&&r.statusId==='morning'&&r.warningBelow===3&&r.dangerAtOrBelow===1)),read('.staffing-settings','Keep other teams independent','Two Morning staff warn, one or zero are Danger, and three are clear. On Ground, Night and Mid-day have separate rules.')]),
     lesson('admin-holiday-create','Declare a country-eligible holiday','Grant equal entitlement, then skip allocation for later.','scheduler',[
       ...holidays(),read('.time-off-grid','Allocate working shifts separately','Weekends do not consume entitlement. Each eligible person received two units once, even if a hybrid.'),skipAllocation(),nav('team','Open Days owed'),alerts(),read('.time-off-owed','Find the unused Holiday Days','Managers can return here later to allocate or employees can request their days.')]),
+    lesson('admin-holiday-cancel','Cancel an unfinished holiday','Discard a draft without creating entitlement.','scheduler',[
+      ...holidays(),click('.time-off-content [data-wf-close]','Cancel holiday','No declaration, grants or planned-leave conversion are committed.',()=>!ui().drawer),read('.scheduler-toolbar','Return to the schedule','Existing holidays and balances remain unchanged.')]),
+    lesson('admin-holiday-remove','Delete an incorrect holiday','Review removal and retain request history.','scheduler',[
+      click('[data-open-drawer="holidays"]','Open Public Holidays','Admin can remove a mistaken declaration.'),click(`[data-wf-remove-holiday="${c.holidayId}"]`,'Review deletion','Upcoming Holiday bookings return to their original shifts. Taken or worked days remain protected.'),read('.time-off-content','Check the affected dates','Planned holiday leave returns to its original Annual balance year; other Annual and Low Day funding stays intact.'),click('[data-wf-confirm-remove]','Delete this holiday','Unused entitlement is revoked while request identities remain in history.',()=>!!flow().announcements.find(h=>h.id===c.holidayId)?.removedAt)]),
     lesson('admin-holiday-policy','Set a dated holiday replacement policy','Keep existing deadlines while changing future entitlement.','settings',[
       click('#settings-schedule-tab','Open Schedule settings','Holiday replacement policies are independent of Low Days expiry.'),fill('#wf-policy [name="days"]','10','Set calendar days'),fill('#wf-policy [name="effectiveFrom"]',c.date,'Choose Effective from'),
       click('#wf-policy button','Save the new policy','A holiday’s first official date selects its policy; the final official date starts its replacement window.',()=>flow().policies.some(p=>p.days===10)),read('.time-off-policy-list','Inspect saved policies','The prepared holiday retains its recorded deadline. A later policy does not rewrite existing grants.')]),

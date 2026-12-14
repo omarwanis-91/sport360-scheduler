@@ -2009,7 +2009,7 @@ function renderDateHead(date, profiles) {
   const leadLabel = leads.length > 1
     ? `${leads.length} leads`
     : leads[0]?.profile ? `Lead: ${leads[0].profile.name.split(" ")[0]}` : leadInfo.label || "No lead";
-  const holiday = holidayForDepartment(ui.selectedDepartmentId, date) || (timeOffUI?.enabled()?state.timeOff.announcements.find(h=>h.dates.includes(date)&&state.timeOff.grants.some(g=>g.holidayId===h.id&&profiles.some(p=>p.id===g.profileId))):null);
+  const holiday = holidayForDepartment(ui.selectedDepartmentId, date) || (timeOffUI?.enabled()?state.timeOff.announcements.find(h=>!h.removedAt&&h.dates.includes(date)&&state.timeOff.grants.some(g=>g.holidayId===h.id&&profiles.some(p=>p.id===g.profileId))):null);
   const selected = ui.holidaySelection && profiles.length > 0
     && profiles.filter(profile=>countryEligible(profile,ui.holidaySelection.eligibleCountries)).every((profile) => ui.holidaySelection.cells.has(`${date}/${profile.id}`));
   const action = ui.holidaySelection
@@ -7542,13 +7542,13 @@ timeOffUI=createTimeOffUI({
  manage:p=>isAdmin()||canManageProfileDepartment(p),manageDepartment:canManageDepartment,name:profileName,avatar,topbar:renderTopbar,render,notify,
  async mutate(action,input,done){
   if(isRolePreviewActive()||isMutationPending())return;
-  const affected=action==='allocate'?input.batches:action==='submit'&&input.direct?[input]:action==='decide'&&input.decision==='approved'?[{profileId:state.timeOff.requests.find(r=>r.id===input.requestId)?.profileId,dates:input.dates||state.timeOff.requests.find(r=>r.id===input.requestId)?.days.filter(d=>d.status==='pending').map(d=>d.date)||[]}]:[];
+  const affected=['allocate','create_holiday'].includes(action)?input.batches||[]:action==='submit'&&input.direct?[input]:action==='decide'&&input.decision==='approved'?[{profileId:state.timeOff.requests.find(r=>r.id===input.requestId)?.profileId,dates:input.dates||state.timeOff.requests.find(r=>r.id===input.requestId)?.days.filter(d=>d.status==='pending').map(d=>d.date)||[]}]:[];
   const leads=affected.flatMap(p=>assignedLeadDatesForProfile(p.profileId,p.dates));
   await runMutation('time-off-'+action,{pending:'Saving time off…',success:'Time off updated.',failure:'The time-off change could not be saved.'},async()=>{
    let result;
    if(dataStore.mode==='demo'){
     const value=applyDemoTimeOff(state,action,input,{role:effectiveRole(),profileId:currentProfile()?.id,managedIds:state.profiles.filter(canManageProfileDepartment).map(p=>p.id),today:todayIso});
-    result=action==='announce'?{holidayId:value}:action==='submit'?{requestId:value}:{};
+    result=['announce','create_holiday'].includes(action)?{holidayId:value}:action==='submit'?{requestId:value}:{};
     audit('time_off.'+action,'profile',input.profileId||currentProfile()?.id,'Time-off workflow');await saveState();
    }else{result=await dataStore.timeOffCommand(action,input);if(!await reloadState({preserveDepartment:true,background:true}))throw new Error('Saved successfully, but refresh failed. Reload before making another change.');}
    if(done)done(result);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {seedState} from '../src/data.js';
 import {syncDemoAnnualBalances} from '../src/annualBalances.mjs';
 import {initializeDemoSpecialLeave} from '../src/specialLeave.mjs';
-import {initializeTimeOff,applyDemoTimeOff,planTimeOff} from '../src/timeOff.mjs';
+import {initializeTimeOff,applyDemoTimeOff,planTimeOff,previewHolidayDraft} from '../src/timeOff.mjs';
 const today='2026-12-09',person='emp-004',admin={role:'admin',profileId:'emp-001',today},artist={role:'employee',profileId:person,today},supervisor={role:'lead',profileId:'emp-002',managedIds:[person],today};
 function fixture(){
  const s=structuredClone(seedState);s.scheduleOverrides=[];s.vacationRequests=[];s.departmentLeads=[];s.departmentLeadRotations=[];s.publicHolidays=[];s.lowDayCredits=[];
@@ -82,4 +82,39 @@ test('returning an allocation frees only that date and preserves entitlement dea
 
 test('Annual fallback validates the chosen tracked year before creating reservations',()=>{
  const s=fixture(),before=structuredClone(s);assert.throws(()=>submit(s,{intent:'annual',chargeYear:2030,dates:['2026-12-14']}),/tracked Annual balance year/);assert.deepEqual(s,before);
+});
+
+
+test('holiday draft is read-only; saving holiday and allocations is atomic',()=>{
+ const s=fixture(),before=structuredClone(s),input={name:'Draft holiday',countries:['EGY'],dates:['2026-12-14']};
+ const preview=previewHolidayDraft(s,input,today);assert.ok(preview.flow.grants.length);assert.deepEqual(s,before);
+ assert.throws(()=>applyDemoTimeOff(s,'create_holiday',{...input,batches:[{profileId:person,dates:['2026-12-19'],chargeYear:2026}]},admin),/working day/);assert.deepEqual(s,before);
+ const h=applyDemoTimeOff(s,'create_holiday',{...input,batches:[{profileId:person,dates:['2026-12-14'],chargeYear:2026}]},admin);
+ assert.ok(s.timeOff.grants.some(g=>g.holidayId===h&&g.assignedDate==='2026-12-14'));assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,5);
+});
+test('Admin removal restores upcoming holiday dates and preserves mixed Annual/Low Day funding and identities',()=>{
+ const s=fixture(),h=announce(s,['2026-12-14']),r=submit(s,{intent:'holiday',holidayId:h,dates:['2026-12-14','2026-12-15']},admin);
+ applyDemoTimeOff(s,'decide',{requestId:r,decision:'approved'},admin);
+ const balance=s.profiles.find(p=>p.id===person).remainingVacationDays;
+ assert.throws(()=>applyDemoTimeOff(s,'remove_holiday',{holidayId:h},supervisor),/Only Admin/);
+ applyDemoTimeOff(s,'remove_holiday',{holidayId:h},admin);
+ const record=s.timeOff.requests.find(x=>x.id===r);assert.equal(record.days[0].status,'cancelled');assert.equal(record.days[1].status,'approved');assert.equal(record.days[1].source,'annual');
+ assert.ok(s.timeOff.announcements.find(x=>x.id===h).removedAt);assert.equal(s.publicHolidays.length,0);assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,balance);
+ assert.throws(()=>submit(s,{intent:'holiday',holidayId:h,dates:['2026-12-16']}),/removed/);
+ assert.equal(planTimeOff(s,{profileId:person,intent:'holiday',dates:['2026-12-16'],chargeYear:2026})[0].source,'annual');
+});
+test('removing a holiday reverses planned conversion exactly once to the original Annual year',()=>{
+ for(const approved of [false,true]){
+  const s=fixture(),r=submit(s,{intent:'planned_holiday',dates:['2026-12-14']});if(approved)applyDemoTimeOff(s,'decide',{requestId:r,decision:'approved'},admin);
+  const before=s.profiles.find(p=>p.id===person).remainingVacationDays,h=announce(s,['2026-12-14']);
+  assert.equal(s.timeOff.requests.find(x=>x.id===r).days[0].source,'holiday');applyDemoTimeOff(s,'remove_holiday',{holidayId:h},admin);
+  const d=s.timeOff.requests.find(x=>x.id===r).days[0];assert.equal(d.source,'annual');assert.equal(d.status,approved?'approved':'pending');assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,before);
+  assert.throws(()=>applyDemoTimeOff(s,'remove_holiday',{holidayId:h},admin),/unavailable/);assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,before);
+ }
+});
+test('taken or worked holiday removal fails without partially cancelling other bookings',()=>{
+ const s=fixture(),h=announce(s,['2026-12-14']),r=submit(s,{intent:'holiday',holidayId:h,dates:['2026-12-14']},admin);applyDemoTimeOff(s,'decide',{requestId:r,decision:'approved'},admin);
+ const before=structuredClone(s);assert.throws(()=>applyDemoTimeOff(s,'remove_holiday',{holidayId:h},{...admin,today:'2026-12-15'}),/Taken or worked/);assert.deepEqual(s,before);
+ applyDemoTimeOff(s,'work',{profileId:person,date:'2026-12-14',statusId:'night'},{...admin,today:'2026-12-14'});const worked=structuredClone(s);
+ assert.throws(()=>applyDemoTimeOff(s,'remove_holiday',{holidayId:h},{...admin,today:'2026-12-14'}),/Taken or worked/);assert.deepEqual(s,worked);
 });

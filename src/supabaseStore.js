@@ -1,3 +1,4 @@
+import {initializeTimeOff} from "./timeOff.mjs";
 import { appConfig, supabaseConfig } from "./config.js";
 import { seedState } from "./data.js";
 import { weeklyLeadPattern, applyExplicitLeadDays, applyRotationDrafts, rotationFutureVersions,rotationRangeSnapshot } from "./scheduleLogic.mjs";
@@ -33,6 +34,7 @@ function createLocalStore() {
     async load() {
       const stored = localStorage.getItem(storageKey);
       const state = normalizeDemoProfileStructure(syncDemoAnnualBalances(stored ? JSON.parse(stored) : structuredClone(seedState)));
+      if(state.timeOff?.enabled)initializeTimeOff(state);
       state.staffing ||= {enabled:true,rules:[]};
       state.publicHolidays ||= [];
       state.lowDayCredits ||= [];

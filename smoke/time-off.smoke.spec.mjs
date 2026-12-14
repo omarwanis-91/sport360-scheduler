@@ -34,7 +34,7 @@ test('artist selects nonconsecutive Annual dates in My Profile, with weekends di
 test('holiday can skip allocation and later cascade exact shifts into Holiday, Low Days and pending Annual',async({page})=>{
  const s=fixture();s.lowDayCredits.push({id:'earned',profileId:person,workedDate:'2026-12-08',dueDate:'2027-01-07',reason:'day_off'});await load(page,s);
  await page.getByRole('button',{name:'Add holiday',exact:true}).click();await page.locator('#wf-holiday [name="name"]').fill('Eid');await page.locator('#wf-holiday [name="startDate"]').fill('2026-12-12');await page.locator('#wf-holiday [name="endDate"]').fill('2026-12-13');
- await page.getByRole('button',{name:'Save holiday and choose shifts',exact:true}).click();await expect(page.getByRole('heading',{name:'Assign holiday days',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Choose shifts',exact:true}).click();await expect(page.getByRole('heading',{name:'Assign holiday days',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Finish later / skip allocation',exact:true}).click();let data=await stored(page);expect(data.timeOff.grants.filter(g=>g.profileId===person)).toHaveLength(2);expect(data.publicHolidays).toHaveLength(0);
  await page.getByRole('button',{name:'Public Holidays',exact:true}).click();await page.getByRole('button',{name:'Allocate / review',exact:true}).click();await page.locator('#wf-grid-start').fill('2026-12-14');await page.locator('#wf-grid-end').fill('2026-12-17');await page.getByRole('button',{name:'Show dates',exact:true}).click();
  for(const date of ['2026-12-14','2026-12-15','2026-12-16','2026-12-17'])await page.locator(`[data-wf-cell="${date}"][data-profile-id="${person}"]`).click();
@@ -106,4 +106,39 @@ test('recording and clearing work on an assigned holiday reuses its unit without
  let data=await stored(page);expect(data.lowDayCredits).toHaveLength(0);expect(data.timeOff.grants.find(g=>g.holidayId===h&&g.profileId===person).assignedDate).toBeNull();
  await page.locator(`.shift-cell[data-profile-id="${person}"][data-date="2026-12-09"]`).click();await page.getByRole('button',{name:'Clear Override',exact:true}).click();
  data=await stored(page);expect(data.lowDayCredits).toHaveLength(0);expect(data.timeOff.grants.find(g=>g.holidayId===h&&g.profileId===person).assignedDate).toBe('2026-12-09');
+});
+
+
+test('holiday creation cancels before and after choosing shifts without saving a declaration',async({page})=>{
+ await load(page,fixture());const before=await stored(page);
+ await page.getByRole('button',{name:'Add holiday',exact:true}).click();await page.locator('#wf-holiday [name="name"]').fill('Discard form');await page.locator('#wf-holiday [data-wf-close]').click();
+ expect((await stored(page)).timeOff.announcements).toEqual(before.timeOff.announcements);
+ for(const close of ['button','header']){
+  await page.getByRole('button',{name:'Add holiday',exact:true}).click();await page.locator('#wf-holiday [name="name"]').fill('Discard allocation');await page.getByRole('button',{name:'Choose shifts',exact:true}).click();
+  expect((await stored(page)).timeOff.announcements).toHaveLength(0);
+  if(close==='button')await page.locator('.time-off-content [data-wf-close]').click();else await page.getByLabel('Close time off',{exact:true}).click();
+  await expect(page.locator('.time-off-modal')).toHaveCount(0);expect((await stored(page)).timeOff.grants).toHaveLength(0);
+ }
+ expect((await stored(page)).annualBalances).toEqual(before.annualBalances);
+});
+test('allocation summary reserves its height so selecting and clearing shifts never moves the grid',async({page})=>{
+ const s=fixture();applyDemoTimeOff(s,'announce',{name:'Stable grid',countries:['EGY'],dates:['2026-12-14']},{role:'admin',today:'2026-12-09'});await load(page,s);
+ await page.getByRole('button',{name:'Public Holidays',exact:true}).click();await page.locator('[data-wf-open-holiday]').click();await page.waitForTimeout(350);
+ const top=()=>page.locator('.time-off-grid-scroll').evaluate(el=>{const modal=el.closest('.time-off-modal');return el.getBoundingClientRect().top-modal.getBoundingClientRect().top+modal.scrollTop;});
+ const before=await top(),cell=page.locator(`[data-wf-cell="2026-12-14"][data-profile-id="${person}"]`);
+ await cell.click();expect(Math.abs(await top()-before)).toBeLessThan(1);await cell.click();expect(Math.abs(await top()-before)).toBeLessThan(1);
+ await expect(page.locator('.holiday-selection-feedback')).toContainText('0 selected days');
+});
+test('Admin deletes a mistaken holiday while preserving mixed Annual approval and request history',async({page})=>{
+ const s=fixture(),actor={role:'admin',today:'2026-12-09'},h=applyDemoTimeOff(s,'create_holiday',{name:'Wrong Eid',countries:['EGY'],dates:['2026-12-14'],batches:[{profileId:person,dates:['2026-12-14','2026-12-15'],chargeYear:2026}]},actor);
+ const requestId=s.timeOff.requests[0].id;applyDemoTimeOff(s,'decide',{requestId,decision:'approved'},actor);await load(page,s);
+ await page.getByRole('button',{name:'Public Holidays',exact:true}).click();await page.locator(`[data-wf-remove-holiday="${h}"]`).click();await page.getByRole('button',{name:'Keep holiday',exact:true}).click();expect((await stored(page)).timeOff.announcements[0].removedAt).toBeUndefined();
+ await page.locator(`[data-wf-remove-holiday="${h}"]`).click();await expect(page.locator('.time-off-content')).toContainText('Mon, 14 Dec 2026');await page.locator('[data-wf-confirm-remove]').click();
+ await expect(page.locator('.time-off-content')).toContainText('No holidays declared');const data=await stored(page),r=data.timeOff.requests.find(r=>r.id===requestId);expect(data.timeOff.announcements[0].removedAt).toBeTruthy();expect(r.days.map(d=>d.status)).toEqual(['cancelled','approved']);expect(data.profiles.find(p=>p.id===person).remainingVacationDays).toBe(4);expect(data.publicHolidays).toHaveLength(0);
+});
+test('save holiday and allocations commits the draft together, and scoped supervisors cannot delete it',async({page})=>{
+ await load(page,fixture());await page.getByRole('button',{name:'Add holiday',exact:true}).click();await page.locator('#wf-holiday [name="name"]').fill('Committed Eid');await page.locator('#wf-holiday [name="startDate"]').fill('2026-12-14');await page.locator('#wf-holiday [name="endDate"]').fill('2026-12-14');await page.getByRole('button',{name:'Choose shifts',exact:true}).click();
+ await page.locator(`[data-wf-cell="2026-12-14"][data-profile-id="${person}"]`).click();expect((await stored(page)).timeOff.grants).toHaveLength(0);await page.getByRole('button',{name:'Save holiday and allocations',exact:true}).click();await expect(page.getByRole('button',{name:'Save selected allocations',exact:true})).toBeVisible();
+ const data=await stored(page);expect(data.timeOff.announcements).toHaveLength(1);expect(data.timeOff.grants.some(g=>g.profileId===person&&g.assignedDate==='2026-12-14')).toBe(true);
+ await page.getByLabel('Close time off',{exact:true}).click();await page.selectOption('#user-switcher','user-lead');await expect(page.getByRole('button',{name:'Public Holidays',exact:true})).toHaveCount(0);await expect(page.locator('[data-wf-remove-holiday]')).toHaveCount(0);
 });
