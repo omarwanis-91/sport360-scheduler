@@ -712,3 +712,11 @@ Holiday selection uses a reserved summary area with a short counter present even
 **Status:** Accepted; refines D-086 for new declarations
 
 Admin sets day counts beside selected countries in Add holiday, before Choose shifts. Default to the full official date count and allow whole days from zero to that count. A collapsed Person exceptions section replaces the country amount only for explicitly selected eligible people. Keep the existing department allocation, skip/later, request funding and approval flow. Intentional differences do not generate missing-day credits or unequal-allocation warnings. Country eligibility, issued units and deadlines remain snapshots; later profile changes do not recalculate them. Retain existing declarations, balances and history. Apply this feature and its guided tutorial to the separate manager demo as well as the original site.
+
+
+## D-090 - Compact Staffing Controls and Multi-Date Lead Selection
+
+**Date:** 2026-12-14
+**Status:** Accepted; refines staffing threshold ordering in D-087
+
+Use explicit per-shift on/off controls and interpret a 0/0 threshold pair as off. A standalone Danger zero remains active. Allow equal positive Warning/Danger values and prioritize Danger. Arrange related Settings beside each other on wide desktops. Holiday column selection toggles the eligible displayed shifts as one group. Replace the one-date lead dropdown with a schedule grid covering affected dates and teams, saving selected replacements atomically while permitting skipped dates. Retain normal Scheduler staging, permissions, working availability and unchanged underlying shifts. Team Alerts uses padded panels, shared holiday dates and compact names, counters, icons and date chips instead of repeated descriptions. Apply these changes and tutorial updates to original and demo.
