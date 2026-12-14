@@ -41,3 +41,5 @@ Lessons highlight real app controls and wait for their result. Input steps inclu
 4. Check account sign-in with a manager's own password, then test the visible keyword fallback separately. Check the copied role and department scope in each case.
 
 Country allowance practice uses the existing holiday declaration form: change a country default, expand Person exceptions and save an individual amount before allocation. Normal testing copies keep their existing grants; code updates enable the new controls without resetting histories. Exports taken after migration 054 should include the private `holiday_person_exceptions` table alongside the holiday tables; older baseline exports contain no such exceptions.
+
+The compact operations follow-up changes lead practice from a dropdown to clickable shift cells and enables Morning alerts explicitly in staffing practice. Settings uses wide-screen columns, holiday column actions toggle select/clear, and Days owed groups official dates once per holiday. Migration 055 is required only for the original database; demo saves use the same validation in its isolated local store.

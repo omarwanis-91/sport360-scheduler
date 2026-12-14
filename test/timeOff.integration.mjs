@@ -272,4 +272,24 @@ assert.ok((await workflow()).announcements.every(h=>h.personExceptions.every(e=>
 await login(artist);assert.ok((await workflow()).announcements.every(h=>h.personExceptions.every(e=>e.profileId===pe)));
 await db.exec('reset role');const allowanceAudit=await rows(file('../supabase/audit/044_holiday_country_allowances_audit.sql'));assert.equal(allowanceAudit.length,5);assert.deepEqual(allowanceAudit.filter(r=>!r.passed),[]);
 console.log('Country/person allowances, zero/default grants, scoped reads, locked eligibility, atomic creation, planned refunds, unchanged history and all five audit checks passed.');
+// Staffing off/equal semantics and one atomic save for the lead grid.
+await db.exec(file('../supabase/migrations/055_staffing_toggles_and_lead_grid.sql'));await login(admin);
+const thresholdRows=(await rows('select public.save_department_shift_staffing($1,$2) r',[edit,JSON.stringify([{statusId:'morning',warningBelow:3,dangerAtOrBelow:2},{statusId:'night',warningBelow:1,dangerAtOrBelow:1},{statusId:'midday',warningBelow:0,dangerAtOrBelow:0},{statusId:'ground',enabled:false,warningBelow:3,dangerAtOrBelow:2}])]))[0].r.rules.filter(r=>r.departmentId===edit);
+assert.equal(thresholdRows.length,2);assert.ok(!thresholdRows.some(r=>['midday','ground'].includes(r.statusId)));
+const saveLeads=async rowsInput=>(await rows('select public.save_daily_lead_assignments($1) r',[JSON.stringify(rowsInput)]))[0].r;
+const leadInput=[{departmentId:edit,date:'2027-11-01',profileId:pl},{departmentId:edit,date:'2027-11-02',profileId:pe}];
+const leadBalances=await balances(),leadSaved=await saveLeads(leadInput);assert.equal(leadSaved.leads.length,2);assert.deepEqual(await balances(),leadBalances);
+const allLeads=()=>inspect('select to_jsonb(l) row from public.department_daily_leads l order by id');const beforeInvalid=await allLeads();
+await assert.rejects(()=>saveLeads([{departmentId:edit,date:'2027-11-08',profileId:pl},{departmentId:edit,date:'2027-11-09',profileId:outsider}]),/available/);assert.deepEqual(await allLeads(),beforeInvalid);
+await assert.rejects(()=>saveLeads([leadInput[0],leadInput[0]]),/one lead/);
+await assert.rejects(()=>saveLeads([{departmentId:edit,date:'2027-11-06',profileId:pe}]),/available/);
+await db.exec('reset role');await db.exec(`insert into public.schedule_overrides(profile_id,shift_date,status_id) values('${pe}','2027-11-10','ground');`);await login(admin);
+await assert.rejects(()=>saveLeads([{departmentId:edit,date:'2027-11-10',profileId:pe}]),/available/);
+await login(manager);await saveLeads([{departmentId:edit,date:'2027-11-04',profileId:pe}]);
+await assert.rejects(()=>saveLeads([{departmentId:outside,date:'2027-11-04',profileId:outsider}]),/locked/);
+await assert.rejects(()=>saveLeads([{departmentId:edit,date:'2026-11-25',profileId:pe}]),/locked/);
+await login(artist);await assert.rejects(()=>saveLeads(leadInput),/locked/);await assert.rejects(()=>rows('select public.daily_lead_available($1,$2)',[pe,'2027-11-01']),/permission denied/);
+await login(admin);await saveLeads([{departmentId:edit,date:'2027-11-01',profileId:''}]);assert.ok(!(await allLeads()).some(r=>r.row.department_id===edit&&r.row.lead_date==='2027-11-01'));
+await db.exec('reset role');const leadGridAudit=await rows(file('../supabase/audit/045_staffing_toggles_and_lead_grid_audit.sql'));assert.equal(leadGridAudit.length,5);assert.deepEqual(leadGridAudit.filter(r=>!r.passed),[]);
+console.log('Staffing zero/off/equal thresholds, atomic lead batches, availability, role/team/date guards and unchanged balances passed.');
 await db.close();

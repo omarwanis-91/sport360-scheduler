@@ -4,8 +4,10 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Release staffing toggles and lead grid: apply migration 055, pass all five audit 045 rows, review the PR and verify original/demo using `docs/COMPACT_OPERATIONS.md`.
+
 - [x] Merge PR #68 after passing checks; verify compact Settings panels and threshold saving in original/demo. No migration required.
-- [ ] Release country holiday allowances and optional person exceptions: apply migration 054, pass all five audit 044 checks, review the matching PR and verify original/demo using `docs/HOLIDAY_ALLOWANCES.md`.
+- [x] User confirmed migration 054/all five audit 044 rows; PR #69 merged and original/demo allowance controls were verified.
 
 - [ ] Release holiday draft cancellation/removal: apply migration 053, pass all five audit 043 checks, review/merge the matching PR and verify original/demo using `docs/HOLIDAY_LIFECYCLE.md`.
 

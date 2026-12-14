@@ -69,7 +69,7 @@ test('employee requests and profile history remain private, with lead replacemen
   await page.locator('#user-switcher').selectOption('user-employee');await requests(page);const form=await fillRequest(page,{person:'emp-004',type:'paternity',start:'2026-12-01',end:'2026-12-02'});
   await expect(form.locator('[name="profileId"] option')).toHaveCount(1);await form.getByRole('button',{name:'Submit Special Leave'}).click();await expect(page.getByRole('button',{name:'Approve Special Leave'})).toHaveCount(0);
   await page.locator('#close-drawer').click();await page.locator('#user-switcher').selectOption('user-admin');await requests(page);await page.locator('.request-row[data-request-id]').click();await page.getByRole('button',{name:'Approve Special Leave'}).click();
-  await expect(page.locator('.drawer')).toContainText('Replacement lead');await page.getByRole('button',{name:/Skip/}).click();await page.locator('#close-drawer').click();
+  await expect(page.locator('.lead-choice-grid')).toBeVisible();await page.getByRole('button',{name:/Skip/}).click();await page.locator('#close-drawer').click();
   await page.locator('#user-switcher').selectOption('user-employee');await page.getByRole('button',{name:'My Profile',exact:true}).click();
   await expect(page.locator('.profile-special-leave')).toContainText('Paternity');await expect(page.locator('.profile-special-leave')).not.toContainText('available');
   await page.locator('[data-calendar-next]').click();await expect(page.locator('.month-day[data-date="2026-12-01"]')).toHaveClass(/special_paternity/);

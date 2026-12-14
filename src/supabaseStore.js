@@ -395,6 +395,10 @@ function createRemoteStore(client) {
     async decideSpecialLeave(requestId,decision) {
       return fromDbSpecialResult(await client.rpc("decide_special_leave_request",{p_request:requestId,p_decision:decision}));
     },
+    async saveDailyLeadAssignments(rows) {
+      const result=await client.rpc("save_daily_lead_assignments",{p_rows:rows});
+      return result.leads.map(fromDbLead);
+    },
     async upsertDailyLead(lead) {
       await client.upsert("department_daily_leads", toDbLead(lead), "department_id,lead_date");
     },

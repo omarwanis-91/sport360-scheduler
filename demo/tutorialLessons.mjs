@@ -148,12 +148,12 @@ export function buildTutorialChapters(context, bridge) {
           "You assigned a daily lead and restored the weekly assignment.", "scheduler", [
             click("#toggle-scheduler-edit", "Edit daily leads", "Enter the dedicated lead assignment mode.", () => ui().schedulerEditMode),
             click(`[data-open-drawer="lead"][data-date="${c.date}"]`, "Choose the date", "Open the date to choose an available lead.", () => drawer("lead")),
-            select('#lead-form [name="profileId"]', c.employeeId, "Choose the teammate", `Select ${c.employeeName}. Only available people are offered.`),
+            click(`[data-lead-pick="${c.employeeId}"][data-date="${c.date}"]`, "Choose the teammate", `Select ${c.employeeName}. Click the working shift; unavailable shifts are dimmed.`),
             click("#lead-form button.primary", "Stage the lead", "Stage Lead previews the change.", () => ui().schedulerLeadDrafts.length > 0),
             click("#save-scheduler-edit", "Commit the lead", "Save applies this date-specific lead.", () => state().departmentLeads.some((row) => row.date === c.date && row.profileId === c.employeeId)),
             click("#toggle-scheduler-edit", "Edit daily leads again", "Return to the lead mode."),
             click(`[data-open-drawer="lead"][data-date="${c.date}"]`, "Reopen the date", "Reset this date to its recurring lead.", () => drawer("lead")),
-            select('#lead-form [name="profileId"]', "", "Use weekly rotation", "Choose the option that uses the saved weekly lead."),
+            click(`[data-lead-weekly="${c.date}"]`, "Use weekly rotation", "Click Weekly rotation above this date."),
             click("#lead-form button.primary", "Stage the reset", "Stage the return to the weekly lead.", () => ui().schedulerLeadDrafts.length > 0),
             click("#save-scheduler-edit", "Save the reset", "The weekly lead resolves for this date again.", () => !state().departmentLeads.some((row) => row.date === c.date && row.departmentId === c.teamId))
           ]),
@@ -162,8 +162,8 @@ export function buildTutorialChapters(context, bridge) {
             click(cell(c.actorId), "Open the current lead's day", `Open ${c.actorName}'s cell. The daily lead and underlying shift are separate.`, () => drawer("shift")),
             pickShift("sick", "Sick"),
             click("#shift-form button.primary", "Save the absence", "The application prompts for a replacement when coverage is lost.", () => drawer("lead") && ui().drawer.replacement),
-            read(".lead-only-summary", "This date needs coverage", "Choose an available teammate. Skip for now leaves the gap for later."),
-            select('#lead-form [name="profileId"]', c.employeeId, "Select the replacement", `Choose ${c.employeeName}.`),
+            read("#lead-grid-editor", "This date needs coverage", "Choose an available teammate. Skip for now leaves the gap for later."),
+            click(`[data-lead-pick="${c.employeeId}"][data-date="${c.date}"]`, "Select the replacement", `Choose ${c.employeeName}.`),
             click("#lead-form button.primary", "Save the replacement", "The absent person stays Sick and the new lead covers this date.", () => state().departmentLeads.some((row) => row.date === c.date && row.profileId === c.employeeId)),
             read(cell(), "Check the new lead", "The replacement now appears as Lead on the board.")
           ])
@@ -216,12 +216,12 @@ export function buildTutorialChapters(context, bridge) {
         lesson("annual-lead", "Approve a lead's leave and repair coverage", "Skip a prompt, then fill the missing lead from Scheduler.",
           "You approved a lead's leave and repaired the first affected day's coverage.", "requests", [
             showRequest(), approve(),
-            read(".lead-only-summary", "A replacement is needed", "The first affected daily lead opens after approval."),
+            read("#lead-grid-editor", "A replacement is needed", "Affected dates appear together. Click an available working shift for each replacement."),
             click("#skip-lead-replacement", "Skip for now", "This postpones the assignment while keeping the approved leave."),
             read(".workspace", "Return to the affected dates", "Continue opens Scheduler at the dates that need coverage.", () => navigate("scheduler")),
             click("#toggle-scheduler-edit", "Edit daily leads", "Use the dedicated lead mode to repair the gap."),
             click(`[data-open-drawer="lead"][data-date="${c.date}"]`, "Open the first affected date", "Choose someone who is available.", () => drawer("lead")),
-            select('#lead-form [name="profileId"]', c.employeeId, "Choose a teammate", `Select ${c.employeeName}.`),
+            click(`[data-lead-pick="${c.employeeId}"][data-date="${c.date}"]`, "Choose a teammate", `Select ${c.employeeName}.`),
             click("#lead-form button.primary", "Stage the assignment", "Prepare this day's coverage.", () => ui().schedulerLeadDrafts.length > 0),
             click("#save-scheduler-edit", "Save the replacement", "Repeat the process for other affected days.", () => state().departmentLeads.some((row) => row.date === c.date && row.profileId === c.employeeId))
           ]),

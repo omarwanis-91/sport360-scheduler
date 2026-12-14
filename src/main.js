@@ -1,4 +1,4 @@
-import {staffingShifts,validateStaffingRules,staffingCoverage} from "./staffing.mjs";
+import {staffingShifts,validateStaffingRules,staffingCoverage,weekdayDate} from "./staffing.mjs";
 import {renderStaffingWarnings,renderStaffingSettings} from "./staffingView.mjs";
 import {applyDemoTimeOff} from "./timeOff.mjs";
 import {createTimeOffUI} from "./timeOffView.mjs";
@@ -799,7 +799,7 @@ function openLeadReplacement(assignments, returnDrawer = null) {
   const unique = new Map(assignments.map((entry) => [`${entry.departmentId}/${entry.date}`, entry]));
   const [next, ...remaining] = [...unique.values()].filter(({ departmentId, date }) =>
     canManageDepartment(departmentId) && editableDate(date) && leadAvailabilityForDepartmentDate(departmentId, date).missing);
-  ui.drawer = next ? { type: "lead", ...next, replacement: true, remaining, returnDrawer } : returnDrawer;
+  ui.drawer = next ? { type: "lead", ...next, replacement: true, assignments:[next,...remaining], choices:{}, returnDrawer } : returnDrawer;
 }
 
 function stageDailyLead(departmentId, date, profileId) {
@@ -3416,7 +3416,7 @@ function renderSettings() {
           </form>
           <p class="hint">Applies to new worked-day credits and newly reviewed holidays. Existing deadlines stay as saved.</p>
         </section>` : ""}
-        <section class="list-panel calendar-workflow-panel" aria-labelledby="settings-shift-labels">
+        <section class="list-panel calendar-workflow-panel settings-status-panel" aria-labelledby="settings-shift-labels">
           <div class="team-section-head"><h2 id="settings-shift-labels">Shift Labels</h2>
             <button class="primary" data-open-drawer="status">${icons.plus} New Status</button>
           </div>
@@ -3763,8 +3763,8 @@ function renderDrawer() {
   };
 
   return `
-    ${isProfile ? '<div class="profile-editor-scrim" aria-hidden="true"></div>' : ""}
-    <aside class="drawer open ${isCentered ? "creation-modal" : "edit-sidebar"} ${isProfile ? "profile-editor-modal" : ""} ${ui.drawer.type === "request-detail" ? "request-review-modal" : ""}" role="dialog" aria-modal="true" aria-labelledby="drawer-title" tabindex="-1">
+    ${isProfile || ui.drawer.type === "lead" ? '<div class="profile-editor-scrim" aria-hidden="true"></div>' : ""}
+    <aside class="drawer open ${isCentered ? "creation-modal" : "edit-sidebar"} ${isProfile ? "profile-editor-modal" : ""} ${ui.drawer.type === "lead" ? "lead-grid-modal" : ""} ${["request-detail","lead"].includes(ui.drawer.type) ? "request-review-modal" : ""}" role="dialog" aria-modal="true" aria-labelledby="drawer-title" tabindex="-1">
       <div class="drawer-head">
         <div>
           <span class="eyebrow">${ui.drawer.type === "request-detail" ? "Review" : isCreation ? "Create" : "Details"}</span>
@@ -3890,7 +3890,7 @@ function renderTeamStaffing(){
   if(!state.staffing?.enabled)return '';
   const scope=ui.peopleDepartmentId==='all'?staffingDepartments():staffingDepartments().filter(d=>departmentScopeIds(ui.peopleDepartmentId).includes(d.id));
   const dates=datesBetween(ui.staffingFrom,ui.staffingThrough),rules=state.staffing.rules.filter(r=>scope.some(d=>d.id===r.departmentId));
-  return `<section class="list-panel staffing-team-panel"><h2>Shift staffing alerts</h2><form id="staffing-alert-range" class="time-off-controls"><label>From<input name="from" type="date" required value="${ui.staffingFrom}"></label><label>Through<input name="through" type="date" required min="${ui.staffingFrom}" value="${ui.staffingThrough}"></label><button class="ghost">Show alerts</button></form><p class="hint">${scope.map(d=>escapeHtml(d.name)).join(' · ')} · saved schedules in the selected range. Pending leave is previewed during review.</p>${rules.length?renderStaffingWarnings(state,staffingCoverage(state,{departmentIds:scope.map(d=>d.id),dates}),{empty:true}):'<p class="hint">No shift thresholds configured for these departments.</p>'}</section>`;
+  return `<section class="list-panel staffing-team-panel"><h2>Shift staffing alerts</h2><form id="staffing-alert-range" class="time-off-controls"><label>From<input name="from" type="date" required value="${ui.staffingFrom}"></label><label>Through<input name="through" type="date" required min="${ui.staffingFrom}" value="${ui.staffingThrough}"></label><button class="ghost">Show alerts</button></form><div class="alert-scope-tags">${scope.map(d=>`<span>${escapeHtml(d.name)}</span>`).join('')}</div>${rules.length?renderStaffingWarnings(state,staffingCoverage(state,{departmentIds:scope.map(d=>d.id),dates}),{empty:true}):'<p class="hint">Alerts off for these departments.</p>'}</section>`;
 }
 function renderTeamAlerts(credits, holidayAlerts, motion, annualAlerts = []) {
   if(timeOffUI?.enabled())return `<section id="team-alerts-panel" role="tabpanel" aria-labelledby="team-alerts-tab">${renderTeamStaffing()}${annualAlerts.length?`<section class="annual-balance-alerts"><h2>Negative Annual balances</h2>${annualAlerts.map(({profile,balances})=>`<button class="annual-balance-alert" data-open-drawer="person" data-profile-id="${profile.id}">${profileName(profile)} · ${balances.map(b=>`${b.year}: ${b.remaining}`).join(" · ")}</button>`).join("")}</section>`:""}${timeOffUI.owed(visibleProfiles().filter(p=>(ui.peopleDepartmentId==="all"||profileBelongsToDepartment(p,ui.peopleDepartmentId))&&(isAdmin()||canManageProfileDepartment(p))))}</section>`;
@@ -4895,45 +4895,24 @@ function renderVacationImpactRow(row, requestStatus, profileId) {
   `;
 }
 
+function leadGridAssignments(){return ui.drawer.assignments||[{departmentId:activeDrawerDepartmentId(),date:ui.drawer.date}];}
 function leadDrawer() {
-  const departmentId = activeDrawerDepartmentId();
-  const lead = dailyLeadOverrideForDate(departmentId, ui.drawer.date);
-  const weeklyLead = departmentLeadForDateLogic(state, departmentId, ui.drawer.date, { useDailyOverride: false }).profile;
-  const candidates = availableLeadCandidates(departmentId, ui.drawer.date);
-  const replacement = ui.drawer.replacement;
-  const staged = schedulerLeadDraftForDate(departmentId, ui.drawer.date);
-  const selectedId = replacement ? "" : (staged || lead)?.profileId || "";
-  const canEdit = (ui.schedulerEditMode || replacement) && canManageDepartment(departmentId)
-    && editableDate(ui.drawer.date) && !isRolePreviewActive();
-  const department = byId(state.departments, departmentId);
-  const leadHealth = leadAvailabilityForDepartmentDate(departmentId, ui.drawer.date);
-  const activeLeadText = leadHealth.available
-    ? `${leadHealth.profile.name} is active for this day.`
-    : leadHealth.profile ? `${leadHealth.profile.name} is ${leadHealth.schedule?.label || "unavailable"} on this day.` : "No leader is assigned for this day.";
-  return `
-    <div class="lead-only-editor">
-      <div class="lead-only-summary ${leadHealth.missing ? "missing" : ""}">
-        <div>
-          <span class="eyebrow">${department.name}</span>
-          <strong>${formatDay(ui.drawer.date)} ${formatDate(ui.drawer.date)}</strong>
-          <small>${ui.drawer.date}</small>
-        </div>
-        <span class="lead-state">${leadHealth.missing ? "Needs lead" : "Covered"}</span>
-      </div>
-      <p class="lead-only-copy">${escapeHtml(activeLeadText)}</p>
-      ${lead ? `<p class="hint">Saved daily override · ${escapeHtml(byId(state.profiles, lead.profileId)?.name || "Unavailable")}</p>` : ""}
-
-      <form id="lead-form" class="day-lead-form">
-        <label>${replacement ? "Replacement lead" : "Daily lead override"}<select name="profileId" ${canEdit ? "" : "disabled"} ${replacement ? "required" : ""}>
-          <option value="">${replacement ? "Choose a replacement lead" : `Use weekly rotation (${escapeHtml(weeklyLead?.name || "Unassigned")})`}</option>
-          ${candidates.map((profile) => `<option value="${profile.id}" ${selectedId === profile.id ? "selected" : ""}>${escapeHtml(profile.name)}</option>`).join("")}
-        </select></label>
-        <p class="hint">${candidates.length ? "Only people available on this day are listed." : "No available replacement leaders for this department on this day."}</p>
-        <button class="primary wide" ${canEdit && (!replacement || candidates.length) ? "" : "disabled"}>${replacement ? "Save Lead" : "Stage Lead"}</button>
-        ${replacement ? '<button class="ghost wide" id="skip-lead-replacement" type="button">Skip for now</button>' : ""}
-      </form>
-    </div>
-  `;
+  const rows=leadGridAssignments(),choices=ui.drawer.choices||{},replacement=ui.drawer.replacement;
+  const departmentId=ui.drawer.departmentId||rows[0].departmentId,dates=[...new Set(rows.filter(r=>r.departmentId===departmentId).map(r=>r.date))].sort();
+  ui.drawer.departmentId=departmentId;
+  const teams=[...new Set(rows.map(r=>r.departmentId))],people=leadCandidates(departmentId),canEdit=!isRolePreviewActive()&&(ui.schedulerEditMode||replacement)&&canManageDepartment(departmentId);
+  const picked=date=>Object.hasOwn(choices,departmentId+'/'+date)?choices[departmentId+'/'+date]:replacement?undefined:(schedulerLeadDraftForDate(departmentId,date)||dailyLeadOverrideForDate(departmentId,date))?.profileId||'';
+  return `<div id="lead-grid-editor" class="drawer-stack"><div class="lead-grid-toolbar"><div class="filter-group">${teams.map(id=>`<button type="button" class="segment ${id===departmentId?'active':''}" data-lead-team="${id}">${escapeHtml(byId(state.departments,id)?.name)}</button>`).join('')}</div><span class="hint">${Object.keys(choices).length} / ${rows.length} selected</span></div>
+    <form id="lead-form" class="drawer-stack"><div class="time-off-grid-scroll"><table class="time-off-grid lead-choice-grid"><thead><tr><th>People</th>${dates.map(date=>`<th data-lead-date="${date}">${weekdayDate(date)}${!replacement?`<button type="button" class="ghost ${picked(date)===''?'active':''}" data-lead-weekly="${date}" title="Use weekly rotation (${escapeHtml(departmentLeadForDateLogic(state,departmentId,date,{useDailyOverride:false}).profile?.name||'Unassigned')})" ${canEdit&&editableDate(date)?'':'disabled'}>Weekly rotation</button>`:''}</th>`).join('')}</tr></thead><tbody>${people.map(p=>`<tr><th>${profileName(p)}</th>${dates.map(date=>{const shift=scheduleFor(p.id,date),selected=picked(date)===p.id,allowed=canEdit&&editableDate(date)&&isScheduleLeadAvailable(shift);return `<td><button type="button" class="time-off-cell ${shift.id} ${selected?'selected':''}" data-lead-pick="${p.id}" data-date="${date}" aria-pressed="${selected}" ${allowed?'':'disabled'}><span class="shift-icon">${selected?icons.lead:statusIcons[shift.id]||icons.scheduler}</span><strong>${selected?'Lead':escapeHtml(displayStatusLabel(shift))}</strong></button></td>`;}).join('')}</tr>`).join('')}</tbody></table></div><div class="time-off-controls"><button class="primary" ${canEdit&&Object.keys(choices).length&&!isMutationPending()?'':'disabled'}>${replacement?'Save leads':'Stage leads'}</button>${replacement?'<button class="ghost" id="skip-lead-replacement" type="button">Skip for now</button>':''}</div></form></div>`;
+}
+function bindLeadGrid(){
+  const editor=document.querySelector('#lead-grid-editor');if(!editor)return;
+  editor.querySelector('#lead-form').addEventListener('submit',saveLead);
+  const refresh=focus=>{const scroll=editor.querySelector('.time-off-grid-scroll'),position=[scroll.scrollLeft,scroll.scrollTop];editor.outerHTML=leadDrawer();bindLeadGrid();const next=document.querySelector('#lead-grid-editor .time-off-grid-scroll');next.scrollLeft=position[0];next.scrollTop=position[1];if(focus)document.querySelector(focus)?.focus({preventScroll:true});};
+  editor.querySelectorAll('[data-lead-pick]').forEach(button=>button.addEventListener('click',()=>{if(isMutationPending()||isRolePreviewActive())return;ui.drawer.choices||={};const key=ui.drawer.departmentId+'/'+button.dataset.date;if(ui.drawer.choices[key]===button.dataset.leadPick)delete ui.drawer.choices[key];else ui.drawer.choices[key]=button.dataset.leadPick;refresh(`[data-lead-pick="${button.dataset.leadPick}"][data-date="${button.dataset.date}"]`);}));
+  editor.querySelectorAll('[data-lead-weekly]').forEach(button=>button.addEventListener('click',()=>{ui.drawer.choices||={};ui.drawer.choices[ui.drawer.departmentId+'/'+button.dataset.leadWeekly]='';refresh(`[data-lead-weekly="${button.dataset.leadWeekly}"]`);}));
+  editor.querySelectorAll('[data-lead-team]').forEach(button=>button.addEventListener('click',()=>{ui.drawer.departmentId=button.dataset.leadTeam;refresh();}));
+  editor.querySelector('#skip-lead-replacement')?.addEventListener('click',()=>{ui.drawer=ui.drawer.returnDrawer||null;render();});
 }
 
 function renderBulkShiftRow(profile, date, canEdit) {
@@ -5317,7 +5296,7 @@ function closeDrawerWithMotion() {
     if (ui.drawer !== closingDrawer) return;
     ui.pendingPhotoFile = null;
     ui.pendingPhotoDataUrl = "";
-    if (closingDrawer?.replacement) openLeadReplacement(closingDrawer.remaining, closingDrawer.returnDrawer);
+    if (closingDrawer?.replacement) ui.drawer = closingDrawer.returnDrawer || null;
     else ui.drawer = null;
     render();
     if (closingDrawer?.type === "profile") {
@@ -5442,7 +5421,7 @@ function bindEvents() {
   });
 
   document.querySelector("#close-drawer")?.addEventListener("click", closeDrawerWithMotion);
-  document.querySelector("#skip-lead-replacement")?.addEventListener("click", closeDrawerWithMotion);
+
   document.querySelector("#replacement-person-filter")?.addEventListener("change", (event) => {
     ui.lowDayPerson = event.target.value;
     render();
@@ -5772,6 +5751,7 @@ function bindEvents() {
   document.querySelector("#low-day-expiry-form")?.addEventListener("submit", saveLowDayExpiry);
   document.querySelector('#staffing-settings-department')?.addEventListener('change',e=>{ui.staffingDepartmentId=e.target.value;ui.staffingDraft=null;render();});
   document.querySelector('#staffing-settings-form')?.addEventListener('submit',saveStaffingThresholds);
+  for(const toggle of document.querySelectorAll('.staffing-shift-toggle input'))toggle.addEventListener('change',()=>{const id=toggle.name.replace('-enabled','');for(const key of ['warning','danger'])toggle.form.elements[id+'-'+key].disabled=!toggle.checked;});
   const staffingRange=document.querySelector('#staffing-alert-range');
   if(staffingRange){staffingRange.elements.from.addEventListener('change',()=>{staffingRange.elements.through.min=staffingRange.elements.from.value;if(staffingRange.elements.through.value<staffingRange.elements.from.value)staffingRange.elements.through.value=staffingRange.elements.from.value;});staffingRange.addEventListener('submit',e=>{e.preventDefault();const from=staffingRange.elements.from.value,through=staffingRange.elements.through.value;if(through<from||dateDiff(from,through)>365){notify('Choose a staffing alert range of up to 366 days.','error');return;}ui.staffingFrom=from;ui.staffingThrough=through;render();});}
 
@@ -5789,7 +5769,7 @@ function bindEvents() {
   document.querySelector("#onboarding-approval-form")?.addEventListener("submit", approveOnboardingProfile);
   bindPhotoUploader();
   document.querySelector("#request-form")?.addEventListener("submit", saveVacationRequest);
-  document.querySelector("#lead-form")?.addEventListener("submit", saveLead);
+  bindLeadGrid();
   document.querySelector("#day-bulk-form")?.addEventListener("submit", saveDayBulkOverrides);
   bindDayEditorPreview();
   document.querySelector("#department-form")?.addEventListener("submit", saveDepartment);
@@ -6388,7 +6368,7 @@ async function saveHolidaySelection(event, remove) {
 async function saveStaffingThresholds(event){
  event.preventDefault();if(!isAdmin()||isRolePreviewActive()||isMutationPending()||!state.staffing?.enabled)return;
  const form=event.currentTarget,departmentId=form.dataset.departmentId;
- ui.staffingDraft={departmentId,rules:staffingShifts.map(([statusId])=>({statusId,warningBelow:form.elements[statusId+'-warning'].value,dangerAtOrBelow:form.elements[statusId+'-danger'].value}))};
+ ui.staffingDraft={departmentId,rules:staffingShifts.map(([statusId])=>({statusId,enabled:form.elements[statusId+'-enabled'].checked,warningBelow:form.elements[statusId+'-warning'].value,dangerAtOrBelow:form.elements[statusId+'-danger'].value}))};
  let rules;try{rules=validateStaffingRules(ui.staffingDraft.rules);}catch(error){notify(error.message,'error');return;}
  await runMutation('staffing-settings',{pending:'Saving thresholds…',success:'Department shift thresholds saved.',failure:'Thresholds could not be saved.'},async()=>{
   if(dataStore.mode==='demo'){state.staffing.rules=state.staffing.rules.filter(r=>r.departmentId!==departmentId).concat(rules.map(r=>({...r,departmentId})));audit('staffing.thresholds_updated','department',departmentId,'Department shift thresholds updated');await saveState();}
@@ -7126,33 +7106,22 @@ async function persistDailyLead({ departmentId, date, profileId }) {
   audit("department.lead_set", "department_lead", payload.id, `${date} lead`);
 }
 
+async function persistDailyLeadBatch(rows){
+  for(const {departmentId,date,profileId} of rows){if(!canManageDepartment(departmentId)||!editableDate(date)||isRolePreviewActive())throw new Error('This date or department is locked.');if(profileId&&!availableLeadCandidates(departmentId,date).some(p=>p.id===profileId))throw new Error('Choose a team member who is available on that date.');}
+  const keys=new Set(rows.map(r=>r.departmentId+'/'+r.date));let saved;
+  if(dataStore.mode==='supabase')saved=await dataStore.saveDailyLeadAssignments(rows);
+  else saved=rows.filter(r=>r.profileId).map(r=>({...r,id:dailyLeadOverrideForDate(r.departmentId,r.date)?.id||makeId('lead')}));
+  state.departmentLeads=state.departmentLeads.filter(r=>!keys.has(r.departmentId+'/'+r.date)).concat(saved);
+  if(dataStore.mode!=='supabase')for(const row of rows)audit(row.profileId?'department.lead_set':'department.lead_cleared','department',row.departmentId,row.date+' lead');
+  await saveState();
+}
 async function saveLead(event) {
-  event.preventDefault();
-  const { date, replacement, remaining, returnDrawer } = ui.drawer;
-  const departmentId = activeDrawerDepartmentId();
-  if ((!ui.schedulerEditMode && !replacement) || !canManageDepartment(departmentId) || !editableDate(date)
-    || isRolePreviewActive() || isMutationPending()) return;
-  const profileId = new FormData(event.currentTarget).get("profileId");
-  if (profileId && !availableLeadCandidates(departmentId, date).some((profile) => profile.id === profileId)) {
-    notify("Choose a team member who is available on that date.", "error");
-    return;
-  }
-  if (!replacement) {
-    stageDailyLead(departmentId, date, profileId);
-    ui.drawer = null;
-    renderWithScheduleScroll(`.date-head[data-date="${date}"]`);
-    return;
-  }
-  if (!profileId) return;
-  await runMutation("daily-lead", {
-    pending: "Saving replacement lead…",
-    success: "Replacement lead saved.",
-    failure: "The replacement lead could not be saved."
-  }, async () => {
-    await persistDailyLead({ departmentId, date, profileId });
-    await saveState();
-    openLeadReplacement(remaining, returnDrawer);
-  });
+  event.preventDefault();if(isMutationPending()||isRolePreviewActive())return;
+  const replacement=ui.drawer.replacement,assignments=leadGridAssignments(),returnDrawer=ui.drawer.returnDrawer;
+  const rows=assignments.filter(r=>Object.hasOwn(ui.drawer.choices||{},r.departmentId+'/'+r.date)).map(r=>({...r,profileId:ui.drawer.choices[r.departmentId+'/'+r.date]}));
+  if(!rows.length||!ui.schedulerEditMode&&!replacement)return;
+  if(!replacement){for(const row of rows)stageDailyLead(row.departmentId,row.date,row.profileId);ui.drawer=null;renderWithScheduleScroll();return;}
+  await runMutation('daily-lead',{pending:'Saving leads…',success:'Lead assignments saved.',failure:'Lead assignments could not be saved.'},async()=>{await persistDailyLeadBatch(rows);openLeadReplacement(assignments,returnDrawer);});
 }
 
 async function saveLeadRotation(event) {
@@ -7263,11 +7232,7 @@ async function saveSchedulerLeadDrafts() {
     success: drafts.length ? `Saved ${drafts.length} lead ${drafts.length === 1 ? "change" : "changes"}.` : "No staged scheduler changes.",
     failure: "The scheduler edits could not be saved."
   }, async () => {
-    for (const draft of drafts) {
-      await persistDailyLead(draft);
-      ui.schedulerLeadDrafts = ui.schedulerLeadDrafts.filter((item) => item !== draft);
-    }
-    await saveState();
+    if(drafts.length)await persistDailyLeadBatch(drafts);
     ui.schedulerEditMode = false;
     ui.schedulerLeadDrafts = [];
     render();
@@ -7537,7 +7502,7 @@ timeOffUI=createTimeOffUI({
  departments:staffingDepartments,allocationDepartment:()=>ui.peopleDepartmentId!=="all"?ui.peopleDepartmentId:ui.selectedDepartmentId,staffing:staffingWarnings,
  schedule:scheduleFor,
  impact:(p,dates)=>{const people=visibleProfiles().filter(person=>profileDepartmentIds(person).some(id=>profileDepartmentIds(p).includes(id)));const department=byId(state.departments,p.departmentId);return dates.map(date=>{const before=coverageForDate(people,date).available,shift=scheduleFor(p.id,date);return {date,before,after:Math.max(0,before-(shift.kind==='working'&&shift.id!=='ground'?1:0)),target:coverageTargetForDepartment(department),events:scopedEvents(profileDepartmentIds(p),date,date).map(e=>e.title)};});},
- state:()=>state,ui:()=>ui,profile:currentProfile,userId:()=>currentUser()?.id,today:todayIso,
+ icons,state:()=>state,ui:()=>ui,profile:currentProfile,userId:()=>currentUser()?.id,today:todayIso,
  supervisor:()=>isAdmin()||isLead(),admin:isAdmin,readonly:isRolePreviewActive,
  manage:p=>isAdmin()||canManageProfileDepartment(p),manageDepartment:canManageDepartment,name:profileName,avatar,topbar:renderTopbar,render,notify,
  async mutate(action,input,done){

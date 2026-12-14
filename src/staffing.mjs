@@ -9,10 +9,11 @@ export function validateStaffingRules(rules){
   return rules.map(rule=>{
     if(!staffingShifts.some(([id])=>id===rule.statusId)||seen.has(rule.statusId))throw new Error('Choose each working shift once.');
     seen.add(rule.statusId);
-    const number=value=>value===''||value==null?null:Number(value);
-    const warningBelow=number(rule.warningBelow),dangerAtOrBelow=number(rule.dangerAtOrBelow);
+    const number=value=>rule.enabled===false||value===''||value==null?null:Number(value);
+    let warningBelow=number(rule.warningBelow),dangerAtOrBelow=number(rule.dangerAtOrBelow);
     for(const value of [warningBelow,dangerAtOrBelow])if(value!==null&&(!Number.isInteger(value)||value<0||value>1000))throw new Error('Thresholds must be whole numbers from 0 to 1000.');
-    if(warningBelow!==null&&dangerAtOrBelow!==null&&dangerAtOrBelow>=warningBelow)throw new Error('Danger must be lower than the warning threshold.');
+    if(rule.enabled===false||warningBelow===0&&dangerAtOrBelow===0){warningBelow=null;dangerAtOrBelow=null;}
+    if(warningBelow!==null&&dangerAtOrBelow!==null&&dangerAtOrBelow>warningBelow)throw new Error('Danger cannot be greater than Warning.');
     return {statusId:rule.statusId,warningBelow,dangerAtOrBelow};
   }).filter(r=>r.warningBelow!==null||r.dangerAtOrBelow!==null);
 }
