@@ -680,3 +680,16 @@ Admin declares official dates and eligible countries. Every eligible person rece
 Selections use Holiday Days, then valid Low Days, then pending Annual for excess dates. A holiday replacement after its deadline is a supervisor-approved holiday exception, not Annual. Reserve exact dates and credit units pending a decision. Supervisors can approve, reject or assign the same number of substitute dates directly, retaining original dates and recording an employee-visible update. All new request types start by asking supervisors whether they request for themselves or a managed employee. Artists select their own dates or click My Profile; supervisors can select in Scheduler. Weekends and unavailable dates are disabled. Existing taken bookings stay protected; eligible historical replacement recording remains available.
 
 Planned holiday leave explicitly tells employees it uses Annual while awaiting an announcement. Only eligible matching future tagged dates convert. Pending dates retain their pending state; approved dates retain approval and refund their original Annual charge year exactly once. Ordinary Annual and completed leave do not silently change. Special Leave retains removable catalog types and isolation from Annual/Sick. Working an allocated holiday releases its entitlement and never also awards a Low Day. All write authorization remains server-side.
+
+## D-087 - Department Holiday Allocation and Shift Staffing Warnings
+
+**Date:** 2026-12-14
+**Status:** Accepted
+
+Holiday allocation uses a department selector; date-column selection affects only the displayed department. Switching teams preserves selections and saves each person's dates once, including shared members. Keep the modal and scrim mounted during local selection changes, preserve scroll/focus, and show weekdays with holiday dates, requests and deadlines.
+
+Admin configures optional thresholds for each department's Morning, Mid-day, Night and On Ground shifts in overall Settings. Warning means fewer than X; Danger means Y or fewer, including zero. When both exist, Y must be lower than X. Thresholds advise rather than block approvals. A daily Lead counts in their underlying scheduled working shift; On Ground is separate. Count actual department memberships, once per person in a department, independent of display placement. Shared members affect each actual department, within the viewer's scope. Disclose unassigned people and avoid inventing shortages on dates with no known schedules.
+
+Request and allocation reviews show projected counts for affected departments; Team Alerts shows saved counts per department in a selectable date range (next 30 days initially). Pending leave is excluded from saved counts until approved. Thresholds are stored in Supabase, with scoped reads and Admin-only atomic writes; local demo behavior mirrors them.
+
+From this date, requested fixes apply to both the original site and the separate manager demo until the user says "Stop applying to demo". Code-only demo updates preserve the active browser's testing history; refreshing its source data remains a separate operation.

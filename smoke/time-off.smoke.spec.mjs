@@ -79,6 +79,7 @@ test('remote request uses the shared RPC and reloads authoritative exact-date hi
  await page.addInitScript(()=>localStorage.setItem('sport360-supabase-session',JSON.stringify({access_token:'test-access',refresh_token:'test-refresh',expires_at:Date.now()+3600000,user:{id:'admin-user',email:'admin@test'}})));
  await page.route(`${url}/rest/v1/**`,async r=>{
   const name=new URL(r.request().url()).pathname.split('/').at(-1);
+  if(name==='get_department_shift_staffing')return r.fulfill({json:{enabled:true,rules:[]}});
   if(name==='get_time_off_workflow')return r.fulfill({json:flow});
   if(name==='get_special_leave')return r.fulfill({json:{enabled:false,types:[],requests:[]}});
   if(name==='get_rotation_ranges')return r.fulfill({json:{enabled:false,ranges:[]}});
@@ -93,7 +94,7 @@ test('remote request uses the shared RPC and reloads authoritative exact-date hi
   return r.fulfill({json:tables[name]||[]});
  });
  await page.clock.setFixedTime(new Date(now));await page.goto('/');await expect(page.getByRole('button',{name:'Requests',exact:true})).toBeVisible();await newRequest(page);await page.getByRole('button',{name:'For myself',exact:true}).click();await dates(page,'2026-12-14');await page.getByRole('button',{name:'Submit request',exact:true}).click();
- await expect(page.locator('[data-wf-review="request-1"]')).toContainText('2026-12-14');expect(calls).toHaveLength(1);expect(calls[0]).toMatchObject({p_action:'submit',p_input:{profileId:'a',intent:'annual',chargeYear:2026,dates:['2026-12-14']}});
+ await expect(page.locator('[data-wf-review="request-1"]')).toContainText('Mon, 14 Dec 2026');expect(calls).toHaveLength(1);expect(calls[0]).toMatchObject({p_action:'submit',p_input:{profileId:'a',intent:'annual',chargeYear:2026,dates:['2026-12-14']}});
 });
 
 

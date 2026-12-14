@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sport360 Scheduler Demo</title>
+<link rel="stylesheet" href="assets/styles.css?v=DEMO_VERSION"><link rel="stylesheet" href="assets/tutorial.css?v=DEMO_VERSION"><link rel="stylesheet" href="demo.css?v=DEMO_VERSION"></head>
+<body><div id="app" tabindex="-1" hidden></div>
+<main id="demo-access" class="auth-shell"><section class="auth-card demo-login" aria-labelledby="demo-title">
+<div class="brand auth-brand"><div class="brand-mark">S</div><div><strong>Sport360</strong><span>Manager demo</span></div></div>
+<span class="eyebrow">Your testing workspace</span><h1 id="demo-title">Try the latest Scheduler</h1>
+<p>Start from the current people, schedules and balances. Your changes stay in this browser, separate from live data and other testers.</p>
+<div class="demo-login-tabs" role="group" aria-label="Sign-in method"><button class="segment active" id="account-tab" aria-pressed="true">Your account</button><button class="segment" id="keyword-tab" aria-pressed="false">Insert the keyword</button></div>
+<form id="demo-account" class="drawer-form"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="primary wide">Sign in to demo</button></form>
+<form id="demo-keyword" class="drawer-form" hidden><label>Keyword<input type="text" name="keyword" autocomplete="off" autocapitalize="none" spellcheck="false" required></label><p class="hint">Opens the copied Admin profile in your own demo.</p><button class="primary wide">Open Admin demo</button></form>
+<p id="demo-access-error" class="form-error" role="alert" hidden></p><p id="demo-access-status" class="hint" role="status"></p>
+<details id="demo-history" hidden><summary>Earlier testing copies</summary><p class="hint">Existing work is kept. Choose an earlier copy after signing in with the keyword.</p><label>Starting copy<select id="demo-start-copy"><option value="latest">Latest live snapshot</option></select></label></details>
+<p class="hint demo-retention">Your history has no automatic expiry. Keep using the same browser and device; clearing site data or private browsing can erase it. Inside the demo, use Download my testing copy for a backup.</p>
+</section></main><script type="module" src="demo-login.mjs?v=DEMO_VERSION"></script></body></html>
