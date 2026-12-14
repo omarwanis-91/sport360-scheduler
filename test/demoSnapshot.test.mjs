@@ -8,7 +8,8 @@ test('snapshot preserves shared request funding, restoration and legacy links',(
     vacation_requests:[{id:'annual',time_off_request_id:'request'}],low_day_credits:[{id:'credit',holiday_grant_id:'grant',prior_override:prior}],
     holiday_window_policies:[{id:'policy',effective_from:'2026-12-01',days:30}],
     department_shift_staffing:[{department_id:'d',status_id:'night',warning_below:2,danger_at_or_below:0}],
-    holiday_announcements:[{id:'holiday',official_dates:['2026-12-10'],countries:['EGY'],entitlement:1}],
+    holiday_announcements:[{id:'holiday',official_dates:['2026-12-10'],countries:['EGY'],entitlement:1,country_allowances:{EGY:1}}],
+    holiday_person_exceptions:[{holiday_id:'holiday',profile_id:'p',days:0}],
     holiday_day_grants:[{id:'grant',holiday_id:'holiday',profile_id:'p',unit:1,worked_override_before:prior}],
     time_off_requests:[{id:'request',profile_id:'p',intent:'holiday',original_dates:['2026-12-10']}],
     time_off_days:[{request_id:'request',day:'2026-12-10',source:'low_day',archived_credit_id:'credit',prior_override:prior}],
@@ -23,6 +24,8 @@ test('snapshot preserves shared request funding, restoration and legacy links',(
   assert.equal(state.specialLeave.requests[0].timeOffRequestId,'request');
   assert.deepEqual(state.specialLeave.requests[0].chargedDates,['2026-12-11']);
   assert.deepEqual(state.timeOff.announcements[0].dates,['2026-12-10']);
+  assert.deepEqual(state.timeOff.announcements[0].countryAllowances,{EGY:1});
+  assert.deepEqual(state.timeOff.announcements[0].personExceptions,[{profileId:'p',days:0}]);
   assert.equal(state.timeOff.policies[0].days,30);
   assert.deepEqual(state.staffing,{enabled:true,rules:[{departmentId:'d',statusId:'night',warningBelow:2,dangerAtOrBelow:0}]});
 });

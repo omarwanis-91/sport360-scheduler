@@ -4,7 +4,9 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
-The Settings spacing follow-up bounds Schedule panels and threshold forms, adds inner padding and keeps related fields adjacent on wide screens. It applies to original and demo without a migration. Country/person holiday allowances are a proposed declaration-step extension; they are not part of this layout change.
+PR #68 merged on 2026-12-14 after successful checks. Settings panels now have inner padding and bounded form widths in original and demo; no migration was needed.
+
+Country holiday allowances and optional person exceptions are implemented for review on 2026-12-14 for both original and demo. Migration 054 and all five audit 044 checks gate the original-site release. Admin sets whole day counts in the existing declaration step, then uses the department allocation screen. Existing history remains unchanged. See `docs/HOLIDAY_ALLOWANCES.md`.
 
 Cancellable holiday drafts, Admin removal and fixed allocation summary height are implemented for review on 2026-12-14 for original and demo. Migration 053 and all five audit 043 checks gate the original site's lifecycle commands. See `docs/HOLIDAY_LIFECYCLE.md`. PR #66 was merged after migration 052/audit 042 confirmation and successful full CI.
 

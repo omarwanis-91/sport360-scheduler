@@ -230,4 +230,46 @@ const taken=(await command('create_holiday',{name:'Taken holiday',countries:['EG
 await assert.rejects(()=>command('remove_holiday',{holidayId:taken}),/Taken or worked/);
 await db.exec('reset role');const lifecycleAudit=await rows(file('../supabase/audit/043_holiday_lifecycle_audit.sql'));assert.equal(lifecycleAudit.length,5);assert.deepEqual(lifecycleAudit.filter(r=>!r.passed),[]);
 console.log('Atomic holiday creation, scoped Admin removal, preserved history/mixed funding, revoked grants, planned Annual restoration and protected taken days passed.');
+// Country/person allowances apply only to new declarations; prior history stays byte-for-byte.
+await db.exec('reset role');
+const allowanceHistory=await rows('select to_jsonb(g) row from public.holiday_day_grants g order by id'),allowanceBalances=await balances();
+await db.exec(file('../supabase/migrations/054_holiday_country_allowances.sql'));
+assert.deepEqual(await rows('select to_jsonb(g) row from public.holiday_day_grants g order by id'),allowanceHistory);assert.deepEqual(await balances(),allowanceBalances);
+await db.exec(`update public.employee_profiles set based_in='KSA' where id='${pm}';update public.employee_profiles set based_in=null where id='${unassigned}';`);
+await login(admin);assert.equal((await workflow()).holidayAllowances,true);
+const fourDates=['2027-07-05','2027-07-06','2027-07-07','2027-07-08'],allowanceInput={name:'Country agreements',countries:['EGY','UAE','KSA'],dates:fourDates,countryAllowances:{EGY:4,UAE:2,KSA:0},personExceptions:[{profileId:pe,days:1}]};
+const allowanceHoliday=(await command('create_holiday',allowanceInput)).holidayId;
+flow=await workflow();const granted=pid=>flow.grants.filter(g=>g.holidayId===allowanceHoliday&&g.profileId===pid).length;
+assert.equal(granted(pe),1);assert.equal(granted(hybrid),4);assert.equal(granted(outsider),2);assert.equal(granted(pm),0);assert.equal(granted(unassigned),4);
+assert.deepEqual(flow.announcements.find(h=>h.id===allowanceHoliday).countryAllowances,{EGY:4,UAE:2,KSA:0});
+assert.deepEqual(flow.announcements.find(h=>h.id===allowanceHoliday).personExceptions,[{profileId:pe,days:1}]);
+const countBeforeInvalid=flow.announcements.length;
+for(const extra of [{countryAllowances:{EGY:-1}},{countryAllowances:{EGY:5}},{countryAllowances:{EGY:1.5}},{countryAllowances:{EGY:'1'}},{countryAllowances:{EGY:null}},{countryAllowances:[]},{personExceptions:[{profileId:pe,days:5}]},{personExceptions:[{profileId:pe,days:0},{profileId:pe,days:1}]},{personExceptions:[{profileId:id(999),days:1}]}])await assert.rejects(()=>command('announce',{...allowanceInput,...extra}));
+await assert.rejects(()=>command('announce',{name:'Excluded country',dates:fourDates,countries:['EGY'],personExceptions:[{profileId:outsider,days:1}]}),/eligible people/);
+await assert.rejects(()=>command('announce',{name:'Unselected country',dates:fourDates,countries:['EGY'],countryAllowances:{UAE:1}}),/selected countries/);
+assert.equal((await workflow()).announcements.length,countBeforeInvalid);
+await assert.rejects(()=>command('create_holiday',{...allowanceInput,batches:[{profileId:pe,dates:['2027-07-10'],chargeYear:2026}]}),/working day/);
+assert.equal((await workflow()).announcements.length,countBeforeInvalid);
+// Shrinking an allowance never alters existing grants when a profile moves country.
+await db.exec('reset role');await db.exec(`update public.employee_profiles set based_in='EGY' where id='${outsider}';`);await login(admin);
+assert.equal((await workflow()).grants.filter(g=>g.holidayId===allowanceHoliday&&g.profileId===outsider).length,2);
+const zero=(await command('announce',{name:'Individual exclusion',countries:['EGY'],dates:['2027-08-02'],personExceptions:[{profileId:pe,days:0}]})).holidayId;
+assert.ok(!(await workflow()).grants.some(g=>g.holidayId===zero&&g.profileId===pe));
+// Country defaults remain full dates when omitted; only one planned day may convert/refund.
+const limitedDates=['2027-09-06','2027-09-07'],limitedRequest=(await request(pe,limitedDates,'planned_holiday')).requestId;
+await command('decide',{requestId:limitedRequest,decision:'approved'});const chargedBefore=await balances();
+const limitedHoliday=(await command('announce',{name:'Limited conversion',countries:['EGY'],dates:limitedDates,countryAllowances:{EGY:1}})).holidayId;
+const converted=(await workflow()).requests.find(r=>r.id===limitedRequest);assert.deepEqual(converted.days.map(d=>d.source),['holiday','annual']);
+assert.equal((await balances()).find(b=>b.profile_id===pe).remaining_days,chargedBefore.find(b=>b.profile_id===pe).remaining_days+1);
+await command('remove_holiday',{holidayId:limitedHoliday});assert.deepEqual(await balances(),chargedBefore);
+const privateExceptionHoliday=(await command('announce',{name:'Scoped exception metadata',countries:['EGY','UAE','KSA'],dates:['2027-10-04'],personExceptions:[{profileId:outsider,days:0}]})).holidayId;
+assert.deepEqual((await workflow()).announcements.find(h=>h.id===privateExceptionHoliday).personExceptions,[{profileId:outsider,days:0}]);
+await login(manager);await assert.rejects(()=>command('announce',allowanceInput),/Only Admin/);
+await assert.rejects(()=>rows('select * from public.holiday_person_exceptions'),/permission denied/);
+await assert.rejects(()=>rows('select public.declare_time_off_holiday($1)',[JSON.stringify(allowanceInput)]),/permission denied/);
+await assert.rejects(()=>rows("select public.time_off_command_before_country_allowances('announce','{}')"),/permission denied/);
+assert.ok((await workflow()).announcements.every(h=>h.personExceptions.every(e=>e.profileId!==outsider)));
+await login(artist);assert.ok((await workflow()).announcements.every(h=>h.personExceptions.every(e=>e.profileId===pe)));
+await db.exec('reset role');const allowanceAudit=await rows(file('../supabase/audit/044_holiday_country_allowances_audit.sql'));assert.equal(allowanceAudit.length,5);assert.deepEqual(allowanceAudit.filter(r=>!r.passed),[]);
+console.log('Country/person allowances, zero/default grants, scoped reads, locked eligibility, atomic creation, planned refunds, unchanged history and all five audit checks passed.');
 await db.close();
