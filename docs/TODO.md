@@ -1,10 +1,13 @@
 # Project TODO
 
+- [ ] Review/release weekly Holiday planning and the Days owed workspace in original/demo. Verify department context, one-week arrows, cross-week selections, planning statuses, filters, booking details/return protection and artist self-service using `docs/WEEKLY_HOLIDAYS_AND_ALERTS.md`. No SQL migration.
+- [x] Migration 055 and all five audit 045 checks confirmed; PR #70 merged and original/demo verified.
+
 This file tracks current priorities. Reorder and update it as work progresses. Completed items should move to the completed section rather than disappearing immediately.
 
 ## Now
 
-- [ ] Release staffing toggles and lead grid: apply migration 055, pass all five audit 045 rows, review the PR and verify original/demo using `docs/COMPACT_OPERATIONS.md`.
+- [x] Release staffing toggles and lead grid: migration 055/audit 045 confirmed, PR #70 merged, original/demo verified using `docs/COMPACT_OPERATIONS.md`.
 
 - [x] Merge PR #68 after passing checks; verify compact Settings panels and threshold saving in original/demo. No migration required.
 - [x] User confirmed migration 054/all five audit 044 rows; PR #69 merged and original/demo allowance controls were verified.

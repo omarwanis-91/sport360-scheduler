@@ -1,0 +1,43 @@
+import {test,expect} from '@playwright/test';
+import {seedState} from '../src/data.js';
+import {initializeTimeOff,applyDemoTimeOff} from '../src/timeOff.mjs';
+import {initializeDemoSpecialLeave} from '../src/specialLeave.mjs';
+import {syncDemoAnnualBalances} from '../src/annualBalances.mjs';
+const today='2026-12-14',actor={role:'admin',profileId:'emp-001',today:'2026-12-01'},person='emp-003';
+function fixture(user='user-admin'){
+ const s=structuredClone(seedState);s.currentUserId=user;s.scheduleOverrides=[];s.vacationRequests=[];s.publicHolidays=[];s.departmentLeads=[];s.departmentLeadRotations=[];s.lowDayCredits=[];
+ for(const p of s.profiles){p.basedIn='EGY';p.annualBalanceYear=2026;p.remainingVacationDays=20;}
+ s.profiles.find(p=>p.id==='emp-005').departmentIds=['ops'];s.profiles.find(p=>p.id==='emp-005').departmentId='ops';s.profiles.find(p=>p.id==='emp-005').basedIn='KSA';
+ s.rotationVersions=s.profiles.map(p=>({id:'r-'+p.id,profileId:p.id,effectiveStart:'2026-01-01',pattern:['morning','morning','morning','morning','morning','weekend','weekend']}));s.rotationRanges=[];
+ syncDemoAnnualBalances(s,new Date(today+'T12:00:00Z'));initializeDemoSpecialLeave(s);initializeTimeOff(s);
+ const h=applyDemoTimeOff(s,'announce',{name:'Eid',countries:['EGY'],dates:['2026-12-21','2026-12-22','2026-12-23']},actor);
+ const booked=applyDemoTimeOff(s,'submit',{profileId:'emp-002',intent:'holiday',holidayId:h,dates:['2026-12-21','2026-12-22','2026-12-23'],chargeYear:2026},actor);applyDemoTimeOff(s,'decide',{requestId:booked,decision:'approved'},actor);
+ s.lowDayCredits.push({id:'low-test',profileId:person,workedDate:'2026-12-08',dueDate:'2027-01-07',reason:'day_off'});
+ return {s,h};
+}
+async function load(page,s){await page.clock.setFixedTime(new Date(today+'T12:00:00Z'));await page.route('**/runtime-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.__SPORT360_CONFIG__={demoMode:true};'}));await page.addInitScript(s=>localStorage.setItem('sport360-scheduler-state',JSON.stringify(s)),s);await page.goto('/');await page.locator('.schedule-grid').waitFor();}
+async function alerts(page){await page.getByRole('button',{name:'Team',exact:true}).click();await page.locator('#team-alerts-tab').click();}
+test('focused holiday assignment shows department context, fits one week and retains selections across weeks',async({page})=>{
+ const {s,h}=fixture();await load(page,s);await alerts(page);await page.locator(`[data-wf-use-holiday="${h}"][data-profile-id="${person}"]`).click();await expect(page.locator('#wf-allocation-person')).toHaveValue(person);
+ await expect(page.locator('.allocation-week-table tbody tr')).toHaveCount(4);await expect(page.locator('.allocation-week-table thead time')).toHaveCount(7);await expect(page.locator('[data-wf-cell="2026-12-21"][data-profile-id="emp-001"]')).toBeDisabled();await expect(page.locator('#wf-grid-start')).toHaveCount(0);
+ for(const width of [1600,1024,760]){await page.setViewportSize({width,height:1000});const size=await page.locator('.allocation-week-scroll').evaluate(el=>({scroll:el.scrollWidth,client:el.clientWidth,table:el.querySelector('table').getBoundingClientRect().width}));expect(size.scroll).toBeLessThanOrEqual(size.client+1);expect(size.table).toBeLessThanOrEqual(size.client+1);}
+ await page.setViewportSize({width:1600,height:1100});await page.locator(`[data-wf-cell="2026-12-21"][data-profile-id="${person}"]`).click();await page.getByRole('button',{name:'Next week',exact:true}).click();await expect(page.locator('time[datetime="2026-12-28"]')).toBeVisible();await page.locator(`[data-wf-cell="2026-12-28"][data-profile-id="${person}"]`).click();await page.getByRole('button',{name:'Previous week',exact:true}).click();await expect(page.locator(`[data-wf-cell="2026-12-21"][data-profile-id="${person}"]`)).toHaveAttribute('aria-pressed','true');
+ await page.locator('#wf-allocation-person').selectOption('');await expect(page.locator('[data-wf-cell="2026-12-21"][data-profile-id="emp-001"]')).toBeEnabled();await expect(page.locator('[data-wf-cell="2026-12-21"][data-profile-id="emp-005"]')).toBeDisabled();await page.screenshot({path:'work/demo-current/weekly-allocation.png',fullPage:true});
+ await page.locator('[data-wf-save-allocation]').click();const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('sport360-scheduler-state')));expect(state.timeOff.grants.filter(g=>g.profileId===person&&g.assignedDate).map(g=>g.assignedDate).sort()).toEqual(['2026-12-21','2026-12-28']);
+});
+test('Alerts uses aligned planning rows, scoped filters and on-demand dates with return actions',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));const {s,h}=fixture();await load(page,s);await alerts(page);const root=page.locator('.owed-workspace');await expect(root).toContainText('3 days left to plan');await expect(root).toContainText('All 3 days scheduled');await expect(root.locator('[data-wf-return-grant]')).toHaveCount(0);await expect(root).not.toContainText('0 Available');
+ const heights=await root.locator('.owed-ledger-row').evaluateAll(rows=>rows.map(r=>r.getBoundingClientRect().height));expect(Math.max(...heights)-Math.min(...heights)).toBeLessThan(2);await page.screenshot({path:'work/demo-current/alerts-workspace.png',fullPage:true});
+ await page.locator('#wf-owed-status').selectOption('scheduled');await expect(root.locator('.owed-ledger-row')).toHaveCount(1);await root.getByRole('button',{name:'View dates',exact:true}).click();await expect(page.locator('.owed-detail-booking')).toHaveCount(3);await page.locator('[data-wf-return-grant]').first().click();await expect(page.locator('.time-off-modal')).toHaveCount(0);await expect(root.locator('.owed-ledger-row')).toHaveCount(0);
+ await page.locator('#wf-owed-status').selectOption('all');await page.locator('#wf-owed-person').selectOption('emp-002');await expect(root.locator('.owed-ledger-row')).toHaveCount(1);await expect(root).toContainText('1 day left to plan');await root.getByRole('button',{name:'Holiday details',exact:true}).click();await expect(page.locator('.owed-detail-dates time')).toHaveCount(3);await page.locator('[data-wf-close]').click();
+ await page.locator('#wf-owed-person').selectOption('');await page.locator('[data-wf-owed-kind="low"]').click();await expect(root.locator('.owed-ledger-row')).toHaveCount(1);await expect(root.locator('.owed-ledger-row')).toContainText('1 day left to plan');expect(errors).toEqual([]);
+});
+test('artist sees only their own planning and requests rather than manager allocation',async({page})=>{
+ const {s}=fixture('user-employee');await load(page,s);await page.getByRole('button',{name:'My Profile',exact:true}).click();const root=page.locator('.owed-workspace');await expect(root.locator('.owed-ledger-row')).toHaveCount(1);await expect(root.locator('[data-owed-profile="emp-004"]')).toBeVisible();await expect(root.getByRole('button',{name:'Request days',exact:true})).toBeVisible();await expect(root.getByRole('button',{name:'Plan days',exact:true})).toHaveCount(0);await root.getByRole('button',{name:'Request days',exact:true}).click();await expect(page.locator('#wf-request-form [name="intent"]')).toHaveValue('holiday');
+});
+test('pending and taken holiday units show distinct statuses without permitting taken returns',async({page})=>{
+ const {s,h}=fixture();s.timeOff.announcements.find(a=>a.id===h).dates=['2026-12-07','2026-12-08','2026-12-09'];applyDemoTimeOff(s,'submit',{profileId:person,intent:'holiday',holidayId:h,dates:['2026-12-21','2026-12-22','2026-12-23'],chargeYear:2026},actor);
+ const r=applyDemoTimeOff(s,'submit',{profileId:'emp-004',intent:'holiday',holidayId:h,dates:['2026-12-07','2026-12-08','2026-12-09'],chargeYear:2026},actor);applyDemoTimeOff(s,'decide',{requestId:r,decision:'approved'},actor);
+ await load(page,s);await alerts(page);await page.locator('#wf-owed-status').selectOption('review');await expect(page.locator('.owed-ledger-row')).toHaveCount(1);await expect(page.locator('.owed-ledger-row')).toContainText('3 days awaiting approval');await page.getByRole('button',{name:'View dates',exact:true}).click();await expect(page.locator('.owed-detail [data-wf-review]')).toHaveCount(1);await page.locator('[data-wf-close]').click();
+ await page.locator('#wf-owed-status').selectOption('used');await expect(page.locator('.owed-ledger-row')).toHaveCount(1);await expect(page.locator('.owed-ledger-row')).toContainText('All 3 days used');await page.getByRole('button',{name:'View dates',exact:true}).click();await expect(page.locator('.owed-detail-booking')).toHaveCount(3);await expect(page.locator('[data-wf-return-grant]')).toHaveCount(0);
+});

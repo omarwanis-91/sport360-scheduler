@@ -25,8 +25,8 @@ test('holiday selection retains the modal and scroll; department switches preser
  const ids=await fixture(page,false);await page.getByRole('button',{name:'Public Holidays',exact:true}).click();
  await page.locator('[data-wf-open-holiday="test-holiday"]').click();
  await page.locator('#wf-allocation-department').selectOption(ids.edit);
- await expect(page.locator('.time-off-grid thead')).toContainText('Mon, 21 Dec 2026');
- await expect(page.locator('.time-off-content')).toContainText('Official dates: Mon, 21 Dec 2026, Tue, 22 Dec 2026');
+ await expect(page.locator('.time-off-grid thead time[datetime="2026-12-21"]')).toHaveAttribute('aria-label','Mon, 21 Dec 2026');
+ await expect(page.locator('.allocation-heading')).toContainText('2 official days');
  await page.evaluate(()=>{window.testModal=document.querySelector('.time-off-modal');window.testScrim=document.querySelector('.profile-editor-scrim');const scroller=document.querySelector('.time-off-grid-scroll');scroller.scrollTop=90;});
  await page.locator(`[data-wf-cell="2026-12-21"][data-profile-id="${ids.person}"]`).evaluate(el=>el.click());
  expect(await page.evaluate(()=>document.querySelector('.time-off-modal')===window.testModal&&document.querySelector('.profile-editor-scrim')===window.testScrim)).toBe(true);

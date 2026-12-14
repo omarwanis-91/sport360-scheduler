@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {seedState} from '../src/data.js';
 import {syncDemoAnnualBalances} from '../src/annualBalances.mjs';
 import {initializeDemoSpecialLeave} from '../src/specialLeave.mjs';
-import {initializeTimeOff,applyDemoTimeOff,planTimeOff,previewHolidayDraft} from '../src/timeOff.mjs';
+import {initializeTimeOff,applyDemoTimeOff,planTimeOff,previewHolidayDraft,holidayWeekDates,holidayPlanningBalance} from '../src/timeOff.mjs';
 const today='2026-12-09',person='emp-004',admin={role:'admin',profileId:'emp-001',today},artist={role:'employee',profileId:person,today},supervisor={role:'lead',profileId:'emp-002',managedIds:[person],today};
 function fixture(){
  const s=structuredClone(seedState);s.scheduleOverrides=[];s.vacationRequests=[];s.departmentLeads=[];s.departmentLeadRotations=[];s.publicHolidays=[];s.lowDayCredits=[];
@@ -13,6 +13,18 @@ function fixture(){
 }
 function announce(s,dates=['2026-12-12','2026-12-13']){return applyDemoTimeOff(s,'announce',{name:'Eid',countries:['EGY'],dates},admin);}
 const submit=(s,input,actor=artist)=>applyDemoTimeOff(s,'submit',{profileId:person,chargeYear:2026,...input},actor);
+
+test('holiday weeks always contain Monday through Sunday across month and year boundaries',()=>{
+ assert.deepEqual(holidayWeekDates('2027-01-01'),['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03']);
+ assert.equal(holidayWeekDates('2026-12-20')[0],'2026-12-14');assert.equal(holidayWeekDates('2026-12-14').length,7);
+});
+test('planning summaries separate scheduled, used and reserved units without changing the ledger',()=>{
+ const s=fixture(),h=announce(s,['2026-12-14','2026-12-15','2026-12-16']),units=s.timeOff.grants.filter(g=>g.holidayId===h&&g.profileId===person);
+ units[0].assignedDate='2026-12-14';units[1].assignedDate='2026-12-08';s.timeOff.requests.push({id:'reserved-unit',profileId:person,days:[{date:'2026-12-16',grantId:units[2].id,source:'holiday',status:'pending'}]});
+ const before=structuredClone(s.timeOff),summary=holidayPlanningBalance(s.timeOff,person,h,today);assert.equal(summary.status,'review');assert.equal(summary.free.length,0);assert.equal(summary.used.length,1);assert.equal(summary.booked.length,2);assert.equal(summary.pending.length,1);assert.deepEqual(s.timeOff,before);
+ s.timeOff.requests=[];assert.equal(holidayPlanningBalance(s.timeOff,person,h,today).status,'unplanned');units[2].assignedDate='2026-12-16';assert.equal(holidayPlanningBalance(s.timeOff,person,h,today).status,'scheduled');assert.equal(holidayPlanningBalance(s.timeOff,person,h,'2026-12-17').status,'used');
+ s.timeOff.announcements.find(a=>a.id===h).removedAt='removed';assert.equal(holidayPlanningBalance(s.timeOff,person,h,today).total,0);
+});
 
 test('country allowances and person exceptions snapshot grants once, including zero and unset countries',()=>{
  const s=fixture(),uae=s.profiles[0],ksa=s.profiles[1],unset=s.profiles[2];uae.basedIn='UAE';ksa.basedIn='KSA';unset.basedIn=null;

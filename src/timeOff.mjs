@@ -1,4 +1,4 @@
-import {scheduleFor,addDays} from './scheduleLogic.mjs';
+import {scheduleFor,addDays,parseDate} from './scheduleLogic.mjs';
 import {countryEligible} from './countries.mjs';
 import {deductDemoAnnual,propagateDemoAnnualCarry} from './annualBalances.mjs';
 import {decideDemoSpecialLeave} from './specialLeave.mjs';
@@ -31,6 +31,19 @@ export function resolveHolidayAllowances(state,input){
   return {dates,countries,countryAllowances,personExceptions,people:eligible.map(p=>({profileId:p.id,days:personExceptions.find(e=>e.profileId===p.id)?.days??countryAllowances[p.basedIn]??dates.length}))};
 }
 export const timeOffReserved=(flow,kind,id,exclude)=>flow.requests.some(r=>r.id!==exclude&&r.days.some(d=>d.status==='pending'&&d.source===kind&&(kind==='low_day'?d.creditId:d.grantId)===id));
+export function holidayWeekDates(date){
+  const start=addDays(date,-((parseDate(date).getDay()+6)%7));
+  return Array.from({length:7},(_,i)=>addDays(start,i));
+}
+export function holidayPlanningBalance(flow,profileId,holidayId,today){
+  const holiday=flow.announcements.find(h=>h.id===holidayId);
+  const units=holiday&&!holiday.removedAt?flow.grants.filter(g=>g.profileId===profileId&&g.holidayId===holidayId):[];
+  const booked=units.filter(g=>g.assignedDate).sort((a,b)=>a.assignedDate.localeCompare(b.assignedDate));
+  const pending=units.filter(g=>!g.assignedDate&&(timeOffReserved(flow,'holiday',g.id)||timeOffReserved(flow,'late_holiday',g.id)));
+  const free=units.filter(g=>!g.assignedDate&&!pending.some(p=>p.id===g.id));
+  const used=booked.filter(g=>g.assignedDate<today);
+  return {units,booked,pending,free,used,total:units.length,status:free.length?'unplanned':pending.length?'review':booked.length&&used.length===booked.length?'used':'scheduled',deadline:[...free,...pending].map(g=>g.dueDate).sort()[0]||units[0]?.dueDate};
+}
 export function timeOffEligible(state,profileId,date,exclude){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return false;
   if(state.timeOff?.requests.some(r=>r.id!==exclude&&r.profileId===profileId&&r.days.some(d=>d.date===date&&['pending','approved','worked'].includes(d.status))))return false;

@@ -318,3 +318,12 @@ The holiday form prepares a local preview flow with virtual grants. Its draft li
 
 
 Migration 055 relaxes staffing order to Danger â‰¤ Warning, normalizes disabled and zero/zero rows, and adds the authenticated atomic `save_daily_lead_assignments` RPC. It locks departments/profiles, rechecks scope and dates, validates working availability (excluding On Ground/leave/holiday/weekends), then saves the entire batch without changing shift or leave records. The Lead Assignment modal presents affected dates as columns and people as rows, with per-department selection and stable local redraws. Ordinary daily lead edits still stage into the Scheduler save; replacements save selected dates together and leave skipped dates unresolved. Holiday column actions toggle all eligible displayed shifts. Alerts groups official dates once per holiday and shows compact person/count/date cards with consistent panel padding. See `docs/COMPACT_OPERATIONS.md`.
+
+
+## Weekly Holiday Planning and Days Owed Workspace
+
+Holiday allocation renders a Monday–Sunday week with previous/next and This week controls. Department membership determines visible context; the independent Assigning filter determines editable grantees. People without grants remain visible as read-only context. Existing person/date keyed selections persist across weeks and departments; Save still uses the existing atomic command. Review calendars are unchanged.
+
+Days owed uses Holiday Days/Low Days tabs, holiday/person/status filters and equal-height planning rows. `holidayPlanningBalance` derives free, pending, booked and used units from the existing ledger without changing it. Main rows state days left to plan, awaiting approval, scheduled or used. Booking dates, pending request links, legacy Low Day booking actions and protected return controls live in a focused detail modal. Scope still comes from the existing production reader and managed profile checks. No migration or new entitlement policy is introduced.
+
+The demo tutorial includes weekly browsing and on-demand booking details. Recoverable UI snapshots include the new workspace filters/detail state, merging defaults for older practice snapshots. Code-only deployment retains the existing snapshot date and browser histories.

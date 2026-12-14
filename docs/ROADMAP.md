@@ -4,7 +4,9 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
-Staffing on/off controls, full-width Settings columns, holiday date-column toggling, a multi-date lead assignment grid and compact Team Alerts are implemented for review in original/demo. Migration 055 and all five audit 045 checks gate the original release. PR #69 merged after migration 054/audit 044 confirmation. See `docs/COMPACT_OPERATIONS.md`.
+Weekly holiday allocation and the Days owed workspace are implemented for review in original/demo. Department context, seven-day arrow navigation, retained selections, aligned planning statuses and on-demand booking details replace date-range allocation and the card wall. No migration is required. See `docs/WEEKLY_HOLIDAYS_AND_ALERTS.md`. PR #70 merged after migration 055 and all five audit 045 checks were confirmed.
+
+Staffing on/off controls, full-width Settings columns, holiday date-column toggling and the multi-date lead assignment grid shipped in PR #70 after migration 055/audit 045 confirmation. PR #69 merged after migration 054/audit 044 confirmation. See `docs/COMPACT_OPERATIONS.md`.
 
 PR #68 merged on 2026-12-14 after successful checks. Settings panels now have inner padding and bounded form widths in original and demo; no migration was needed.
 

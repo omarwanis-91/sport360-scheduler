@@ -720,3 +720,13 @@ Admin sets day counts beside selected countries in Add holiday, before Choose sh
 **Status:** Accepted; refines staffing threshold ordering in D-087
 
 Use explicit per-shift on/off controls and interpret a 0/0 threshold pair as off. A standalone Danger zero remains active. Allow equal positive Warning/Danger values and prioritize Danger. Arrange related Settings beside each other on wide desktops. Holiday column selection toggles the eligible displayed shifts as one group. Replace the one-date lead dropdown with a schedule grid covering affected dates and teams, saving selected replacements atomically while permitting skipped dates. Retain normal Scheduler staging, permissions, working availability and unchanged underlying shifts. Team Alerts uses padded panels, shared holiday dates and compact names, counters, icons and date chips instead of repeated descriptions. Apply these changes and tutorial updates to original and demo.
+
+
+## D-091 - Weekly Holiday Allocation and Action-Oriented Alerts
+
+**Date:** 2026-12-14
+**Status:** Accepted; refines the Days owed presentation in D-090
+
+Show no more than one Monday–Sunday week in holiday allocation, navigated with arrows. Opening a person's planning action retains their department colleagues for coverage context; Assigning explicitly selects one person or all eligible people. Keep selections across weeks/departments and save together. Remove the allocation From/Through inputs and horizontal browsing.
+
+Replace mixed-height holiday credit cards with aligned planning rows, one selected holiday and separate Low Days tab. Use plain statuses and a single planning message instead of competing available/assigned counters. Show detailed dates and return actions on demand. Keep existing grant counts, funding order, deadlines, permissions and protected history. Apply to original and demo, including guided practice.

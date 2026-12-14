@@ -36,7 +36,7 @@ test('holiday can skip allocation and later cascade exact shifts into Holiday, L
  await page.getByRole('button',{name:'Add holiday',exact:true}).click();await page.locator('#wf-holiday [name="name"]').fill('Eid');await page.locator('#wf-holiday [name="startDate"]').fill('2026-12-12');await page.locator('#wf-holiday [name="endDate"]').fill('2026-12-13');
  await page.getByRole('button',{name:'Choose shifts',exact:true}).click();await expect(page.getByRole('heading',{name:'Assign holiday days',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Finish later / skip allocation',exact:true}).click();let data=await stored(page);expect(data.timeOff.grants.filter(g=>g.profileId===person)).toHaveLength(2);expect(data.publicHolidays).toHaveLength(0);
- await page.getByRole('button',{name:'Public Holidays',exact:true}).click();await page.getByRole('button',{name:'Allocate / review',exact:true}).click();await page.locator('#wf-grid-start').fill('2026-12-14');await page.locator('#wf-grid-end').fill('2026-12-17');await page.getByRole('button',{name:'Show dates',exact:true}).click();
+ await page.getByRole('button',{name:'Public Holidays',exact:true}).click();await page.getByRole('button',{name:'Allocate / review',exact:true}).click();await page.getByRole('button',{name:'Next week',exact:true}).click();
  for(const date of ['2026-12-14','2026-12-15','2026-12-16','2026-12-17'])await page.locator(`[data-wf-cell="${date}"][data-profile-id="${person}"]`).click();
  await expect(page.locator('.drawer .time-off-breakdown').first()).toContainText('2 Holiday Days');await expect(page.locator('.drawer .time-off-breakdown').first()).toContainText('1 Annual');
  await page.getByRole('button',{name:'Save selected allocations',exact:true}).click();data=await stored(page);
@@ -127,7 +127,7 @@ test('allocation summary reserves its height so selecting and clearing shifts ne
  const top=()=>page.locator('.time-off-grid-scroll').evaluate(el=>{const modal=el.closest('.time-off-modal');return el.getBoundingClientRect().top-modal.getBoundingClientRect().top+modal.scrollTop;});
  const before=await top(),cell=page.locator(`[data-wf-cell="2026-12-14"][data-profile-id="${person}"]`);
  await cell.click();expect(Math.abs(await top()-before)).toBeLessThan(1);await cell.click();expect(Math.abs(await top()-before)).toBeLessThan(1);
- await expect(page.locator('.holiday-selection-feedback')).toContainText('0 selected days');
+ await expect(page.locator('.holiday-selection-feedback')).toContainText('0 days selected');
 });
 test('Admin deletes a mistaken holiday while preserving mixed Annual approval and request history',async({page})=>{
  const s=fixture(),actor={role:'admin',today:'2026-12-09'},h=applyDemoTimeOff(s,'create_holiday',{name:'Wrong Eid',countries:['EGY'],dates:['2026-12-14'],batches:[{profileId:person,dates:['2026-12-14','2026-12-15'],chargeYear:2026}]},actor);
