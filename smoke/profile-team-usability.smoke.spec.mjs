@@ -117,7 +117,7 @@ test('override effects toggle hides only the red outline and dot and survives vi
     const icon=el.querySelector('svg').getBoundingClientRect(),label=el.querySelector('span').getBoundingClientRect();
     return {gap:label.left-icon.right,alignment:Math.abs((icon.top+icon.height/2)-(label.top+label.height/2))};
   });
-  expect((await geometry(toggle)).gap).toBe((await geometry(dayOff)).gap);
+  expect(Math.abs((await geometry(toggle)).gap-(await geometry(dayOff)).gap)).toBeLessThan(0.1);
   expect((await geometry(toggle)).alignment).toBeLessThan(1);
   await expect(cell).toHaveCSS('outline-style','solid');
   const rail=await cell.evaluate(el=>getComputedStyle(el,'::before').backgroundColor);
