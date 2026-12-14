@@ -4,6 +4,8 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+Cancellable holiday drafts, Admin removal and fixed allocation summary height are implemented for review on 2026-12-14 for original and demo. Migration 053 and all five audit 043 checks gate the original site's lifecycle commands. See `docs/HOLIDAY_LIFECYCLE.md`. PR #66 was merged after migration 052/audit 042 confirmation and successful full CI.
+
 Department holiday selection, weekday date labels, stable modal updates and per-department shift staffing alerts are implemented for review on 2026-12-14. The user confirmed migration 052 and all five audit 042 checks on 2026-12-14; PR #66 releases the matching original-site UI after CI passes. Apply fixes to both original and demo until the user explicitly stops demo updates. See `docs/DEPARTMENT_STAFFING.md` for review/activation checks.
 
 The holiday entitlement/shared request redesign shipped in PR #64 after the user confirmed migration 051 and all five audit 041 checks. Verify equal country-scoped entitlement, skip/later allocation, Holiday → Low Days → Annual funding, exact-date calendar picking, supervisor self/employee intake, substitutions, late replacement requests, planned holiday conversion/refunds and legacy booking restoration. See `docs/HOLIDAY_TIME_OFF_WORKFLOWS.md`.

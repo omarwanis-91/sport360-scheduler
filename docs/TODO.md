@@ -4,6 +4,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Release holiday draft cancellation/removal: apply migration 053, pass all five audit 043 checks, review/merge the matching PR and verify original/demo using `docs/HOLIDAY_LIFECYCLE.md`.
+
 - [x] User confirmed migration 052 and all five audit 042 checks on 2026-12-14.
 - [ ] Release department holiday selection and shift staffing alerts: pass CI, merge PR #66 and verify both original and demo using `docs/DEPARTMENT_STAFFING.md`. Continue applying fixes to both until the user says "Stop applying to demo".
 

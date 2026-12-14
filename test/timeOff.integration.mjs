@@ -206,4 +206,28 @@ await db.exec('reset role;set role anon');await assert.rejects(()=>readStaff(),/
 await db.exec('reset role');assert.deepEqual(await balances(),savedBalances);assert.deepEqual(await rows('select to_jsonb(o) row from public.schedule_overrides o order by id'),savedOverrides);
 const staffingAudit=await rows(file('../supabase/audit/042_department_shift_staffing_audit.sql'));assert.equal(staffingAudit.length,5);assert.deepEqual(staffingAudit.filter(r=>!r.passed),[]);
 console.log('Staffing threshold scope, Admin-only writes, zero/inclusive danger, atomic validation, private tables, audit and unchanged schedules/balances passed.');
+// Holiday draft commits, Admin-only removal and exact original-year conversion reversal.
+await db.exec(file('../supabase/migrations/053_holiday_lifecycle.sql'));
+await login(admin);assert.equal((await workflow()).holidayLifecycle,true);
+const existingCount=(await workflow()).announcements.length;
+await assert.rejects(()=>command('create_holiday',{name:'Atomic failure',countries:['EGY'],dates:['2027-05-03'],batches:[{profileId:pe,dates:['2027-05-08'],chargeYear:2026}]}),/working day/);
+assert.equal((await workflow()).announcements.length,existingCount);
+const createdHoliday=(await command('create_holiday',{name:'Remove this holiday',countries:['EGY'],dates:['2027-05-03'],batches:[{profileId:pe,dates:['2027-05-03'],chargeYear:2026}]})).holidayId;
+await login(manager);await assert.rejects(()=>command('remove_holiday',{holidayId:createdHoliday}),/Only Admin/);
+await login(admin);const beforeRemoval=await balances();await command('remove_holiday',{holidayId:createdHoliday});
+flow=await workflow();assert.ok(flow.announcements.find(h=>h.id===createdHoliday).removedAt);assert.ok(!flow.grants.some(g=>g.holidayId===createdHoliday));assert.deepEqual(await balances(),beforeRemoval);
+await db.exec('reset role');assert.equal((await rows('select count(*)::int n from public.public_holidays where batch_id=$1',[createdHoliday]))[0].n,0);await login(admin);
+await assert.rejects(()=>request(pe,['2027-05-04'],'holiday',{holidayId:createdHoliday}),/removed/);
+await assert.rejects(()=>rows("select public.time_off_command_before_holiday_lifecycle('announce','{}')"),/permission denied/);
+for(const [index,approved]of [false,true].entries()){
+ const date=approved?'2027-06-08':'2027-06-07',r=(await request(pe,[date],'planned_holiday')).requestId;
+ if(approved)await command('decide',{requestId:r,decision:'approved'});
+ const before=await balances(),h=(await command('announce',{name:'Planned conversion '+index,countries:['EGY'],dates:[date]})).holidayId;
+ assert.equal((await workflow()).requests.find(x=>x.id===r).days[0].source,'holiday');
+ await command('remove_holiday',{holidayId:h});const day=(await workflow()).requests.find(x=>x.id===r).days[0];assert.equal(day.source,'annual');assert.equal(day.status,approved?'approved':'pending');assert.deepEqual(await balances(),before);
+}
+const taken=(await command('create_holiday',{name:'Taken holiday',countries:['EGY'],dates:['2026-11-25'],batches:[{profileId:pe,dates:['2026-11-25'],chargeYear:2026}]})).holidayId;
+await assert.rejects(()=>command('remove_holiday',{holidayId:taken}),/Taken or worked/);
+await db.exec('reset role');const lifecycleAudit=await rows(file('../supabase/audit/043_holiday_lifecycle_audit.sql'));assert.equal(lifecycleAudit.length,5);assert.deepEqual(lifecycleAudit.filter(r=>!r.passed),[]);
+console.log('Atomic holiday creation, scoped Admin removal, preserved history/mixed funding, revoked grants, planned Annual restoration and protected taken days passed.');
 await db.close();

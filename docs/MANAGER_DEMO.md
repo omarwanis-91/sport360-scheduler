@@ -29,6 +29,8 @@ Request lessons cover supervisor self/employee intake, artist profile picking, s
 
 December 14 adds department selection in allocation and practice lessons for Admin shift thresholds, projected request staffing warnings and department/date-filtered Team alerts. The guide distinguishes Warning below X from Danger at Y or fewer, including zero, and keeps these advisory settings separate for each department.
 
+The holiday lifecycle follow-up adds practice for cancelling an unsaved declaration and reviewing/removing a mistaken holiday. Choose shifts prepares a draft; Finish later intentionally saves it. Saved allocations and declaration creation are atomic. Normal testing histories remain separate from practice and survive code-only updates.
+
 Lessons highlight real app controls and wait for their result. Input steps include **Skip step**, which applies the example action in the practice copy. Result-dependent steps keep the surrounding UI visible; focused explanatory steps can dim unrelated content. **Back**, **Pause**, **Resume**, **Chapters** and **Exit practice** retain the existing recovery behavior. Practice uses its own state, drafts, presets and progress; leaving restores the normal testing copy. Admin lessons clearly identify their temporary practice role.
 
 ## User verification

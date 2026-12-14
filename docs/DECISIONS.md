@@ -693,3 +693,14 @@ Admin configures optional thresholds for each department's Morning, Mid-day, Nig
 Request and allocation reviews show projected counts for affected departments; Team Alerts shows saved counts per department in a selectable date range (next 30 days initially). Pending leave is excluded from saved counts until approved. Thresholds are stored in Supabase, with scoped reads and Admin-only atomic writes; local demo behavior mirrors them.
 
 From this date, requested fixes apply to both the original site and the separate manager demo until the user says "Stop applying to demo". Code-only demo updates preserve the active browser's testing history; refreshing its source data remains a separate operation.
+
+## D-088 - Cancellable Holiday Drafts and Historical Removal
+
+**Date:** 2026-12-14
+**Status:** Accepted
+
+Choosing holiday countries/dates and then choosing shifts remains a local draft. Cancel or close discards it without creating entitlement, saving allocations or reconciling planned leave. Save holiday and allocations commits both operations atomically. Finish later deliberately saves only the declaration for later allocation.
+
+Admin can remove a mistaken declaration through an in-app impact review. Revoke unused entitlement, restore upcoming Holiday Day bookings and cancel their reservations, preserving request and grant identities. Leave unrelated Annual/Low Day portions unchanged. Reverse planned-holiday conversions to their original Annual charge year and decision state exactly once. Taken or worked Holiday Days remain protected. Keep removed declarations archived rather than erasing recorded history, exclude their entitlement from future planning and guard legacy booking paths.
+
+Holiday selection uses a reserved summary area with a short counter present even at zero. Funding changes stay inside that area so the date/shift grid does not move when the first cell is selected or cleared.

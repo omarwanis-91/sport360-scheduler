@@ -8,6 +8,7 @@ export const timeOffLabels={annual:'Annual',holiday:'Holiday Days',low_day:'Low 
 export function initializeTimeOff(state){
   const flow=state.timeOff||={enabled:true,announcements:[],policies:[{id:'opening',effectiveFrom:'1900-01-01',days:state.lowDayExpiryDays||30}],grants:[],requests:[],events:[]};
   for(const key of ['announcements','policies','grants','requests','events'])flow[key]||=[];
+  flow.holidayLifecycle=true;
   return flow;
 }
 export const timeOffReserved=(flow,kind,id,exclude)=>flow.requests.some(r=>r.id!==exclude&&r.days.some(d=>d.status==='pending'&&d.source===kind&&(kind==='low_day'?d.creditId:d.grantId)===id));
@@ -32,7 +33,7 @@ export function planTimeOff(state,input,exclude){
       grant=flow.grants.filter(g=>g.profileId===profile.id&&!g.assignedDate&&!used.has(g.id)&&!timeOffReserved(flow,'holiday',g.id,exclude)&&!timeOffReserved(flow,'late_holiday',g.id,exclude)&&(!input.holidayId||g.holidayId===input.holidayId))
         .sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.id.localeCompare(b.id)).find(g=>{
           const h=flow.announcements.find(h=>h.id===g.holidayId);
-          return h&&(input.intent!=='planned_holiday'||h.dates.includes(date))&&(h.dates.includes(date)||date>h.dates.at(-1));
+          return h&&!h.removedAt&&(input.intent!=='planned_holiday'||h.dates.includes(date))&&(h.dates.includes(date)||date>h.dates.at(-1));
         });
       if(grant){source=date>grant.dueDate?'late_holiday':'holiday';used.add(grant.id);}
     }
@@ -46,6 +47,12 @@ export function planTimeOff(state,input,exclude){
 function putOverride(state,row){const prior=state.scheduleOverrides.find(o=>o.profileId===row.profileId&&o.date===row.date);if(prior)Object.assign(prior,row);else state.scheduleOverrides.push(row);}
 function holidayAssignment(state,grant,date){
   const h=state.timeOff.announcements.find(h=>h.id===grant.holidayId);
+  if(date&&h.removedAt)throw new Error('This holiday was removed.');
+  const migrated=state.lowDayCredits.find(c=>c.id===grant.legacyCreditId);
+  if(migrated?.replacementDate){
+    const oldDate=migrated.replacementDate,result=bookDemoLowDay(state,migrated.id,null);
+    Object.assign(migrated,result.credit);state.scheduleOverrides=state.scheduleOverrides.filter(o=>o.profileId!==grant.profileId||o.date!==oldDate);if(result.restoredOverride)state.scheduleOverrides.push(result.restoredOverride);
+  }
   for(const row of state.publicHolidays.filter(h=>h.batchId===grant.holidayId&&h.date===grant.assignedDate&&h.profileIds?.includes(grant.profileId))){row.profileIds=row.profileIds.filter(id=>id!==grant.profileId);}
   state.publicHolidays=state.publicHolidays.filter(h=>!h.batchId||h.profileIds?.length);
   grant.assignedDate=date||null;
@@ -94,6 +101,33 @@ function reconcilePlans(state,holiday,today){
 }
 function mutateDemoTimeOff(state,action,input,{role,profileId,managedIds=[],today}={}){
   const flow=initializeTimeOff(state),manage=id=>role==='admin'||role==='lead'&&managedIds.includes(id),request=id=>id===profileId||manage(id);
+  const actor={role,profileId,managedIds,today};
+  if(action==='create_holiday'){
+    if(role!=='admin')throw new Error('Only Admin declares public holidays.');
+    if(!Array.isArray(input.batches||[])||(input.batches||[]).length>1000)throw new Error('Choose valid allocations.');
+    const holidayId=mutateDemoTimeOff(state,'announce',input,actor);
+    if(input.batches?.length)mutateDemoTimeOff(state,'allocate',{batches:input.batches.map(batch=>({...batch,intent:'holiday',holidayId}))},actor);
+    return holidayId;
+  }
+  if(action==='remove_holiday'){
+    if(role!=='admin')throw new Error('Only Admin removes public holidays.');
+    const h=flow.announcements.find(h=>h.id===input.holidayId);if(!h||h.removedAt)throw new Error('This holiday is already unavailable.');
+    const grants=flow.grants.filter(g=>g.holidayId===h.id),grantIds=new Set(grants.map(g=>g.id));
+    if(grants.some(g=>g.workedDate||g.assignedDate&&g.assignedDate<today)||flow.requests.some(r=>r.days.some(d=>grantIds.has(d.grantId)&&(d.status==='worked'||d.status==='approved'&&d.date<today))))throw new Error('Taken or worked holiday days stay in history. Return unused bookings first.');
+    for(const r of flow.requests){
+      const affected=r.days.filter(d=>grantIds.has(d.grantId)&&['pending','approved'].includes(d.status));
+      if(!affected.length)continue;
+      for(const d of affected){const approved=d.status==='approved';releaseDay(state,r,d);
+        if(d.previousSource==='annual'){
+          d.source='annual';d.previousSource=null;d.grantId=null;d.status='pending';if(approved)approveDay(state,r,d);
+        }
+      }
+      r.status=r.days.some(d=>d.status==='pending')?'pending':r.days.some(d=>['approved','worked'].includes(d.status))?'approved':'cancelled';
+      flow.events.unshift({id:crypto.randomUUID(),profileId:r.profileId,requestId:r.id,message:`${h.name} removed. Unused Holiday Days returned; planned holiday leave uses its original Annual year.`,createdAt:new Date().toISOString()});
+    }
+    for(const g of grants)if(g.assignedDate)holidayAssignment(state,g,null);
+    h.removedAt=new Date().toISOString();return;
+  }
   if(action==='allocate'){for(const batch of input.batches||[])mutateDemoTimeOff(state,'submit',{...batch,direct:true},{role,profileId,managedIds,today});return;}
   if(action==='return_grant'){
     const g=flow.grants.find(g=>g.id===input.grantId);
@@ -137,6 +171,7 @@ function mutateDemoTimeOff(state,action,input,{role,profileId,managedIds=[],toda
   }
   if(action==='submit'){
     if(!request(input.profileId))throw new Error('Request access denied.');
+    if(input.holidayId&&flow.announcements.find(h=>h.id===input.holidayId)?.removedAt)throw new Error('This holiday was removed.');
     if(!['annual','holiday','low_day','planned_holiday','special'].includes(input.intent))throw new Error('Choose a request type.');
     if(input.intent==='special'&&!state.specialLeave.types.some(t=>t.id===input.specialTypeId&&t.active))throw new Error('Choose an active Special Leave type.');
     const days=planTimeOff(state,input),r={id:crypto.randomUUID(),profileId:input.profileId,intent:input.intent,holidayId:input.holidayId||null,specialTypeId:input.specialTypeId||null,chargeYear:input.chargeYear,reason:input.reason||'',status:'pending',requestedAt:new Date().toISOString(),days};
@@ -160,4 +195,10 @@ function mutateDemoTimeOff(state,action,input,{role,profileId,managedIds=[],toda
 
 export function applyDemoTimeOff(state,action,input,actor){
  const next=structuredClone(state);const result=mutateDemoTimeOff(next,action,input,actor);Object.assign(state,next);return result;
+}
+
+export function previewHolidayDraft(state,input,today){
+  const copy=structuredClone(state);
+  const id=applyDemoTimeOff(copy,'announce',input,{role:'admin',today});
+  return {holidayId:id,flow:copy.timeOff};
 }

@@ -91,6 +91,8 @@ export function clearDemoWorkedDay(state, credit) {
 }
 
 export function bookDemoLowDay(state, creditId, date) {
+  const grantId=state.lowDayCredits.find(c=>c.id===creditId)?.holidayGrantId;
+  if(date&&grantId&&state.timeOff?.grants.some(g=>g.id===grantId&&state.timeOff.announcements.find(h=>h.id===g.holidayId)?.removedAt))throw new Error('This holiday was removed.');
   const credit = state.lowDayCredits.find((item) => item.id === creditId);
   if (!credit || lowDayStatus(credit) === "taken") throw new Error("This credit cannot be changed.");
   if (!date && !credit.replacementDate) throw new Error("This credit has no booking.");
