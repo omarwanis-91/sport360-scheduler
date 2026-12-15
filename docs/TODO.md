@@ -7,6 +7,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Review PR #71 follow-up in original/demo: Requests filter placement, Rotations eye toggle/editability, scoped holiday row, compact My Profile credits/request padding and two-line Demo Access. Verify narrow containers, unchanged balances and guided practice. No migration.
+
 - [x] Release staffing toggles and lead grid: migration 055/audit 045 confirmed, PR #70 merged, original/demo verified using `docs/COMPACT_OPERATIONS.md`.
 
 - [x] Merge PR #68 after passing checks; verify compact Settings panels and threshold saving in original/demo. No migration required.

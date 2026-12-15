@@ -1097,9 +1097,13 @@ function render() {
       ` : `
         <div class="sidebar-card">
           <span class="eyebrow">Demo Access</span>
-          <select id="user-switcher">
-            ${state.users.map((user) => `<option value="${user.id}" ${state.currentUserId === user.id ? "selected" : ""}>${user.role.toUpperCase()} - ${user.email}</option>`).join("")}
-          </select>
+          <div class="demo-user-switcher">
+            <div class="demo-user-display" aria-hidden="true"><strong>${escapeHtml(currentProfile()?.name || currentUser()?.email || "Choose person")}</strong><span>${escapeHtml([currentUser()?.role === "admin" ? "Admin" : currentUser()?.role === "lead" ? "Lead" : "Employee", currentProfile()?.title].filter(Boolean).join(" · "))}</span></div>
+            <span class="demo-user-chevron" aria-hidden="true">${icons.chevron}</span>
+            <select id="user-switcher" aria-label="Demo Access">
+              ${state.users.map((user) => `<option value="${user.id}" ${state.currentUserId === user.id ? "selected" : ""}>${escapeHtml(byId(state.profiles,user.profileId)?.name || state.profiles.find(p=>p.userId===user.id)?.name || user.email)} · ${user.role === "admin" ? "Admin" : user.role === "lead" ? "Lead" : "Employee"}</option>`).join("")}
+            </select>
+          </div>
         </div>
         <button class="ghost wide" id="reset-demo">Reset demo data</button>
       ` : `
@@ -1935,7 +1939,7 @@ function renderScheduler() {
             <output aria-label="Schedule zoom level" title="${ui.rangeDays}-day range">${ui.rangeDays === 7 ? "200" : ui.rangeDays === 14 ? "100" : "50"}%</output>
             <button class="ghost icon-button" id="zoom-in-range" aria-label="Zoom in" title="Zoom in" ${ui.rangeDays === 7 ? "disabled" : ""}>${icons.plus}</button>
           </div>
-          <button type="button" class="ghost" id="toggle-day-off-type" aria-pressed="${!ui.hideDayOffTypes}">${ui.hideDayOffTypes ? icons.eyeOff : icons.eye}<span>Day Off Type</span></button>
+          ${renderDayOffTypeToggle()}
           <button type="button" class="ghost" id="toggle-override-effects" aria-pressed="${!ui.hideOverrideEffects}" title="Show or hide the red override outline and dot">${ui.hideOverrideEffects ? icons.eyeOff : icons.eye}<span>Override Effects</span></button>
           ${!ui.holidaySelection && canManageDepartment(ui.selectedDepartmentId) ? ui.schedulerEditMode ? `
             <button class="primary" id="save-scheduler-edit" ${ui.schedulerLeadDrafts.length ? "" : "disabled"}>${icons.lead} Save</button>
@@ -1956,6 +1960,7 @@ function renderScheduler() {
           <strong>${profiles.length} profiles</strong>
         </div>
         ${dates.map((date) => renderDateHead(date, profiles)).join("")}
+        ${renderScheduleHolidayRow(dates, profiles)}
         ${renderScheduleEventRow(dates)}
         ${renderDepartmentScheduleRows(department, profiles, (profile) => renderProfileRow(profile, dates))}
       </div>
@@ -2009,18 +2014,17 @@ function renderDateHead(date, profiles) {
   const leadLabel = leads.length > 1
     ? `${leads.length} leads`
     : leads[0]?.profile ? `Lead: ${leads[0].profile.name.split(" ")[0]}` : leadInfo.label || "No lead";
-  const holiday = holidayForDepartment(ui.selectedDepartmentId, date) || (timeOffUI?.enabled()?state.timeOff.announcements.find(h=>!h.removedAt&&h.dates.includes(date)&&state.timeOff.grants.some(g=>g.holidayId===h.id&&profiles.some(p=>p.id===g.profileId))):null);
+  const holidays = scheduleHolidaysForDate(date, profiles);
   const selected = ui.holidaySelection && profiles.length > 0
     && profiles.filter(profile=>countryEligible(profile,ui.holidaySelection.eligibleCountries)).every((profile) => ui.holidaySelection.cells.has(`${date}/${profile.id}`));
   const action = ui.holidaySelection
     ? `data-holiday-date aria-pressed="${selected}" ${profiles.length ? "" : "disabled"}`
     : `data-open-drawer="${drawerType}" data-department-id="${leadDepartmentId}"`;
   return `
-    <button class="date-head ${isToday ? "today" : ""} ${leadInfo.missing ? "lead-missing" : ""} ${isWeekStart(date) ? "week-start" : ""}" ${action} data-date="${date}" aria-label="${formatDay(date)} ${formatDate(date)}${isToday ? ". Today" : ""}. ${ui.holidaySelection ? "Toggle this date for all people shown" : leadLabel}${canEditLead ? ". Edit daily lead" : ""}${holiday ? `. Public holiday, ${escapeHtml(holiday.name)}` : ""}">
+    <button class="date-head ${isToday ? "today" : ""} ${leadInfo.missing ? "lead-missing" : ""} ${isWeekStart(date) ? "week-start" : ""}" ${action} data-date="${date}" aria-label="${formatDay(date)} ${formatDate(date)}${isToday ? ". Today" : ""}. ${ui.holidaySelection ? "Toggle this date for all people shown" : leadLabel}${canEditLead ? ". Edit daily lead" : ""}${holidays.length ? `. Public holidays, ${escapeHtml(holidays.map(h=>h.name).join(", "))}` : ""}">
       <span>${formatDay(date)}${isToday ? `<small>Today</small>` : ""}</span>
       <strong>${formatDate(date)}</strong>
       ${canEditLead && !ui.holidaySelection ? `<em class="day-lead-edit-label">${icons.lead} ${leadInfo.missing ? "Pick lead" : "Edit lead"}</em>` : ""}
-      ${holiday && !canEditLead ? `<em class="holiday-date-label" title="${escapeHtml(holiday.name)}">${escapeHtml(holiday.name)}</em>` : ""}
     </button>
   `;
 }
@@ -2035,6 +2039,25 @@ function holidaysForDepartment(departmentId, date) {
   return (state.publicHolidays || []).filter((holiday) => holiday.date === date && (
     holiday.organizationWide || holiday.departmentIds.some((id) => scope.includes(id))
     || profiles.some((profile) => holidayAppliesToProfile(state, holiday, profile.id))));
+}
+
+function scheduleHolidaysForDate(date, profiles) {
+  const holidays = holidaysForDepartment(ui.selectedDepartmentId, date);
+  const announced = timeOffUI?.enabled() ? state.timeOff.announcements.filter(h => !h.removedAt && h.dates.includes(date)
+    && state.timeOff.grants.some(g => g.holidayId === h.id && profiles.some(p => p.id === g.profileId))) : [];
+  return [...new Map([...holidays, ...announced.map(h => ({...h, announcement: true}))].map(h => [h.name, h])).values()];
+}
+
+function renderScheduleHolidayRow(dates, profiles) {
+  const days = dates.map(date => scheduleHolidaysForDate(date, profiles));
+  if (!days.some(items => items.length)) return "";
+  return `<div class="schedule-holidays-heading">Holidays</div>${dates.map((date, index) => {
+    const items = days[index], classes = `schedule-holidays-cell ${isWeekStart(date) ? "week-start" : ""}`;
+    if (!items.length) return `<div class="${classes}" aria-hidden="true"></div>`;
+    const names = escapeHtml(items.map(h => h.name).join(", "));
+    return `<button class="${classes} has-holidays" data-open-drawer="coverage" data-date="${date}" title="${names}"
+      aria-label="${formatDay(date)} ${formatDate(date)} holidays: ${names}">${escapeHtml(items[0].name)}${items.length > 1 ? ` <small>+${items.length - 1}</small>` : ""}</button>`;
+  }).join("")}`;
 }
 
 function renderScheduleEventRow(dates) {
@@ -2908,11 +2931,15 @@ function renderDepartmentDetailRow(department, dates, depth = 0) {
   `;
 }
 
+function renderDayOffTypeToggle() {
+  return `<button type="button" class="ghost day-off-type-toggle" id="toggle-day-off-type" aria-pressed="${!ui.hideDayOffTypes}">${ui.hideDayOffTypes ? icons.eyeOff : icons.eye}<span>Day Off Type</span></button>`;
+}
+
 function renderRotations() {
   restoreRotationDrafts();
   const department = byId(state.departments, ui.selectedDepartmentId);
   return `
-    ${renderTopbar("Rotations", "Weekly rotation templates by department. Each column maps to a real weekday.", `<div class="top-actions"><select id="department-select">${departmentOptions(ui.selectedDepartmentId)}</select></div>`)}
+    ${renderTopbar("Rotations", "Weekly rotation templates by department. Each column maps to a real weekday.", `<div class="top-actions">${renderDayOffTypeToggle()}<select id="department-select">${departmentOptions(ui.selectedDepartmentId)}</select></div>`)}
     <div class="rotation-workspace">${renderRotationWorkspace(department)}</div>
   `;
 }
@@ -3071,7 +3098,7 @@ function renderRotationWorkspace(department = byId(state.departments, ui.selecte
         <button class="ghost" id="paste-department-rotation" ${ui.rotationClipboard && profiles.length ? "" : "disabled"}>${icons.paste} Paste to department</button>
       </section>
     ` : ""}
-    <section class="rotation-board">
+    <section class="rotation-board ${ui.hideDayOffTypes ? "hide-day-off-types" : ""}">
       <div class="rotation-grid">
         <div class="rotation-head">
           <span>People</span>
@@ -4290,14 +4317,14 @@ function coverageDrawer() {
   const groups = coverageGroupsForDate(profiles, ui.drawer.date);
   const target = coverageTargetForDepartment(department);
   const events = scopedEvents(departmentScopeIds(department.id), ui.drawer.date, ui.drawer.date);
-  const holidays = holidaysForDepartment(department.id, ui.drawer.date);
+  const holidays = scheduleHolidaysForDate(ui.drawer.date, profiles);
   return `
     <div class="drawer-stack">
       <p class="hint">${formatDay(ui.drawer.date)}, ${formatDate(ui.drawer.date)} coverage for ${department.name}.</p>
       ${events.length ? `<section aria-label="Events on this date">${renderEventRows(events, true)}</section>` : ""}
       ${holidays.length ? `<section aria-label="Public holidays on this date">${holidays.map((holiday) => `<div class="calendar-workflow-row">
         <div><strong>${escapeHtml(holiday.name)}</strong></div>
-        ${canManageSystemSettings() ? `<button type="button" class="danger"
+        ${!holiday.announcement && canManageSystemSettings() ? `<button type="button" class="danger"
           ${holiday.batchId ? `data-open-drawer="holiday-selection-remove" data-batch-id="${holiday.batchId}"`
             : `data-open-drawer="holiday-remove" data-holiday-id="${holiday.id}"`}>Remove holiday</button>` : ""}
       </div>`).join("")}</section>` : ""}
@@ -5435,7 +5462,7 @@ function bindEvents() {
     ui.hideDayOffTypes = !ui.hideDayOffTypes;
     event.currentTarget.setAttribute("aria-pressed", String(!ui.hideDayOffTypes));
     event.currentTarget.querySelector("svg").outerHTML=ui.hideDayOffTypes ? icons.eyeOff : icons.eye;
-    document.querySelector(".scheduler-shell").classList.toggle("hide-day-off-types", ui.hideDayOffTypes);
+    document.querySelector(".scheduler-shell, .rotation-board")?.classList.toggle("hide-day-off-types", ui.hideDayOffTypes);
   });
   document.querySelector("#toggle-override-effects")?.addEventListener("click",(event)=>{
     ui.hideOverrideEffects=!ui.hideOverrideEffects;

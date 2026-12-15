@@ -243,6 +243,8 @@ export function buildTutorialChapters(context, bridge) {
       lessons: [
         lesson("rotation-edit", "Stage and save a weekly pattern", "Edit a weekday and commit the department draft.",
           "You saved a recurring pattern from its chosen effective date.", "rotations", [
+            click("#toggle-day-off-type", "Hide rotation day-off labels", "Keep the hatch and left rail. The cells stay editable and their size stays the same.", () => ui().hideDayOffTypes),
+            click("#toggle-day-off-type", "Restore rotation labels", "The same eye toggle is available in Scheduler.", () => !ui().hideDayOffTypes),
             fill("#rotation-edit-effective-start", c.date, "Set the effective date", `Use ${c.date}. Earlier versions preserve their history.`),
             openRotation(), nightMonday(),
             read(".rotation-save-status", "The change is staged", "The grid previews edits before they are committed."),

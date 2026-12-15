@@ -322,8 +322,12 @@ Migration 055 relaxes staffing order to Danger ≤ Warning, normalizes disabled 
 
 ## Weekly Holiday Planning and Days Owed Workspace
 
-Holiday allocation renders a Monday�Sunday week with previous/next and This week controls. Department membership determines visible context; the independent Assigning filter determines editable grantees. People without grants remain visible as read-only context. Existing person/date keyed selections persist across weeks and departments; Save still uses the existing atomic command. Review calendars are unchanged.
+Holiday allocation renders a Monday–Sunday week with previous/next and This week controls. Department membership determines visible context; the independent Assigning filter determines editable grantees. People without grants remain visible as read-only context. Existing person/date keyed selections persist across weeks and departments; Save still uses the existing atomic command. Review calendars are unchanged.
 
 Days owed uses Holiday Days/Low Days tabs, holiday/person/status filters and equal-height planning rows. `holidayPlanningBalance` derives free, pending, booked and used units from the existing ledger without changing it. Main rows state days left to plan, awaiting approval, scheduled or used. Booking dates, pending request links, legacy Low Day booking actions and protected return controls live in a focused detail modal. Scope still comes from the existing production reader and managed profile checks. No migration or new entitlement policy is introduced.
 
 The demo tutorial includes weekly browsing and on-demand booking details. Recoverable UI snapshots include the new workspace filters/detail state, merging defaults for older practice snapshots. Code-only deployment retains the existing snapshot date and browser histories.
+
+Requests separates status controls and the person filter across a wrapping toolbar. Scheduler holiday names occupy a distinct green timeline row beside Events; date headers retain accessible holiday context. The row combines scoped legacy bookings and active declarations, deduplicates names and opens coverage details. Rotation and Scheduler share a session-local Day Off Type eye toggle, hiding only visual off-day contents and preserving rotation edit targets and geometry.
+
+Personal Days owed uses a compact layout with no redundant person/status filters. Container queries prevent narrow embedded ledgers from overflowing at desktop viewport sizes. Time-off request summaries have explicit inner padding. Demo Access retains its native keyboard-operable selector with a two-line name and role/title display; persona switching and saved-copy behavior are unchanged.

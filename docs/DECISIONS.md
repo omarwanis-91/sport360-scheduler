@@ -727,6 +727,15 @@ Use explicit per-shift on/off controls and interpret a 0/0 threshold pair as off
 **Date:** 2026-12-14
 **Status:** Accepted; refines the Days owed presentation in D-090
 
-Show no more than one Monday–Sunday week in holiday allocation, navigated with arrows. Opening a person's planning action retains their department colleagues for coverage context; Assigning explicitly selects one person or all eligible people. Keep selections across weeks/departments and save together. Remove the allocation From/Through inputs and horizontal browsing.
+Show no more than one Mondayâ€“Sunday week in holiday allocation, navigated with arrows. Opening a person's planning action retains their department colleagues for coverage context; Assigning explicitly selects one person or all eligible people. Keep selections across weeks/departments and save together. Remove the allocation From/Through inputs and horizontal browsing.
 
 Replace mixed-height holiday credit cards with aligned planning rows, one selected holiday and separate Low Days tab. Use plain statuses and a single planning message instead of competing available/assigned counters. Show detailed dates and return actions on demand. Keep existing grant counts, funding order, deadlines, permissions and protected history. Apply to original and demo, including guided practice.
+
+## D-092 - Operational Toolbar and Embedded Profile Layouts
+
+**Date:** 2026-12-15
+**Status:** Accepted
+
+Use the available Requests toolbar width: status controls left, person filter right, wrapping at narrow widths. Add the same Day Off Type eye control to Rotations without hiding the editable cell overlay or changing saved patterns. Display scoped holiday names in their own Scheduler row, like Events, instead of repeating them inside date headers. Day-off tiles and funding remain unchanged.
+
+Embedded profile credits use a compact layout sized to their container; detailed rows remain in Team Alerts. Give request summaries consistent padding. Demo Access displays a name and secondary role/title rather than clipped emails, retaining its native selector and writable demo persona behavior. Role Preview remains read-only. Apply to original/demo; no migration.

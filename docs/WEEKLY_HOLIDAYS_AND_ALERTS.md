@@ -21,3 +21,12 @@ No migration is required. This UI/read-only summary change is shared by original
 ## Demo and tutorial
 
 The same source builds the separate demo. Tutorial allocation practises weekly navigation and retained selections; returning a booking opens its details. Low Day lessons switch tabs explicitly. Code-only deployment keeps the original private baseline timestamp and stored testing copies.
+
+
+## December 15 layout follow-up
+
+- Requests: status choices are on the left; Person is on the right and wraps on narrow screens.
+- Rotations: Day Off Type uses the Scheduler eye control and shared session state. Verify labels disappear while hatch/rail and click-to-edit stay intact. Pattern data and tile size stay unchanged.
+- Scheduler: a green Holidays row shows scoped declarations and existing allocated dates, deduplicating names. Events retain their row. Click a holiday cell for names and coverage; date headers no longer repeat visible holiday labels.
+- My Profile: Days owed fits the sidebar with compact tabs, one holiday selector, planning status and actions. Time-off requests have inner padding. Check 500/760/1024/1600/2300px for clipped controls.
+- Demo Access: name appears above role/title with a native keyboard selector. Switch persona to test writable workflows within the same isolated copy. Settings Role Preview stays read-only.

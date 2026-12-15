@@ -4,6 +4,8 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+The PR #71 UI review also includes distributed Requests filters, a shared Rotations day-off display toggle, a dedicated Scheduler holiday row, compact profile credits/request padding and readable Demo Access identity. Original and demo share this follow-up; no migration. The prior PR #71 head passed full CI before this follow-up.
+
 Weekly holiday allocation and the Days owed workspace are implemented for review in original/demo. Department context, seven-day arrow navigation, retained selections, aligned planning statuses and on-demand booking details replace date-range allocation and the card wall. No migration is required. See `docs/WEEKLY_HOLIDAYS_AND_ALERTS.md`. PR #70 merged after migration 055 and all five audit 045 checks were confirmed.
 
 Staffing on/off controls, full-width Settings columns, holiday date-column toggling and the multi-date lead assignment grid shipped in PR #70 after migration 055/audit 045 confirmation. PR #69 merged after migration 054/audit 044 confirmation. See `docs/COMPACT_OPERATIONS.md`.

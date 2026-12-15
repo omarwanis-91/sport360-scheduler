@@ -109,13 +109,13 @@ test("Admin can select a range, dates and individual shifts and see uneven holid
   await expect(page.getByRole("dialog")).toContainText("2026-11-23");
   await navigate(page, "Save Public Holiday");
   const header = page.locator('.date-head[data-date="2026-11-12"]');
-  await expect(header).toContainText("Observed Holiday");
+  await expect(page.locator('.schedule-holidays-cell[data-date="2026-11-12"]')).toContainText("Observed Holiday");
   await expect(shift(page, "2026-11-12")).toHaveClass(/public_holiday/);
   await expect(shift(page, "2026-11-12").locator(".shift-label")).toHaveText("Observed Holiday");
   await expect(shift(page, "2026-11-12")).toContainText("Public Holiday");
   await expect(shift(page, "2026-11-13", "emp-002")).not.toHaveClass(/public_holiday/);
   await page.locator("#department-select").selectOption("support");
-  await expect(header).not.toContainText("Observed Holiday");
+  await expect(page.locator('.schedule-holidays-cell[data-date="2026-11-12"]')).toHaveCount(0);
   await page.locator("#department-select").selectOption("ops");
   await navigate(page, "Low Days");
   const holidayAlert = page.getByRole("region", { name: "Uneven public holidays" });

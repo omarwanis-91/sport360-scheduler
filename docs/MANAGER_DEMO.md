@@ -48,3 +48,6 @@ The compact operations follow-up changes lead practice from a dropdown to clicka
 ## Weekly holiday planning and Alerts follow-up (December 14)
 
 Code-only updates include a fitted Monday–Sunday holiday allocation calendar, previous/next week arrows and an independent Assigning filter while showing department colleagues. Draft selections survive browsing. Team Alerts uses Holiday Days/Low Days tabs, holiday/person/status filters and aligned planning rows; View dates opens individual bookings and return actions. Guided holiday allocation practises moving forward/back, and returning an upcoming booking opens its details first. Low Day lessons switch tabs explicitly. The private December 9 baseline and active testing histories stay intact.
+
+
+The December 15 follow-up adds Requests spacing, the Rotations Day Off Type eye control, a holiday timeline row and compact My Profile credit/request panels. Demo Access uses a name/role-title display over its native selector. Switching acts as that copied persona and can save within the same testing copy; Role Preview is a read-only visibility check. The rotation-edit tutorial practises hiding/restoring off-day labels. No snapshot refresh or history reset accompanies this update.
