@@ -71,10 +71,10 @@ test('employee requests and profile history remain private, with lead replacemen
   await page.locator('#close-drawer').click();await page.locator('#user-switcher').selectOption('user-admin');await requests(page);await page.locator('.request-row[data-request-id]').click();await page.getByRole('button',{name:'Approve Special Leave'}).click();
   await expect(page.locator('.lead-choice-grid')).toBeVisible();await page.getByRole('button',{name:/Skip/}).click();await page.locator('#close-drawer').click();
   await page.locator('#user-switcher').selectOption('user-employee');await page.getByRole('button',{name:'My Profile',exact:true}).click();
-  await expect(page.locator('.profile-special-leave')).toContainText('Paternity');await expect(page.locator('.profile-special-leave')).not.toContainText('available');
-  await page.locator('[data-calendar-next]').click();await expect(page.locator('.month-day[data-date="2026-12-01"]')).toHaveClass(/special_paternity/);
+  await page.locator('#my-profile-leave-tab').click();await expect(page.locator('.profile-special-leave')).toContainText('Paternity');await expect(page.locator('.profile-special-leave')).not.toContainText('available');
+  await page.locator('#my-profile-schedule-tab').click();await page.locator('[data-calendar-next]').click();await expect(page.locator('.month-day[data-date="2026-12-01"]')).toHaveClass(/special_paternity/);
   await page.screenshot({path:'test-results/special-history-profile.png',fullPage:true});
-  await page.locator('.profile-special-leave').getByRole('button',{name:'View requests'}).click();await page.getByRole('button',{name:'All',exact:true}).click();await expect(page.locator('.request-row[data-request-id]')).toHaveCount(1);
+  await page.locator('#my-profile-leave-tab').click();await page.locator('.profile-special-leave').getByRole('button',{name:'View requests'}).click();await page.getByRole('button',{name:'All',exact:true}).click();await expect(page.locator('.request-row[data-request-id]')).toHaveCount(1);
 });
 
 test('no active types blocks submission and dates clamp forward without a rules section',async({page})=>{

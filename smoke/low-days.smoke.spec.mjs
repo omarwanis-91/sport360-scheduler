@@ -281,6 +281,7 @@ test("employees see their own Low Days and cannot manage holiday selections", as
   await page.reload();
   await expect(page.getByRole("button", { name: "Enter Public Holiday", exact: true })).toHaveCount(0);
   await navigate(page, "My Profile");
+  await page.locator("#my-profile-leave-tab").click();
   const personal = page.getByRole("region", { name: "Low Days" });
   await expect(personal).toContainText("Overdue");
   await expect(personal).not.toContainText("2026-11-17");

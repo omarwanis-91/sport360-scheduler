@@ -331,3 +331,9 @@ The demo tutorial includes weekly browsing and on-demand booking details. Recove
 Requests separates status controls and the person filter across a wrapping toolbar. Scheduler holiday names occupy a distinct green timeline row beside Events; date headers retain accessible holiday context. The row combines scoped legacy bookings and active declarations, deduplicates names and opens coverage details. Rotation and Scheduler share a session-local Day Off Type eye toggle, hiding only visual off-day contents and preserving rotation edit targets and geometry.
 
 Personal Days owed uses a compact layout with no redundant person/status filters. Container queries prevent narrow embedded ledgers from overflowing at desktop viewport sizes. Time-off request summaries have explicit inner padding. Demo Access retains its native keyboard-operable selector with a two-line name and role/title display; persona switching and saved-copy behavior are unchanged.
+
+## My Profile Tabs
+
+My Profile uses two session-local accessible tabs. Schedule renders the shared identity header, department/position/location facts, Upcoming list and month calendar. Leave & balances uses a bounded two-column dashboard: personal Days owed gets the wider column, Annual balances use compact year cards, and monthly statistics, Special Leave and request history use adjacent panels. The shared Access info card is removed; roles and permissions still come from the same authority.
+
+`timeOffUI.renderProfile` accepts presentation-only part/layout options to place credits and request history independently without duplicating them. A request calendar-picking action always activates My Profile's Schedule tab for an artist. Month, draft, credit funding, scoped records and existing commands survive tab switches; demo practice snapshots include the tab through the normal UI snapshot.

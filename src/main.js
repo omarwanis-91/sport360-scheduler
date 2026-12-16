@@ -123,6 +123,7 @@ const ui = {
   rangeDays: appConfig.defaultScheduleDays,
   startDate: todayIso,
   calendarMonth: todayIso.slice(0, 7),
+  myProfileTab: "schedule",
   profileViewId: null,
   requestFilter: "pending",
   requestsTab: "annual",
@@ -1599,24 +1600,30 @@ function renderMyProfile() {
     `;
   }
   const upcoming = datesBetween(todayIso, addDays(todayIso, 6));
+  const leave = ui.myProfileTab === "leave";
   return `
-    ${renderTopbar("My Profile", "Your profile, annual balance, and upcoming shifts.", `<button class="primary" data-open-drawer="profile" data-profile-id="${profile.id}">Edit My Profile</button>`)}
-    <section class="my-profile-layout">
-      <div class="my-profile-overview">
-        ${renderProfileHero(profile)}
-        ${renderProfileQuickStats(profile)}
-        ${renderProfileInfoCards(profile, "compact")}
-      </div>
-      <div class="my-profile-side">
-        ${timeOffUI?.enabled()?timeOffUI.renderProfile(profile):state.lowDaysEnabled ? renderMyLowDays(profile) : ""}
-        <section class="list-panel my-shifts">
-          <span class="eyebrow">Upcoming</span>
-          ${upcoming.map((date) => renderUpcomingShiftRow(profile, date)).join("")}
-        </section>
-      </div>
-      ${renderPersonMonthCalendar(profile, "page")}
+    ${renderTopbar("My Profile", "Your personal schedule and leave.", `<button class="primary" data-open-drawer="profile" data-profile-id="${profile.id}">Edit My Profile</button>`)}
+    ${renderProfileHero(profile, true)}
+    <div class="my-profile-tabs" role="tablist" aria-label="My Profile sections">
+      ${[["schedule", "Schedule", icons.scheduler], ["leave", "Leave & balances", icons.vacation]].map(([key,title,icon])=>`<button type="button" role="tab" id="my-profile-${key}-tab" data-my-profile-tab="${key}" aria-controls="my-profile-${key}-panel" aria-selected="${(key==='leave')===leave}" tabindex="${(key==='leave')===leave?0:-1}">${icon||icons.scheduler}<span>${title}</span></button>`).join("")}
+    </div>
+    <section id="my-profile-${leave?'leave':'schedule'}-panel" role="tabpanel" aria-labelledby="my-profile-${leave?'leave':'schedule'}-tab" tabindex="0">
+      ${leave ? renderMyProfileLeave(profile) : `<div class="my-profile-layout my-profile-schedule">
+        <div class="my-profile-side"><section class="list-panel my-shifts"><span class="eyebrow">Upcoming</span>${upcoming.map(date=>renderUpcomingShiftRow(profile,date)).join("")}</section></div>
+        ${renderPersonMonthCalendar(profile,"page")}
+      </div>`}
     </section>
   `;
+}
+
+function renderMyProfileLeave(profile) {
+  const workflow = timeOffUI?.enabled();
+  return `<div class="profile-leave-dashboard">
+    <div class="profile-leave-credits">${workflow ? timeOffUI.renderProfile(profile,{part:'credits',layout:'page'}) : state.lowDaysEnabled ? renderMyLowDays(profile) : '<section class="list-panel"><h2>Days owed</h2><p class="hint">No replacement days recorded.</p></section>'}</div>
+    <div class="profile-leave-summary">${renderAnnualHistory(profile,true)}${renderProfileQuickStats(profile,'month')}</div>
+    ${renderProfileSpecialLeave(profile)}
+    ${workflow ? timeOffUI.renderProfile(profile,{part:'requests'}) : `<section class="list-panel profile-time-off-requests"><h2>Annual requests</h2>${vacationRequestsForProfile(profile.id).slice(0,6).map(r=>`<button class="vacation-mini ${r.status}" data-open-drawer="request-detail" data-request-id="${r.id}"><strong>${r.status}</strong><span>${r.startDate} to ${r.endDate}</span></button>`).join("")||'<p class="hint">No annual requests recorded.</p>'}</section>`}
+  </div>`;
 }
 
 function renderProfilePage() {
@@ -1687,7 +1694,11 @@ function renderUpcomingShiftRow(profile, date) {
   `;
 }
 
-function renderProfileHero(profile) {
+function renderProfileHero(profile, personal = false) {
+  if (personal) return `<article class="profile-hero-card personal-profile-hero">
+    <div class="avatar xlarge">${avatar(profile)}</div><div class="personal-profile-identity"><h2>${profileName(profile)}</h2><p>${escapeHtml(profile.title)}</p><span class="profile-contact">${escapeHtml(profile.email)}</span></div>
+    <dl class="profile-identity-facts"><div><dt>Department</dt><dd>${escapeHtml(profileDepartmentNames(profile).join(", ")||"No department")}</dd></div><div><dt>Position</dt><dd>${escapeHtml(hierarchyLevelLabel(profile.seniorityLevel))}</dd></div><div><dt>Based in</dt><dd class="profile-country">${countryFlag(profile.basedIn)}${countryLabel(profile.basedIn)}</dd></div></dl>
+  </article>`;
   const departments = profileDepartmentNames(profile);
   const departmentSummary = departments.join(", ") || "No department";
   const role = profile.userId ? roleForProfile(profile) : "unclaimed";
@@ -1708,7 +1719,7 @@ function renderProfileHero(profile) {
   `;
 }
 
-function renderProfileQuickStats(profile) {
+function renderProfileQuickStats(profile, mode = "summary") {
   const monthStart = `${ui.calendarMonth}-01`;
   const monthEnd = `${addMonths(ui.calendarMonth, 1)}-01`;
   const monthDates = datesBetween(monthStart, addDays(monthEnd, -1));
@@ -1716,6 +1727,7 @@ function renderProfileQuickStats(profile) {
   const workDays = monthSchedules.filter((schedule) => schedule.kind === "working" && schedule.id !== "ground").length;
   const leaveDays = monthSchedules.filter((schedule) => schedule.kind === "leave").length;
   const manualDays = monthDates.filter((date) => isManualOverrideSchedule(scheduleFor(profile.id, date))).length;
+  if (mode === "month") return `<section class="list-panel profile-month-stats"><h3>${parseDate(monthStart).toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</h3><div class="profile-stat-grid">${[["Work days",workDays],["Leave days",leaveDays],["Manual changes",manualDays]].map(([title,count])=>`<article><span>${title}</span><strong>${count}</strong></article>`).join("")}</div></section>`;
   return `
     <div class="profile-stat-grid">
       <article><span>Annual</span><strong class="${profile.remainingVacationDays < 0 ? "annual-negative" : ""}">${profile.remainingVacationDays}</strong><em>${profile.yearlyVacationDays} allowance + ${profile.annualCarriedDays || 0} carried</em></article>
@@ -1730,8 +1742,12 @@ function countryChoices(name, selected, disabled = false, multiple = false) {
     ${countries.map(([id,label]) => `<label><input type="${multiple ? "checkbox" : "radio"}" name="${name}" value="${id}" ${selected.includes(id) ? "checked" : ""} ${multiple ? "" : "required"}>${countryFlag(id)}<span>${label}</span></label>`).join("")}</fieldset>`;
 }
 
-function renderAnnualHistory(profile) {
+function renderAnnualHistory(profile, cards = false) {
   const balances = (state.annualBalances || []).filter(b => b.profileId === profile.id).sort((a,b) => b.year-a.year);
+  if (cards) {
+    const years = balances.length ? balances : [{year:profile.annualBalanceYear||Number(todayIso.slice(0,4)),allowance:profile.yearlyVacationDays,carried:profile.annualCarriedDays||0,remaining:profile.remainingVacationDays}];
+    return `<section class="annual-history list-panel annual-balance-cards"><h3>Annual balances</h3>${years.map(b=>`<article class="annual-year-card"><h4>${b.year}</h4><dl>${[["Allowance",b.allowance],["Carried in",b.carried||0],["Total entitlement",b.allowance+(b.carried||0)],["Days left",b.remaining]].map(([title,value])=>`<div><dt>${title}</dt><dd class="${title==='Days left'&&value<0?'annual-negative':''}">${value}${title==='Days left'&&value<0?'<small>Negative balance</small>':''}</dd></div>`).join("")}</dl></article>`).join("")}</section>`;
+  }
   if (!balances.length) return "";
   return `<section class="annual-history list-panel"><h3>Annual balances</h3>
     <table aria-label="Annual balances by year"><thead><tr><th>Year</th><th>Allowance</th><th>Carried in</th><th>Total entitlement</th><th>Days left</th></tr></thead>
@@ -1745,7 +1761,6 @@ function requestsForSummary(){
 
 function renderProfileInfoCards(profile, density = "regular") {
   const departmentSummary = profileDepartmentNames(profile).join(", ") || "None";
-  const role = profile.userId ? roleForProfile(profile) : "Unclaimed";
   const rotation = latestRotationForProfile(profile.id);
   const nextWorkingDate = datesBetween(todayIso, addDays(todayIso, 30)).find((date) => {
     const schedule = scheduleFor(profile.id, date);
@@ -1760,11 +1775,6 @@ function renderProfileInfoCards(profile, density = "regular") {
         <div class="profile-card-head"><span>Departments</span><em>${departmentSummary}</em></div>
         <strong>${profile.title}</strong>
         <small>${profile.email}</small><span class="profile-country">${countryFlag(profile.basedIn)}${countryLabel(profile.basedIn)}</span>
-      </article>
-      <article class="profile-info-card">
-        <div class="profile-card-head"><span>Access</span><em>${profile.userId ? "linked" : "waiting"}</em></div>
-        <strong>${role}</strong>
-        <small>${profile.userId ? "Sign-in account is connected." : "Can claim with matching email."}</small>
       </article>
       <article class="profile-info-card">
         <div class="profile-card-head"><span>Rotation</span><em>${rotation?.effectiveStart || "none"}</em></div>
@@ -5393,6 +5403,9 @@ function bindEvents() {
   document.querySelector(".team-department-picker")?.addEventListener("toggle",event=>{ui.teamDepartmentsOpen=event.currentTarget.open;});
   bindProfileModal();
   bindAnalyticsEvents();
+  const profileTabs = [...document.querySelectorAll('[data-my-profile-tab]')];
+  const activateProfileTab = tab => {ui.myProfileTab=tab.dataset.myProfileTab;render();document.getElementById(`my-profile-${ui.myProfileTab}-tab`)?.focus({preventScroll:true});};
+  profileTabs.forEach((tab,index)=>{tab.addEventListener('click',()=>activateProfileTab(tab));tab.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();activateProfileTab(event.key==='Home'?profileTabs[0]:event.key==='End'?profileTabs.at(-1):profileTabs[(index+1)%profileTabs.length]);}});});
   document.querySelectorAll("[data-exit-role-preview]").forEach((button) => {
     button.addEventListener("click", exitRolePreview);
   });
@@ -5731,6 +5744,7 @@ function bindEvents() {
     ui.holidaySelection = null;
     noticeQueue.length = 0;
     state.currentUserId = event.target.value;
+    ui.myProfileTab = "schedule";
     const firstDepartment = visibleDepartments()[0];
     ui.selectedDepartmentId = firstDepartment?.id || "";
     ui.peopleDepartmentId = "all";

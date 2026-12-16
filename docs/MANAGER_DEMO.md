@@ -51,3 +51,5 @@ Code-only updates include a fitted Monday–Sunday holiday allocation calendar, 
 
 
 The December 15 follow-up adds Requests spacing, the Rotations Day Off Type eye control, a holiday timeline row and compact My Profile credit/request panels. Demo Access uses a name/role-title display over its native selector. Switching acts as that copied persona and can save within the same testing copy; Role Preview is a read-only visibility check. The rotation-edit tutorial practises hiding/restoring off-day labels. No snapshot refresh or history reset accompanies this update.
+
+The December 16 My Profile follow-up separates Schedule from Leave & balances. Guided orientation opens both tabs and returns to the calendar. The wider credit panel, compact Annual cards and adjacent statistics/history panels use the same isolated data and commands. Artist request picking opens Schedule. No baseline refresh or saved-copy reset is required.

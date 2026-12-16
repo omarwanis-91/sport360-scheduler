@@ -7,6 +7,8 @@ This file tracks current priorities. Reorder and update it as work progresses. C
 
 ## Now
 
+- [ ] Review/release PR #71 My Profile tabs in original/demo: Schedule identity/department/position/calendar/Upcoming; Leave & balances credit space and compact cards; no Access card; keyboard tabs, retained month and artist calendar picking. No migration.
+
 - [ ] Review PR #71 follow-up in original/demo: Requests filter placement, Rotations eye toggle/editability, scoped holiday row, compact My Profile credits/request padding and two-line Demo Access. Verify narrow containers, unchanged balances and guided practice. No migration.
 
 - [x] Release staffing toggles and lead grid: migration 055/audit 045 confirmed, PR #70 merged, original/demo verified using `docs/COMPACT_OPERATIONS.md`.

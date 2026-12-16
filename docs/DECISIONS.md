@@ -739,3 +739,10 @@ Replace mixed-height holiday credit cards with aligned planning rows, one select
 Use the available Requests toolbar width: status controls left, person filter right, wrapping at narrow widths. Add the same Day Off Type eye control to Rotations without hiding the editable cell overlay or changing saved patterns. Display scoped holiday names in their own Scheduler row, like Events, instead of repeating them inside date headers. Day-off tiles and funding remain unchanged.
 
 Embedded profile credits use a compact layout sized to their container; detailed rows remain in Team Alerts. Give request summaries consistent padding. Demo Access displays a name and secondary role/title rather than clipped emails, retaining its native selector and writable demo persona behavior. Role Preview remains read-only. Apply to original/demo; no migration.
+
+## D-093 - Schedule-First Personal Profile and Leave Workspace
+
+**Date:** 2026-12-16
+**Status:** Accepted; supersedes the narrow personal credit placement in D-092
+
+My Profile opens on Schedule, showing the name/photo/contact, department and position, calendar and Upcoming shifts. Remove the Access card. Place Days owed, Annual balances, monthly statistics, Special Leave and request history in a second Leave & balances tab. Give Days owed the wider column and keep numerical balances in compact cards beside related panels, rather than a wide table or stretched empty sections. Stack panels at narrow widths. Keep calendar month and request drafts across tab changes; artist calendar picking opens Schedule automatically. Apply to original/demo and guided practice. No balance or authorization changes.

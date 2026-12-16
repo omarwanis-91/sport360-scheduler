@@ -82,7 +82,10 @@ export function buildTutorialChapters(context, bridge) {
           "You inspected your personal calendar and returned to the team schedule.", "scheduler", [
             read(".sidebar nav", "Meet your workspace", "Use the sidebar to open your calendar, Scheduler, Requests, Team, Rotations, Analytics, and Settings. This practice session uses Manager position with Lead access."),
             nav("me", "Open My Profile", "See your own Annual balance, upcoming shifts, and personal month calendar."),
-            read(".profile-info-grid", "Read your personal summary", "Check your team, account access, rotation, and Annual information."),
+            read(".personal-profile-hero", "Read your personal summary", "Your photo, department, position and location stay above both tabs."),
+            click("#my-profile-leave-tab", "Open Leave & balances", "Days owed, Annual balances, monthly statistics, Special Leave and request history have room here."),
+            read(".profile-leave-dashboard", "Review your leave workspace", "Cards keep related numbers close together. Open day details or start a request here."),
+            click("#my-profile-schedule-tab", "Return to Schedule", "Upcoming stays beside your personal calendar."),
             click("[data-calendar-next]", "Look at next month", "Use the calendar arrow to browse your schedule."),
             click("[data-calendar-today]", "Return to this month", "Today brings the personal calendar back to the current month."),
             click('.my-shifts [data-open-drawer="calendar-day"]', "Inspect an upcoming day", "Open a day to see its shift and source.", () => drawer("calendar-day")),

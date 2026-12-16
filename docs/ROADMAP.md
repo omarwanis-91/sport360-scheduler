@@ -4,6 +4,8 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+My Profile's Schedule and Leave & balances tabs are implemented for review in PR #71. Identity, department/position, calendar and Upcoming lead the default tab; Days owed and compact balance/statistic/history cards live in a separate bounded dashboard. Access cards are removed. Original/demo and guided practice share the change; no migration. The December 15 PR head passed full CI before this follow-up.
+
 The PR #71 UI review also includes distributed Requests filters, a shared Rotations day-off display toggle, a dedicated Scheduler holiday row, compact profile credits/request padding and readable Demo Access identity. Original and demo share this follow-up; no migration. The prior PR #71 head passed full CI before this follow-up.
 
 Weekly holiday allocation and the Days owed workspace are implemented for review in original/demo. Department context, seven-day arrow navigation, retained selections, aligned planning statuses and on-demand booking details replace date-range allocation and the card wall. No migration is required. See `docs/WEEKLY_HOLIDAYS_AND_ALERTS.md`. PR #70 merged after migration 055 and all five audit 045 checks were confirmed.

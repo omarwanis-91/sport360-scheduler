@@ -30,3 +30,7 @@ The same source builds the separate demo. Tutorial allocation practises weekly n
 - Scheduler: a green Holidays row shows scoped declarations and existing allocated dates, deduplicating names. Events retain their row. Click a holiday cell for names and coverage; date headers no longer repeat visible holiday labels.
 - My Profile: Days owed fits the sidebar with compact tabs, one holiday selector, planning status and actions. Time-off requests have inner padding. Check 500/760/1024/1600/2300px for clipped controls.
 - Demo Access: name appears above role/title with a native keyboard selector. Switch persona to test writable workflows within the same isolated copy. Settings Role Preview stays read-only.
+
+## December 16 personal profile tabs
+
+My Profile now opens on Schedule: identity and department/position above, Upcoming on the left, calendar on the right. The Access card is removed. Use Leave & balances for the wider Days owed panel, compact Annual cards, monthly statistics, Special Leave and request history. Check keyboard arrows/Home/End between tabs, retained calendar month, negative balances, Holiday/Low Day details and request creation. Artists choosing Pick from schedule return to Schedule automatically. Panels are bounded side by side on desktop and stack at narrow widths. This replaces the earlier sidebar credit presentation.
