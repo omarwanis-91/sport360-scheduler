@@ -41,8 +41,8 @@ export function availableReplacementDates(state, credit, today = cairoDate()) {
   });
 }
 
-export function confirmDemoLowDay(state, { profileId, date, statusId, note }) {
-  if (!canConfirmWorkedDay(state, profileId, date) || !["morning", "midday", "night", "ground"].includes(statusId)) {
+export function confirmDemoLowDay(state, { profileId, date, statusId, note }, options={}) {
+  if (!(options.plannedWeekend&&scheduleFor(state,profileId,date).id==='weekend'&&!workedDayCredit(state,profileId,date)||canConfirmWorkedDay(state, profileId, date,options.today)) || !["morning", "midday", "night", "ground"].includes(statusId)) {
     throw new Error("Choose a working shift on an eligible day off or public holiday.");
   }
   const prior = state.scheduleOverrides.find((row) => row.profileId === profileId && row.date === date);

@@ -1,5 +1,7 @@
 # Project TODO
 
+- [ ] Apply migration 056 and pass all five audit 046 checks before releasing PR #71. Verify Holiday-only before/during/after allocation and caps, Lead labels, bright review shifts, dated staffing details, strict thresholds and one automatic Low Day per specific-date Weekend-to-work save using `docs/HOLIDAY_ONLY_AND_DAILY_WORK.md`. Demo remains isolated and keeps existing histories.
+
 - [ ] Review/release weekly Holiday planning and the Days owed workspace in original/demo. Verify department context, one-week arrows, cross-week selections, planning statuses, filters, booking details/return protection and artist self-service using `docs/WEEKLY_HOLIDAYS_AND_ALERTS.md`. No SQL migration.
 - [x] Migration 055 and all five audit 045 checks confirmed; PR #70 merged and original/demo verified.
 

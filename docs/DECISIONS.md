@@ -746,3 +746,15 @@ Embedded profile credits use a compact layout sized to their container; detailed
 **Status:** Accepted; supersedes the narrow personal credit placement in D-092
 
 My Profile opens on Schedule, showing the name/photo/contact, department and position, calendar and Upcoming shifts. Remove the Access card. Place Days owed, Annual balances, monthly statistics, Special Leave and request history in a second Leave & balances tab. Give Days owed the wider column and keep numerical balances in compact cards beside related panels, rather than a wide table or stretched empty sections. Stack panels at narrow widths. Keep calendar month and request drafts across tab changes; artist calendar picking opens Schedule automatically. Apply to original/demo and guided practice. No balance or authorization changes.
+
+
+## D-094 - Holiday-Only Planning and Automatic Daily Weekend Credits
+
+**Date:** 2026-12-18
+**Status:** Accepted; supersedes Holiday overflow in D-086 and inclusive Danger in D-090
+
+An announced holiday's picker uses only its granted Holiday Days, on available working dates before, during or after the official dates. Exhausted entitlement blocks additional selection; it never consumes Low Days or creates Annual requests. Dates after the recorded deadline still require late holiday approval. Explicit Planned holiday leave retains its separate, disclosed Annual-until-announced workflow. Existing mixed records keep their recorded identities and funding.
+
+Both staffing levels mean strictly below their configured value. Show compact shift/count markers beneath the affected Scheduler/review/allocation date, and group full department/shift/count/threshold details by date in Alerts. Review calendars use resolved department Lead presentation and readable working/leave cells; only weekends are dim.
+
+Saving a specific-date Scheduler change from Weekend to any working shift creates one Low Day atomically, including planned future dates. Editing that working shift preserves its credit identity and expiry. Reverting restores the previous shift and removes only an unused credit; booked, taken and pending replacement histories stay protected. Weekly Rotations remain patterns and generate no automatic credits. Remove the separate Override day off action. Apply mechanics and guided practice to original/demo.

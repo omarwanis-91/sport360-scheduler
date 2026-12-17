@@ -233,7 +233,7 @@ export function buildTutorialChapters(context, bridge) {
             click('[data-request-filter="approved"]', "Show approved requests", "Approved requests remain available for inspection.", () => ui().requestFilter === "approved"),
             showRequest(),
             read(".approval-status", "Read the approved record", "Check the dates, status, and charged work days."),
-            read(".vacation-approval", "Use the supported correction", "This release has no full request cancellation or date-edit control. Record a worked Annual day through Override day off. Other corrections need Admin review."),
+            read(".vacation-approval", "Use the supported correction", "This release has no full request cancellation or date-edit control. Record a worked Annual day by saving a working shift. Other corrections need Admin review."),
             close(), nav("scheduler", "Find the recorded day", "Inspect the employee's Annual on the schedule."),
             showShift(),
             read(".shift-low-day-context", "Future Annual is protected", "Ordinary shift saving cannot replace future Annual. Worked leave is confirmed on or after its worked date.")
@@ -348,10 +348,9 @@ export function buildTutorialChapters(context, bridge) {
           "You recorded work on a Weekend and booked its replacement day.", "scheduler", [
             read(".scheduler-toolbar", "Open today's prepared day off", "This employee has a Weekend today. Actual work is confirmed on or after the worked date.", () => navigate("scheduler", { startDate: c.today })),
             click(cell(c.employeeId, c.today), "Open the day off", `Open ${c.employeeName}'s Weekend.`, () => drawer("shift")),
-            click('[data-open-drawer="low-day-work"]', "Override day off", "This dedicated workflow records the work and earns one replacement credit.", () => drawer("low-day-work")),
-            click("#low-day-work-form .status-choice.night", "Choose Night work", "Use the moon icon for the shift actually worked."),
-            read("#low-day-work-form .detail-line:nth-child(4)", "Check the use-by date", `The configured window is ${c.expiryDays} calendar days from the worked date.`),
-            click("#low-day-work-form button.primary", "Save the worked day", "The saved shift creates its credit automatically.", () => Boolean(credit())),
+            click("#shift-form .status-choice.night", "Choose Night work", "Use the moon icon for the shift actually worked."),
+            read("#shift-form", "Check the use-by date", `The configured window is ${c.expiryDays} calendar days from the worked date.`),
+            click("#shift-form button.primary", "Save the worked day", "The saved shift creates its credit automatically.", () => Boolean(credit())),
             read(".workspace", "Open Team Alerts", "Continue takes you to the employee's replacement credit.", () => navigate("team", { teamTab: "alerts" })),
             click('[data-open-drawer="low-day-book"][data-credit-id]', "Book the credit", "Open the replacement card for the employee.", () => drawer("low-day-book")),
             click(`[data-low-day-date="${c.date}"]`, "Choose an eligible work day", `Pick ${c.date} in the calendar. Dim days are disabled. Earlier dates inside the earned credit window are also allowed.`, () => val('#low-day-book-form [name="date"]') === c.date),
@@ -381,10 +380,9 @@ export function buildTutorialChapters(context, bridge) {
           "You saved work on approved Annual and returned the recorded charge to its year.", "scheduler", [
             read(".scheduler-toolbar", "Open today's approved Annual", "This exercise has a charged Annual day today.", () => navigate("scheduler", { startDate: c.today })),
             click(cell(c.employeeId, c.today), "Open the Annual day", "Inspect the recorded leave.", () => drawer("shift")),
-            click('[data-open-drawer="low-day-work"]', "Record work on leave", "Use Override day off for worked Annual.", () => drawer("low-day-work")),
-            read("#low-day-work-form .hint", "Read the refund", "The recorded Annual charge is returned to its original year and the request deduction is adjusted."),
-            click("#low-day-work-form .status-choice.morning", "Choose Morning", "Select the shift actually worked."),
-            click("#low-day-work-form button.primary", "Save the worked Annual", "This saves work, returns the eligible Annual charge, and creates a replacement credit.", () => Boolean(credit())),
+            read("#shift-form", "Read the refund", "The recorded Annual charge is returned to its original year and the request deduction is adjusted."),
+            click("#shift-form .status-choice.morning", "Choose Morning", "Select the shift actually worked."),
+            click("#shift-form button.primary", "Save the worked Annual", "This saves work, returns the eligible Annual charge, and creates a replacement credit.", () => Boolean(credit())),
             read(".workspace", "Inspect the returned balance", "Continue opens the employee's full profile.", () => navigate("profile-page", { profileViewId: c.employeeId })),
             read(".profile-stat-grid", "Check Annual days left", "The returned day is reflected in the employee's Annual remainder. Low Days has its own expiry window.")
           ]),
@@ -407,9 +405,8 @@ export function buildTutorialChapters(context, bridge) {
             read(".scheduler-toolbar", "Find the holiday", "This named holiday is assigned to the employee today.", () => navigate("scheduler", { startDate: c.today })),
             read(cell(c.employeeId, c.today), "Read the holiday cell", "The bold label is the holiday name. Public Holiday appears beneath it."),
             click(cell(c.employeeId, c.today), "Open the holiday", "Managers can confirm actual work on an assigned holiday.", () => drawer("shift")),
-            click('[data-open-drawer="low-day-work"]', "Override the day off", "This workflow earns a credit for confirmed holiday work.", () => drawer("low-day-work")),
-            click("#low-day-work-form .status-choice.ground", "Choose On Ground", "Use the location icon for On Ground work."),
-            click("#low-day-work-form button.primary", "Save holiday work", "Record the worked shift and its replacement credit.", () => credit()?.reason === "public_holiday")
+            click("#shift-form .status-choice.ground", "Choose On Ground", "Use the location icon for On Ground work."),
+            click("#shift-form button.primary", "Save holiday work", "Record the worked shift and its replacement credit.", () => credit()?.reason === "public_holiday")
           ]),
         lesson("holiday-alerts", "Review uneven holiday allocations", "Compare people in the same team and understand Admin review.",
           "You inspected a holiday-allocation alert and the Admin review boundary.", "team", [

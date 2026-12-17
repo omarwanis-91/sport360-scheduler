@@ -33,11 +33,9 @@ function shift(page, date, person = "emp-001") {
 test("a worked day earns one credit and a booking can be cancelled without losing the previous shift", async ({ page }) => {
   await startOn(page, "2026-10-18");
   await shift(page, "2026-10-18").click();
-  await navigate(page, "Override day off");
-  await expect(page.locator(".drawer")).toContainText("2026-11-17");
   await page.getByRole("radio", { name: "Morning", exact: true }).press("Space");
-  await navigate(page, "Save Worked Day");
-  await expect(page.locator(".app-notice")).toContainText("Take the replacement by 2026-11-17");
+  await navigate(page, "Save Daily Change");
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("sport360-scheduler-state")).lowDayCredits[0].dueDate)).toBe("2026-11-17");
   await expect(shift(page, "2026-10-18")).toHaveClass(/morning/);
   await shift(page, "2026-10-18").click();
   await expect(page.getByRole("button", { name: "View Low Days credit" })).toBeVisible();
@@ -59,6 +57,7 @@ test("a worked day earns one credit and a booking can be cancelled without losin
   await expect(page.getByRole("tabpanel", { name: "Alerts" })).toContainText("Booked");
 
   await navigate(page, "My Profile");
+  await page.locator("#my-profile-leave-tab").click();
   await expect(page.getByRole("region", { name: "Low Days" })).toContainText("Replacement on 2026-11-11");
   await navigate(page, "Scheduler");
   await page.locator("#department-select").selectOption("ops");

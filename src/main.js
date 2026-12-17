@@ -1,5 +1,6 @@
+import {saveDemoDailyChanges} from './dailyChanges.mjs';
 import {staffingShifts,validateStaffingRules,staffingCoverage,weekdayDate} from "./staffing.mjs";
-import {renderStaffingWarnings,renderStaffingSettings} from "./staffingView.mjs";
+import {renderStaffingWarnings,renderStaffingDateMarkers,renderStaffingSettings} from "./staffingView.mjs";
 import {applyDemoTimeOff} from "./timeOff.mjs";
 import {createTimeOffUI} from "./timeOffView.mjs";
 import { countries, countryEligible, countryFlag, countryLabel } from "./countries.mjs";
@@ -2034,6 +2035,7 @@ function renderDateHead(date, profiles) {
     <button class="date-head ${isToday ? "today" : ""} ${leadInfo.missing ? "lead-missing" : ""} ${isWeekStart(date) ? "week-start" : ""}" ${action} data-date="${date}" aria-label="${formatDay(date)} ${formatDate(date)}${isToday ? ". Today" : ""}. ${ui.holidaySelection ? "Toggle this date for all people shown" : leadLabel}${canEditLead ? ". Edit daily lead" : ""}${holidays.length ? `. Public holidays, ${escapeHtml(holidays.map(h=>h.name).join(", "))}` : ""}">
       <span>${formatDay(date)}${isToday ? `<small>Today</small>` : ""}</span>
       <strong>${formatDate(date)}</strong>
+      ${renderStaffingDateMarkers(state,staffingRows([date],[],profiles.map(p=>p.id)))}
       ${canEditLead && !ui.holidaySelection ? `<em class="day-lead-edit-label">${icons.lead} ${leadInfo.missing ? "Pick lead" : "Edit lead"}</em>` : ""}
     </button>
   `;
@@ -3918,11 +3920,12 @@ function negativeAnnualBalances(profiles) {
 }
 
 function staffingDepartments(){return visibleDepartments().filter(d=>!d.isContainer&&!state.departments.some(c=>c.parentDepartmentId===d.id));}
-function staffingWarnings(dates,absences=[],profileIds=absences.map(a=>a.profileId)){
+function staffingRows(dates,absences=[],profileIds=absences.map(a=>a.profileId)){
   const teams=new Set(state.profiles.filter(p=>profileIds.includes(p.id)).flatMap(p=>profileTeamIds(state,p)));
   const departmentIds=staffingDepartments().filter(d=>teams.has(d.id)).map(d=>d.id);
-  return renderStaffingWarnings(state,staffingCoverage(state,{dates,absences,departmentIds}));
+  return staffingCoverage(state,{dates,absences,departmentIds});
 }
+function staffingWarnings(dates,absences=[],profileIds=absences.map(a=>a.profileId)){return renderStaffingWarnings(state,staffingRows(dates,absences,profileIds));}
 function renderTeamStaffing(){
   if(!state.staffing?.enabled)return '';
   const scope=ui.peopleDepartmentId==='all'?staffingDepartments():staffingDepartments().filter(d=>departmentScopeIds(ui.peopleDepartmentId).includes(d.id));
@@ -3996,7 +3999,7 @@ function renderWorkedDayAction(profile, date) {
     const request=state.timeOff.requests.find(r=>r.profileId===profile.id&&r.days.some(d=>d.date===date&&['pending','approved','worked'].includes(d.status)));
     const grant=state.timeOff.grants.find(g=>g.profileId===profile.id&&g.assignedDate===date);
     const review=request?`<button type="button" class="ghost wide" data-wf-review="${request.id}">Review time-off request</button>`:'';
-    const work=canOverrideDayOff(profile,date)?`<button type="button" class="ghost wide" data-open-drawer="low-day-work" data-profile-id="${profile.id}" data-date="${date}">Override day off</button>`:'';
+    const work='';
     if(grant)return review+(canManageProfileDepartment(profile)&&!isRolePreviewActive()?`<button type="button" class="ghost wide" data-wf-return-grant="${grant.id}">Return holiday day to balance</button>`:'')+work;
     if(request&&['vacation','low_day'].includes(scheduleFor(profile.id,date).id))return review+work;
   }
@@ -4017,7 +4020,7 @@ function renderWorkedDayAction(profile, date) {
     if (!message) return "";
     return `<div class="shift-low-day-context"><strong>Low Days</strong><p class="hint">${escapeHtml(message)}</p></div>`;
   }
-  return `<button type="button" class="primary wide" data-open-drawer="low-day-work" data-profile-id="${profile.id}" data-date="${date}">Override day off</button>`;
+  return `<p class="hint">Saving a working shift here automatically creates its Low Day.</p>`;
 }
 
 function lowDayWorkDrawer() {
@@ -4331,6 +4334,7 @@ function coverageDrawer() {
   return `
     <div class="drawer-stack">
       <p class="hint">${formatDay(ui.drawer.date)}, ${formatDate(ui.drawer.date)} coverage for ${department.name}.</p>
+      ${renderStaffingWarnings(state,staffingRows([ui.drawer.date],[],profiles.map(p=>p.id)))}
       ${events.length ? `<section aria-label="Events on this date">${renderEventRows(events, true)}</section>` : ""}
       ${holidays.length ? `<section aria-label="Public holidays on this date">${holidays.map((holiday) => `<div class="calendar-workflow-row">
         <div><strong>${escapeHtml(holiday.name)}</strong></div>
@@ -4372,7 +4376,7 @@ function shiftDrawer() {
   const schedule = scheduleFor(profile.id, ui.drawer.date);
   const lead = leadForProfileDate(profile, ui.selectedDepartmentId, ui.drawer.date);
   const canEdit = canManageProfileDepartment(profile) && editableDate(ui.drawer.date)
-    && !protectedDailyShift(profile.id, ui.drawer.date);
+    && (!protectedDailyShift(profile.id, ui.drawer.date) || canOverrideDayOff(profile,ui.drawer.date) || !!workedDayCredit(state,profile.id,ui.drawer.date));
   const workCredit = workedDayCredit(state, profile.id, ui.drawer.date);
   const canClearWorked = (timeOffUI?.enabled()&&state.timeOff.grants.some(g=>g.profileId===profile.id&&g.workedDate===ui.drawer.date)&&canManageLowDay(profile)) || state.holidayEntitlementsEnabled && workCredit && !workCredit.replacementDate
     && canManageLowDay(profile) && editableDate(ui.drawer.date);
@@ -4940,7 +4944,7 @@ function leadDrawer() {
   const teams=[...new Set(rows.map(r=>r.departmentId))],people=leadCandidates(departmentId),canEdit=!isRolePreviewActive()&&(ui.schedulerEditMode||replacement)&&canManageDepartment(departmentId);
   const picked=date=>Object.hasOwn(choices,departmentId+'/'+date)?choices[departmentId+'/'+date]:replacement?undefined:(schedulerLeadDraftForDate(departmentId,date)||dailyLeadOverrideForDate(departmentId,date))?.profileId||'';
   return `<div id="lead-grid-editor" class="drawer-stack"><div class="lead-grid-toolbar"><div class="filter-group">${teams.map(id=>`<button type="button" class="segment ${id===departmentId?'active':''}" data-lead-team="${id}">${escapeHtml(byId(state.departments,id)?.name)}</button>`).join('')}</div><span class="hint">${Object.keys(choices).length} / ${rows.length} selected</span></div>
-    <form id="lead-form" class="drawer-stack"><div class="time-off-grid-scroll"><table class="time-off-grid lead-choice-grid"><thead><tr><th>People</th>${dates.map(date=>`<th data-lead-date="${date}">${weekdayDate(date)}${!replacement?`<button type="button" class="ghost ${picked(date)===''?'active':''}" data-lead-weekly="${date}" title="Use weekly rotation (${escapeHtml(departmentLeadForDateLogic(state,departmentId,date,{useDailyOverride:false}).profile?.name||'Unassigned')})" ${canEdit&&editableDate(date)?'':'disabled'}>Weekly rotation</button>`:''}</th>`).join('')}</tr></thead><tbody>${people.map(p=>`<tr><th>${profileName(p)}</th>${dates.map(date=>{const shift=scheduleFor(p.id,date),selected=picked(date)===p.id,allowed=canEdit&&editableDate(date)&&isScheduleLeadAvailable(shift);return `<td><button type="button" class="time-off-cell ${shift.id} ${selected?'selected':''}" data-lead-pick="${p.id}" data-date="${date}" aria-pressed="${selected}" ${allowed?'':'disabled'}><span class="shift-icon">${selected?icons.lead:statusIcons[shift.id]||icons.scheduler}</span><strong>${selected?'Lead':escapeHtml(displayStatusLabel(shift))}</strong></button></td>`;}).join('')}</tr>`).join('')}</tbody></table></div><div class="time-off-controls"><button class="primary" ${canEdit&&Object.keys(choices).length&&!isMutationPending()?'':'disabled'}>${replacement?'Save leads':'Stage leads'}</button>${replacement?'<button class="ghost" id="skip-lead-replacement" type="button">Skip for now</button>':''}</div></form></div>`;
+    <form id="lead-form" class="drawer-stack"><div class="time-off-grid-scroll"><table class="time-off-grid lead-choice-grid"><thead><tr><th>People</th>${dates.map(date=>`<th data-lead-date="${date}">${weekdayDate(date)}${!replacement?`<button type="button" class="ghost ${picked(date)===''?'active':''}" data-lead-weekly="${date}" title="Use weekly rotation (${escapeHtml(departmentLeadForDateLogic(state,departmentId,date,{useDailyOverride:false}).profile?.name||'Unassigned')})" ${canEdit&&editableDate(date)?'':'disabled'}>Weekly rotation</button>`:''}</th>`).join('')}</tr></thead><tbody>${people.map(p=>`<tr><th>${profileName(p)}</th>${dates.map(date=>{const shift=scheduleFor(p.id,date),presentation=shiftPresentation(p,date,departmentId),selected=picked(date)===p.id,allowed=canEdit&&editableDate(date)&&isScheduleLeadAvailable(shift);return `<td><button type="button" class="time-off-cell ${selected?'lead':presentation.visualId} ${selected?'selected':''}" data-lead-pick="${p.id}" data-date="${date}" aria-pressed="${selected}" ${allowed?'':'disabled'}><span class="shift-icon">${selected?icons.lead:presentation.icon}</span><strong>${selected?'Lead':escapeHtml(presentation.label)}</strong></button></td>`;}).join('')}</tr>`).join('')}</tbody></table></div><div class="time-off-controls"><button class="primary" ${canEdit&&Object.keys(choices).length&&!isMutationPending()?'':'disabled'}>${replacement?'Save leads':'Stage leads'}</button>${replacement?'<button class="ghost" id="skip-lead-replacement" type="button">Skip for now</button>':''}</div></form></div>`;
 }
 function bindLeadGrid(){
   const editor=document.querySelector('#lead-grid-editor');if(!editor)return;
@@ -6568,6 +6572,11 @@ async function saveEvent(event, remove) {
   });
 }
 
+async function persistDailyChanges(changes){
+ if(dataStore.mode==='demo'){saveDemoDailyChanges(state,changes,{role:effectiveRole(),profileId:currentProfile()?.id,managedIds:state.profiles.filter(canManageProfileDepartment).map(p=>p.id),today:todayIso});await saveState();}
+ else {await dataStore.saveDailyChanges(changes);await reloadState({preserveDepartment:true,background:true});}
+}
+
 async function saveShiftOverride(event) {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
@@ -6578,7 +6587,7 @@ async function saveShiftOverride(event) {
   const rangeStart = startDate <= endDate ? startDate : endDate;
   const rangeEnd = startDate <= endDate ? endDate : startDate;
   const targetDates = datesBetween(rangeStart, rangeEnd).filter(editableDate);
-  if (targetDates.some((date) => protectedDailyShift(profile.id, date))) {
+  if (!state.lowDaysEnabled && targetDates.some((date) => protectedDailyShift(profile.id, date))) {
     notify("The range includes Annual, a public holiday, or a Low Days shift. Review that date individually.", "error");
     return;
   }
@@ -6611,6 +6620,10 @@ async function saveShiftOverride(event) {
     success: "Daily change saved.",
     failure: "The daily change could not be saved."
   }, async () => {
+    if(state.lowDaysEnabled){
+      const changes=payloads.map(({payload})=>({...payload,expectedStatusId:scheduleFor(profile.id,payload.date).id}));
+      await persistDailyChanges(changes);openLeadReplacement(leadAssignmentsToReplace);render();return;
+    }
     for (const item of payloads) {
       await dataStore.upsertScheduleOverride(item.payload);
       if (item.existing) Object.assign(item.existing, item.payload);
@@ -6662,6 +6675,7 @@ async function clearWorkedDay(event) {
   await runMutation("low-day-clear", {
     pending: "Clearing worked shift…", success: "Worked shift and unused credit cleared.", failure: "The worked shift could not be cleared."
   }, async () => {
+    if(state.timeOff?.automaticDailyWork){await persistDailyChanges([{profileId,date,clear:true,expectedStatusId:scheduleFor(profileId,date).id}]);openLeadReplacement(leadAssignments);return;}
     const result = dataStore.mode === "demo" ? clearDemoWorkedDay(state, credit) : await dataStore.clearWorkedDay(credit);
     if(result.workflowChanged){await reloadState({preserveDepartment:true,background:true});ui.drawer=null;openLeadReplacement(leadAssignments);return;}
     state.lowDayCredits = state.lowDayCredits.filter((item) => item.id !== credit.id);
@@ -7347,6 +7361,10 @@ async function saveDayBulkOverrides(event) {
     success: "Daily changes saved.",
     failure: "The daily changes could not be saved."
   }, async () => {
+    if(state.lowDaysEnabled){
+      const changes=[...cleared.map(o=>({profileId:o.profileId,date,clear:true,expectedStatusId:scheduleFor(o.profileId,date).id})),...changed.map(({payload})=>({...payload,expectedStatusId:scheduleFor(payload.profileId,date).id}))];
+      if(changes.length)await persistDailyChanges(changes);ui.drawer=null;render();return;
+    }
     for (const existing of cleared) {
       state.scheduleOverrides = state.scheduleOverrides.filter((entry) => entry.id !== existing.id);
       audit("schedule.override_cleared", "schedule_override", existing.id, `${existing.date} returned to rotation`);
@@ -7541,7 +7559,7 @@ async function timeOffCommandRestore(grantId){
 }
 timeOffUI=createTimeOffUI({
  departments:staffingDepartments,allocationDepartment:()=>ui.peopleDepartmentId!=="all"?ui.peopleDepartmentId:ui.selectedDepartmentId,staffing:staffingWarnings,
- schedule:scheduleFor,
+ schedule:scheduleFor,presentation:shiftPresentation,staffingRows,staffingMarkers:rows=>renderStaffingDateMarkers(state,rows),
  impact:(p,dates)=>{const people=visibleProfiles().filter(person=>profileDepartmentIds(person).some(id=>profileDepartmentIds(p).includes(id)));const department=byId(state.departments,p.departmentId);return dates.map(date=>{const before=coverageForDate(people,date).available,shift=scheduleFor(p.id,date);return {date,before,after:Math.max(0,before-(shift.kind==='working'&&shift.id!=='ground'?1:0)),target:coverageTargetForDepartment(department),events:scopedEvents(profileDepartmentIds(p),date,date).map(e=>e.title)};});},
  icons,state:()=>state,ui:()=>ui,profile:currentProfile,userId:()=>currentUser()?.id,today:todayIso,
  supervisor:()=>isAdmin()||isLead(),admin:isAdmin,readonly:isRolePreviewActive,

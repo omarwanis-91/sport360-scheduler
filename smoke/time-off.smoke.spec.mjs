@@ -31,16 +31,16 @@ test('artist selects nonconsecutive Annual dates in My Profile, with weekends di
  await page.getByRole('button',{name:'Use 2 selected days',exact:true}).click();await page.getByRole('button',{name:'Submit request',exact:true}).click();
  const state=await stored(page);expect(state.timeOff.requests[0].days.map(d=>d.date)).toEqual(['2026-12-14','2026-12-16']);expect(state.timeOff.requests[0].profileId).toBe('emp-004');
 });
-test('holiday can skip allocation and later cascade exact shifts into Holiday, Low Days and pending Annual',async({page})=>{
+test('holiday can skip allocation and later use only its granted Holiday Days',async({page})=>{
  const s=fixture();s.lowDayCredits.push({id:'earned',profileId:person,workedDate:'2026-12-08',dueDate:'2027-01-07',reason:'day_off'});await load(page,s);
  await page.getByRole('button',{name:'Add holiday',exact:true}).click();await page.locator('#wf-holiday [name="name"]').fill('Eid');await page.locator('#wf-holiday [name="startDate"]').fill('2026-12-12');await page.locator('#wf-holiday [name="endDate"]').fill('2026-12-13');
  await page.getByRole('button',{name:'Choose shifts',exact:true}).click();await expect(page.getByRole('heading',{name:'Assign holiday days',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Finish later / skip allocation',exact:true}).click();let data=await stored(page);expect(data.timeOff.grants.filter(g=>g.profileId===person)).toHaveLength(2);expect(data.publicHolidays).toHaveLength(0);
  await page.getByRole('button',{name:'Public Holidays',exact:true}).click();await page.getByRole('button',{name:'Allocate / review',exact:true}).click();await page.getByRole('button',{name:'Next week',exact:true}).click();
- for(const date of ['2026-12-14','2026-12-15','2026-12-16','2026-12-17'])await page.locator(`[data-wf-cell="${date}"][data-profile-id="${person}"]`).click();
- await expect(page.locator('.drawer .time-off-breakdown').first()).toContainText('2 Holiday Days');await expect(page.locator('.drawer .time-off-breakdown').first()).toContainText('1 Annual');
+ for(const date of ['2026-12-14','2026-12-15'])await page.locator(`[data-wf-cell="${date}"][data-profile-id="${person}"]`).click();
+ await expect(page.locator('.drawer .time-off-breakdown').first()).toContainText('2 Holiday Days');await expect(page.locator('[data-wf-cell="2026-12-16"][data-profile-id="'+person+'"]')).toBeDisabled();
  await page.getByRole('button',{name:'Save selected allocations',exact:true}).click();data=await stored(page);
- expect(data.timeOff.requests[0].days.map(d=>d.source)).toEqual(['holiday','holiday','low_day','annual']);expect(data.timeOff.requests[0].days.map(d=>d.status)).toEqual(['approved','approved','approved','pending']);
+ expect(data.timeOff.requests[0].days.map(d=>d.source)).toEqual(['holiday','holiday']);expect(data.timeOff.requests[0].days.map(d=>d.status)).toEqual(['approved','approved']);
  expect(data.profiles.find(p=>p.id===person).remainingVacationDays).toBe(5);
  await page.waitForTimeout(450);await page.screenshot({path:'test-results/holiday-allocation.png',fullPage:false});
 });
@@ -102,7 +102,7 @@ test('recording and clearing work on an assigned holiday reuses its unit without
  const s=fixture(),actor={role:'admin',profileId:'emp-001',today:'2026-12-09'};
  const h=applyDemoTimeOff(s,'announce',{name:'Today holiday',countries:['EGY'],dates:['2026-12-09']},actor);
  applyDemoTimeOff(s,'submit',{profileId:person,intent:'holiday',holidayId:h,dates:['2026-12-09'],direct:true,chargeYear:2026},actor);await load(page,s);
- await page.locator(`.shift-cell[data-profile-id="${person}"][data-date="2026-12-09"]`).click();await page.getByRole('button',{name:'Override day off',exact:true}).click();await page.locator('#low-day-work-form .status-choice.morning').click();await expect(page.locator('#low-day-work-form input[value="morning"]')).toBeChecked();await page.getByRole('button',{name:'Save Worked Day',exact:true}).click();
+ await page.locator(`.shift-cell[data-profile-id="${person}"][data-date="2026-12-09"]`).click();await page.locator('#shift-form .status-choice.morning').click();await expect(page.locator('#shift-form input[value="morning"]')).toBeChecked();await page.getByRole('button',{name:'Save Daily Change',exact:true}).click();
  let data=await stored(page);expect(data.lowDayCredits).toHaveLength(0);expect(data.timeOff.grants.find(g=>g.holidayId===h&&g.profileId===person).assignedDate).toBeNull();
  await page.locator(`.shift-cell[data-profile-id="${person}"][data-date="2026-12-09"]`).click();await page.getByRole('button',{name:'Clear Override',exact:true}).click();
  data=await stored(page);expect(data.lowDayCredits).toHaveLength(0);expect(data.timeOff.grants.find(g=>g.holidayId===h&&g.profileId===person).assignedDate).toBe('2026-12-09');
@@ -130,8 +130,8 @@ test('allocation summary reserves its height so selecting and clearing shifts ne
  await expect(page.locator('.holiday-selection-feedback')).toContainText('0 days selected');
 });
 test('Admin deletes a mistaken holiday while preserving mixed Annual approval and request history',async({page})=>{
- const s=fixture(),actor={role:'admin',today:'2026-12-09'},h=applyDemoTimeOff(s,'create_holiday',{name:'Wrong Eid',countries:['EGY'],dates:['2026-12-14'],batches:[{profileId:person,dates:['2026-12-14','2026-12-15'],chargeYear:2026}]},actor);
- const requestId=s.timeOff.requests[0].id;applyDemoTimeOff(s,'decide',{requestId,decision:'approved'},actor);await load(page,s);
+ const s=fixture(),actor={role:'admin',today:'2026-12-09'},h=applyDemoTimeOff(s,'create_holiday',{name:'Wrong Eid',countries:['EGY'],dates:['2026-12-14'],batches:[{profileId:person,dates:['2026-12-14'],chargeYear:2026}]},actor);
+ const requestId=s.timeOff.requests[0].id,oldAnnual=applyDemoTimeOff(s,'submit',{profileId:person,intent:'annual',dates:['2026-12-15'],chargeYear:2026},actor);applyDemoTimeOff(s,'decide',{requestId:oldAnnual,decision:'approved'},actor);s.timeOff.requests.find(r=>r.id===requestId).days.push(...s.timeOff.requests.find(r=>r.id===oldAnnual).days);s.timeOff.requests=s.timeOff.requests.filter(r=>r.id!==oldAnnual);await load(page,s);
  await page.getByRole('button',{name:'Public Holidays',exact:true}).click();await page.locator(`[data-wf-remove-holiday="${h}"]`).click();await page.getByRole('button',{name:'Keep holiday',exact:true}).click();expect((await stored(page)).timeOff.announcements[0].removedAt).toBeUndefined();
  await page.locator(`[data-wf-remove-holiday="${h}"]`).click();await expect(page.locator('.time-off-content')).toContainText('Mon, 14 Dec 2026');await page.locator('[data-wf-confirm-remove]').click();
  await expect(page.locator('.time-off-content')).toContainText('No holidays declared');const data=await stored(page),r=data.timeOff.requests.find(r=>r.id===requestId);expect(data.timeOff.announcements[0].removedAt).toBeTruthy();expect(r.days.map(d=>d.status)).toEqual(['cancelled','approved']);expect(data.profiles.find(p=>p.id===person).remainingVacationDays).toBe(4);expect(data.publicHolidays).toHaveLength(0);

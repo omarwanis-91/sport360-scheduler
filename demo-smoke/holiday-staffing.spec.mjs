@@ -13,7 +13,7 @@ async function fixture(page,requests=true){
   s.timeOff={enabled:true,policies:[],requests:[],events:[],announcements:[{id:'test-holiday',name:'Test holiday',dates,countries:['EGY','UAE','KSA'],days:2,dueDate:'2027-01-21'}],grants:s.profiles.flatMap(p=>[1,2].map(unit=>({id:p.id+'-'+unit,holidayId:'test-holiday',profileId:p.id,unit,dueDate:'2027-01-21',assignedDate:null})))};
   const person=s.profiles.find(p=>p.departmentIds.includes(edit)&&p.departmentIds.length===1&&p.userId!==s.currentUserId).id;
   const count=s.profiles.filter(p=>p.departmentIds.includes(edit)).length;
-  s.staffing={enabled:true,rules:[{departmentId:edit,statusId:'morning',warningBelow:count+1,dangerAtOrBelow:count-1},{departmentId:motion,statusId:'night',warningBelow:1,dangerAtOrBelow:0}]};
+  s.staffing={enabled:true,rules:[{departmentId:edit,statusId:'morning',warningBelow:count+1,dangerAtOrBelow:count},{departmentId:motion,statusId:'night',warningBelow:1,dangerAtOrBelow:0}]};
   if(requests)for(const [index,intent]of ['annual','holiday','low_day','special'].entries())s.timeOff.requests.push({id:'request-'+intent,profileId:person,intent,status:'pending',chargeYear:2026,requestedAt:'2026-12-14T10:00:00Z',days:[{date:`2026-12-${21+index}`,source:intent==='holiday'?'holiday':intent,status:'pending'}]});
   localStorage.setItem(meta.key,JSON.stringify(s));return {edit,motion,person,count};
  },requests);
@@ -31,7 +31,7 @@ test('holiday selection retains the modal and scroll; department switches preser
  await page.locator(`[data-wf-cell="2026-12-21"][data-profile-id="${ids.person}"]`).evaluate(el=>el.click());
  expect(await page.evaluate(()=>document.querySelector('.time-off-modal')===window.testModal&&document.querySelector('.profile-editor-scrim')===window.testScrim)).toBe(true);
  expect(await page.locator('.time-off-grid-scroll').evaluate(el=>el.scrollTop)).toBe(90);
- await expect(page.locator('.staffing-alert.danger[data-staffing-department="'+ids.edit+'"]')).toBeVisible();
+ await expect(page.locator('.staffing-date-marker.danger[data-staffing-department="'+ids.edit+'"]')).toBeVisible();
  await page.locator('[data-wf-column="2026-12-22"]').click();
  await page.locator('#wf-allocation-department').selectOption(ids.motion);
  const exclusive=await page.evaluate(({motion,edit})=>window.__SPORT360_DEMO__.state.profiles.filter(p=>p.departmentIds.includes(motion)&&!p.departmentIds.includes(edit)).map(p=>p.id),ids);
@@ -45,8 +45,8 @@ test('all request types show projected department shift danger; Team alerts use 
  const ids=await fixture(page);await page.getByRole('button',{name:'Requests',exact:true}).click();
  for(const intent of ['annual','holiday','low_day','special']){
   await page.locator(`[data-wf-review="request-${intent}"]`).click();
-  const alert=page.locator(`.staffing-alert.danger[data-staffing-department="${ids.edit}"]`);
-  await expect(alert).toContainText(`${ids.count} → ${ids.count-1} working`);
+  const alert=page.locator(`.staffing-date-marker.danger[data-staffing-department="${ids.edit}"]`);
+  await expect(alert).toHaveAttribute('title',new RegExp(`${ids.count} → ${ids.count-1} working`));
   await expect(page.locator(`.staffing-alert[data-staffing-department="${ids.motion}"]`)).toHaveCount(0);
   await page.locator('[data-wf-close]').click();
  }
@@ -60,11 +60,11 @@ test('all request types show projected department shift danger; Team alerts use 
 test('settings store each department independently; code-only upgrades retain testing history',async({page})=>{
  const ids=await fixture(page);await page.getByRole('button',{name:'Settings',exact:true}).click();
  await page.locator('#staffing-settings-department').selectOption(ids.edit);
- await page.getByLabel('Morning warning below',{exact:true}).fill('4');await page.getByLabel('Morning danger at or below',{exact:true}).fill('1');
+ await page.getByLabel('Morning warning below',{exact:true}).fill('4');await page.getByLabel('Morning danger below',{exact:true}).fill('1');
  await page.locator('#staffing-settings-form button').click();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem(window.__SPORT360_DEMO__.key)).staffing.rules.find(r=>r.statusId==='morning').warningBelow)).toBe(4);
  await page.locator('#staffing-settings-department').selectOption(ids.motion);
- await expect(page.getByLabel('Night danger at or below',{exact:true})).toHaveValue('0');await expect(page.getByLabel('Morning warning below',{exact:true})).toHaveValue('');
+ await expect(page.getByLabel('Night danger below',{exact:true})).toHaveValue('0');await expect(page.getByLabel('Morning warning below',{exact:true})).toHaveValue('');
  await page.evaluate(()=>{const meta=JSON.parse(localStorage.getItem('sport360-demo-active-v2'));meta.mediaVersion=meta.version;meta.version='previous-code-release';localStorage.setItem('sport360-demo-active-v2',JSON.stringify(meta));});
  await page.reload();await page.locator('.schedule-grid').waitFor();
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(window.__SPORT360_DEMO__.key)).staffing.rules.find(r=>r.statusId==='morning').warningBelow)).toBe(4);

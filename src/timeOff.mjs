@@ -10,6 +10,7 @@ export function initializeTimeOff(state){
   for(const key of ['announcements','policies','grants','requests','events'])flow[key]||=[];
   flow.holidayLifecycle=true;
   flow.holidayAllowances=true;
+  flow.holidayOnly=true;flow.automaticDailyWork=true;
   return flow;
 }
 export function resolveHolidayAllowances(state,input){
@@ -65,11 +66,12 @@ export function planTimeOff(state,input,exclude){
       grant=flow.grants.filter(g=>g.profileId===profile.id&&!g.assignedDate&&!used.has(g.id)&&!timeOffReserved(flow,'holiday',g.id,exclude)&&!timeOffReserved(flow,'late_holiday',g.id,exclude)&&(!input.holidayId||g.holidayId===input.holidayId))
         .sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.id.localeCompare(b.id)).find(g=>{
           const h=flow.announcements.find(h=>h.id===g.holidayId);
-          return h&&!h.removedAt&&(input.intent!=='planned_holiday'||h.dates.includes(date))&&(h.dates.includes(date)||date>h.dates.at(-1));
+          return h&&!h.removedAt&&(input.intent!=='planned_holiday'||h.dates.includes(date))&&(input.intent==='holiday'||h.dates.includes(date)||date>h.dates.at(-1));
         });
       if(grant){source=date>grant.dueDate?'late_holiday':'holiday';used.add(grant.id);}
     }
-    if(!grant&&['holiday','low_day'].includes(input.intent)){
+    if(input.intent==='holiday'&&!grant)throw new Error('No Holiday Days remain for these selections. Clear a selected day or return an unused booking first.');
+    if(!grant&&input.intent==='low_day'){
       credit=state.lowDayCredits.filter(c=>c.profileId===profile.id&&c.reason!=='holiday_shortfall'&&!c.holidayGrantId&&!c.replacementDate&&!used.has(c.id)&&!timeOffReserved(flow,'low_day',c.id,exclude)&&date>c.workedDate&&date<=c.dueDate).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.id.localeCompare(b.id))[0];
       if(credit){source='low_day';used.add(credit.id);}
     }

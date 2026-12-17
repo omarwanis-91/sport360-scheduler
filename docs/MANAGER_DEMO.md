@@ -23,9 +23,11 @@ The API performs only an Auth password grant when requested. Every operational w
 
 ## Guided Tutorial
 
+The December 18 update teaches ordinary daily Save for automatic Weekend-to-work Low Days, Holiday-only allocation without overflow, and strict-below staffing. Date headers show shift/count markers, with grouped date-specific details in Alerts. The code-only update retains the December 9 baseline and each browser’s saved testing copy.
+
 Open **Tutorial** in the demo sidebar. Chapters progress from orientation and daily scheduling through the shared Requests inbox, Special Leave, rotations, team structure, Low Days, Holiday Days, events, Analytics and Role Preview, with optional Admin setup practice. Select the desired team before starting.
 
-Request lessons cover supervisor self/employee intake, artist profile picking, schedule picking, chosen Annual year, approval/rejection/cancellation, direct substitutes, negative balances and lead replacement. Holiday lessons cover country eligibility, full-range defaults, country day counts and optional person exceptions, skipped allocation, Days owed, Holiday → Low Days → Annual overflow, late replacement decisions, returned allocations, working an assigned holiday and pending/approved planned-holiday conversion. Dated holiday replacement policy lessons retain existing grant deadlines. These examples are created only in the isolated practice copy.
+Request lessons cover supervisor self/employee intake, artist profile picking, schedule picking, chosen Annual year, approval/rejection/cancellation, direct substitutes, negative balances and lead replacement. Holiday lessons cover country eligibility, full-range defaults, country day counts and optional person exceptions, skipped allocation, Days owed, Holiday-only dates before/during/after with entitlement caps, late replacement decisions, returned allocations, working an assigned holiday and pending/approved planned-holiday conversion. Dated holiday replacement policy lessons retain existing grant deadlines. These examples are created only in the isolated practice copy.
 
 December 14 adds department selection in allocation and practice lessons for Admin shift thresholds, projected request staffing warnings and department/date-filtered Team alerts. The guide distinguishes Warning below X from Danger at Y or fewer, including zero, and keeps these advisory settings separate for each department.
 

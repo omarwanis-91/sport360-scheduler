@@ -8,22 +8,22 @@ function fixture(){return {
  rotationRanges:[],scheduleOverrides:[],departmentLeads:[],departmentLeadRotations:[],publicHolidays:[],lowDayCredits:[],
  staffing:{enabled:true,rules:[{departmentId:'edit',statusId:'morning',warningBelow:3,dangerAtOrBelow:1},{departmentId:'motion',statusId:'morning',warningBelow:2,dangerAtOrBelow:0},{departmentId:'other',statusId:'morning',warningBelow:3,dangerAtOrBelow:0}]}
 };}
-test('warning is strictly below x; danger includes y and zero; blank thresholds disable independently',()=>{
+test('Warning and Danger are both strictly below; blank thresholds disable independently',()=>{
  const [rule]=validateStaffingRules([{statusId:'morning',warningBelow:'3',dangerAtOrBelow:'1'},{statusId:'night',warningBelow:'',dangerAtOrBelow:''}]);
- assert.equal(staffingLevel(rule,3),'');assert.equal(staffingLevel(rule,2),'warning');assert.equal(staffingLevel(rule,1),'danger');assert.equal(staffingLevel(rule,0),'danger');
+ assert.equal(staffingLevel(rule,3),'');assert.equal(staffingLevel(rule,2),'warning');assert.equal(staffingLevel(rule,1),'warning');assert.equal(staffingLevel(rule,0),'danger');
  assert.deepEqual(validateStaffingRules([{statusId:'night',dangerAtOrBelow:'0'}]),[{statusId:'night',warningBelow:null,dangerAtOrBelow:0}]);
  for(const rules of [[{statusId:'vacation'}],[{statusId:'morning',warningBelow:2,dangerAtOrBelow:3}],[{statusId:'night',warningBelow:-1}],[{statusId:'night',dangerAtOrBelow:1.5}],[{statusId:'night'},{statusId:'night'}]])assert.throws(()=>validateStaffingRules(rules));
 });
 test('zero pairs and switches disable a shift; equal thresholds prioritize Danger',()=>{
  assert.deepEqual(validateStaffingRules([{statusId:'midday',warningBelow:0,dangerAtOrBelow:0},{statusId:'ground',enabled:false,warningBelow:3,dangerAtOrBelow:2}]),[]);
- const [rule]=validateStaffingRules([{statusId:'night',warningBelow:1,dangerAtOrBelow:1}]);assert.equal(staffingLevel(rule,1),'danger');assert.equal(staffingLevel(rule,2),'');
+ const [rule]=validateStaffingRules([{statusId:'night',warningBelow:1,dangerAtOrBelow:1}]);assert.equal(staffingLevel(rule,1),'');assert.equal(staffingLevel(rule,0),'danger');assert.equal(staffingLevel(rule,2),'');
  assert.deepEqual(validateStaffingRules([{statusId:'ground',dangerAtOrBelow:0}]),[{statusId:'ground',warningBelow:null,dangerAtOrBelow:0}]);
 });
 
 test('hybrid absence warns each authorized department independently without duplicate counting or placement filtering',()=>{
  const state=fixture(),before=structuredClone(state),date='2026-12-14';
  const rows=staffingCoverage(state,{departmentIds:['edit','motion'],dates:[date,date],absences:[{profileId:'a',date},{profileId:'a',date}]});
- assert.equal(rows.length,2);assert.deepEqual(rows.map(r=>[r.departmentId,r.before,r.after,r.level]),[['edit',2,1,'danger'],['motion',1,0,'danger']]);
+ assert.equal(rows.length,2);assert.deepEqual(rows.map(r=>[r.departmentId,r.before,r.after,r.level]),[['edit',2,1,'warning'],['motion',1,0,'warning']]);
  assert.deepEqual(staffingCoverage(state,{departmentIds:['edit'],dates:[date]}).map(r=>r.departmentId),['edit']);assert.deepEqual(state,before);
 });
 test('daily exceptions and holiday assignments replace the underlying working shift; On Ground counts separately',()=>{

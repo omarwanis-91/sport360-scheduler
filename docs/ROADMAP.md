@@ -4,6 +4,8 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+PR #71 now also includes Holiday-only date flexibility, entitlement caps, resolved Lead/readable review shifts, dated staffing markers with two strictly-below thresholds, and atomic specific-date Weekend-to-work Low Day credits. Original release requires migration 056 and all five audit 046 checks before merge. Demo and tutorial use the same mechanics with the existing private baseline and saved histories. See `docs/HOLIDAY_ONLY_AND_DAILY_WORK.md`. The prior CI profile-tab test regression is corrected in this follow-up.
+
 My Profile's Schedule and Leave & balances tabs are implemented for review in PR #71. Identity, department/position, calendar and Upcoming lead the default tab; Days owed and compact balance/statistic/history cards live in a separate bounded dashboard. Access cards are removed. Original/demo and guided practice share the change; no migration. The December 15 PR head passed full CI before this follow-up.
 
 The PR #71 UI review also includes distributed Requests filters, a shared Rotations day-off display toggle, a dedicated Scheduler holiday row, compact profile credits/request padding and readable Demo Access identity. Original and demo share this follow-up; no migration. The prior PR #71 head passed full CI before this follow-up.

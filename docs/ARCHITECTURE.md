@@ -337,3 +337,12 @@ Personal Days owed uses a compact layout with no redundant person/status filters
 My Profile uses two session-local accessible tabs. Schedule renders the shared identity header, department/position/location facts, Upcoming list and month calendar. Leave & balances uses a bounded two-column dashboard: personal Days owed gets the wider column, Annual balances use compact year cards, and monthly statistics, Special Leave and request history use adjacent panels. The shared Access info card is removed; roles and permissions still come from the same authority.
 
 `timeOffUI.renderProfile` accepts presentation-only part/layout options to place credits and request history independently without duplicating them. A request calendar-picking action always activates My Profile's Schedule tab for an artist. Month, draft, credit funding, scoped records and existing commands survive tab switches; demo practice snapshots include the tab through the normal UI snapshot.
+
+
+## Holiday-Only Planning and Atomic Daily Saves
+
+Migration 056 changes the private `time_off_plan` so explicit Holiday requests reserve only available grants, regardless of official start, and reject overflow. Planned-holiday matching, late replacement approval, existing history and scoped commands retain their prior protections. The scoped workflow reader adds `holidayOnly` and `automaticDailyWork` capabilities through a private delegate.
+
+`save_daily_schedule_changes` authenticates a claimed Admin/Lead, locks the existing holiday/time-off advisory keys and sorted profiles, checks team/date scope and expected current status, then saves the batch atomically. A Weekend-to-working save inserts one credit with prior override snapshot and configured expiry. Working edits retain that credit; reversion rejects booked/pending credits and delegates protected restoration. Existing worked Annual/holiday restoration stays guarded. `dailyChanges.mjs` mirrors this transaction on a cloned demo state. Specific-date and bulk Scheduler saves use this RPC; recurring Rotations do not.
+
+The shared request grid uses `shiftPresentation` for Lead labels and ordinary divs for read-only context, avoiding disabled-button dimming. Allocation keeps working context readable even when unselectable. Staffing computes strict comparisons for both thresholds, retaining the legacy `dangerAtOrBelow` JSON/database names and stored values. Date markers are compact summaries; Alerts/coverage details group department, shift, counts and thresholds under dates.

@@ -58,16 +58,14 @@ test('official weekends grant the same entitlement and country eligibility is a 
  s.profiles.find(p=>p.id===person).basedIn='KSA';assert.equal(s.timeOff.grants.filter(g=>g.holidayId===h&&g.profileId===person).length,2);assert.equal(s.publicHolidays.length,0);
  assert.throws(()=>submit(s,{intent:'holiday',dates:['2026-12-12']}),/working day/);
 });
-test('selection cascades Holiday → Low Days → Annual, reserves credits and applies only exact dates',()=>{
+test('holiday selections before and after official dates use only Holiday Days and stop at the grant balance',()=>{
  const s=fixture(),h=announce(s);s.lowDayCredits.push({id:'earned',profileId:person,workedDate:'2026-12-08',dueDate:'2027-01-07',reason:'day_off',replacementDate:null});
- const dates=['2026-12-14','2026-12-15','2026-12-16','2026-12-18'],input={intent:'holiday',holidayId:h,dates};
- assert.deepEqual(planTimeOff(s,{profileId:person,...input}).map(d=>d.source),['holiday','holiday','low_day','annual']);
- const r=submit(s,input);assert.equal(planTimeOff(s,{profileId:person,intent:'holiday',holidayId:h,dates:['2026-12-17']})[0].source,'annual');
- applyDemoTimeOff(s,'decide',{requestId:r,decision:'approved'},supervisor);
- assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,4);
- assert.equal(s.lowDayCredits[0].replacementDate,'2026-12-16');assert.equal(s.publicHolidays.filter(x=>x.profileIds.includes(person)).length,2);
- assert.equal(s.scheduleOverrides.some(o=>o.profileId===person&&o.date==='2026-12-17'),false);
- applyDemoTimeOff(s,'cancel',{requestId:r},artist);assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,5);assert.equal(s.lowDayCredits[0].replacementDate,null);
+ const input={intent:'holiday',holidayId:h,dates:['2026-12-10','2026-12-14']};
+ assert.deepEqual(planTimeOff(s,{profileId:person,...input}).map(d=>d.source),['holiday','holiday']);
+ assert.throws(()=>planTimeOff(s,{profileId:person,...input,dates:[...input.dates,'2026-12-15']}),/No Holiday Days/);
+ const r=submit(s,input);assert.throws(()=>planTimeOff(s,{profileId:person,intent:'holiday',holidayId:h,dates:['2026-12-17']}),/No Holiday Days/);
+ applyDemoTimeOff(s,'decide',{requestId:r,decision:'approved'},supervisor);assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,5);assert.equal(s.lowDayCredits[0].replacementDate,null);
+ applyDemoTimeOff(s,'cancel',{requestId:r},artist);assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,5);
 });
 test('late replacements keep their holiday source and a dated policy never rewrites an existing grant',()=>{
  const s=fixture();applyDemoTimeOff(s,'policy',{effectiveFrom:'2027-01-01',days:10},admin);const old=announce(s);const next=announce(s,['2027-01-04','2027-01-05']);
@@ -88,10 +86,10 @@ test('planned holiday leave reconciles pending and approved future Annual once, 
  assert.equal(s.timeOff.requests.find(r=>r.id===approved).days[0].source,'holiday');assert.equal(s.timeOff.requests.find(r=>r.id===pending).status,'pending');
  assert.equal(s.timeOff.requests.find(r=>r.id===pending).days[0].source,'holiday');
 });
-test('direct allocation leaves excess Annual pending and failure rolls back an entire batch',()=>{
- const s=fixture(),h=announce(s),r=submit(s,{intent:'holiday',holidayId:h,dates:['2026-12-14','2026-12-15','2026-12-16'],direct:true},supervisor);
- assert.deepEqual(s.timeOff.requests.find(x=>x.id===r).days.map(d=>d.status),['approved','approved','pending']);assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,5);
- const before=structuredClone(s);assert.throws(()=>applyDemoTimeOff(s,'allocate',{batches:[{profileId:person,intent:'annual',chargeYear:2026,dates:['2026-12-17']},{profileId:'emp-001',intent:'annual',chargeYear:2026,dates:['2026-12-18']}]},supervisor),/access denied/i);assert.deepEqual(s,before);
+test('direct allocation blocks excess and failure rolls back an entire batch',()=>{
+ const s=fixture(),h=announce(s),before=structuredClone(s);assert.throws(()=>submit(s,{intent:'holiday',holidayId:h,dates:['2026-12-14','2026-12-15','2026-12-16'],direct:true},supervisor),/No Holiday Days/);assert.deepEqual(s,before);
+ const r=submit(s,{intent:'holiday',holidayId:h,dates:['2026-12-14','2026-12-15'],direct:true},supervisor);assert.deepEqual(s.timeOff.requests.find(x=>x.id===r).days.map(d=>d.status),['approved','approved']);
+ const after=structuredClone(s);assert.throws(()=>applyDemoTimeOff(s,'allocate',{batches:[{profileId:person,intent:'annual',chargeYear:2026,dates:['2026-12-17']},{profileId:'emp-001',intent:'annual',chargeYear:2026,dates:['2026-12-18']}]},supervisor),/access denied/i);assert.deepEqual(s,after);
 });
 test('Special Leave uses the shared request and removed types remain valid on recorded requests',()=>{
  const s=fixture(),r=submit(s,{intent:'special',specialTypeId:'marriage',dates:['2026-12-14','2026-12-16']});s.specialLeave.types.find(t=>t.id==='marriage').active=false;
@@ -132,7 +130,8 @@ test('holiday draft is read-only; saving holiday and allocations is atomic',()=>
  assert.ok(s.timeOff.grants.some(g=>g.holidayId===h&&g.assignedDate==='2026-12-14'));assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,5);
 });
 test('Admin removal restores upcoming holiday dates and preserves mixed Annual/Low Day funding and identities',()=>{
- const s=fixture(),h=announce(s,['2026-12-14']),r=submit(s,{intent:'holiday',holidayId:h,dates:['2026-12-14','2026-12-15']},admin);
+ const s=fixture(),h=announce(s,['2026-12-14']),r=submit(s,{intent:'holiday',holidayId:h,dates:['2026-12-14']},admin);
+ const legacyAnnual=submit(s,{intent:'annual',dates:['2026-12-15']},admin);s.timeOff.requests.find(x=>x.id===r).days.push(...s.timeOff.requests.find(x=>x.id===legacyAnnual).days);s.timeOff.requests=s.timeOff.requests.filter(x=>x.id!==legacyAnnual);
  applyDemoTimeOff(s,'decide',{requestId:r,decision:'approved'},admin);
  const balance=s.profiles.find(p=>p.id===person).remainingVacationDays;
  assert.throws(()=>applyDemoTimeOff(s,'remove_holiday',{holidayId:h},supervisor),/Only Admin/);
@@ -140,7 +139,7 @@ test('Admin removal restores upcoming holiday dates and preserves mixed Annual/L
  const record=s.timeOff.requests.find(x=>x.id===r);assert.equal(record.days[0].status,'cancelled');assert.equal(record.days[1].status,'approved');assert.equal(record.days[1].source,'annual');
  assert.ok(s.timeOff.announcements.find(x=>x.id===h).removedAt);assert.equal(s.publicHolidays.length,0);assert.equal(s.profiles.find(p=>p.id===person).remainingVacationDays,balance);
  assert.throws(()=>submit(s,{intent:'holiday',holidayId:h,dates:['2026-12-16']}),/removed/);
- assert.equal(planTimeOff(s,{profileId:person,intent:'holiday',dates:['2026-12-16'],chargeYear:2026})[0].source,'annual');
+ assert.throws(()=>planTimeOff(s,{profileId:person,intent:'holiday',dates:['2026-12-16'],chargeYear:2026}),/No Holiday Days/);
 });
 test('removing a holiday reverses planned conversion exactly once to the original Annual year',()=>{
  for(const approved of [false,true]){
