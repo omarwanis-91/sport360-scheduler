@@ -2,7 +2,14 @@ import {scheduleFor} from './scheduleLogic.mjs';
 import {confirmDemoLowDay,clearDemoWorkedDay,workedDayCredit} from './lowDays.mjs';
 import {applyDemoTimeOff} from './timeOff.mjs';
 import {propagateDemoAnnualCarry} from './annualBalances.mjs';
-function refund(state,result){if(!result)return;Object.assign(state.vacationRequests.find(r=>r.id===result.request.id),result.request);Object.assign(state.annualBalances.find(b=>b.profileId===result.balance.profileId&&b.year===result.balance.year),result.balance);propagateDemoAnnualCarry(state,result.balance.profileId,result.balance.year);const p=state.profiles.find(p=>p.id===result.balance.profileId),current=state.annualBalances.find(b=>b.profileId===p.id&&b.year===p.annualBalanceYear);if(current)p.remainingVacationDays=current.remaining;}
+function refund(state,result){
+ if(!result)return;
+ Object.assign(state.vacationRequests.find(r=>r.id===result.request.id),result.request);
+ const balance=state.annualBalances.find(b=>b.profileId===result.balance.profileId&&b.year===result.balance.year),delta=result.balance.remaining-balance.remaining;
+ Object.assign(balance,result.balance);
+ const profile=state.profiles.find(p=>p.id===result.balance.profileId);
+ propagateDemoAnnualCarry(state,profile,result.balance.year,delta);
+}
 export function saveDemoDailyChanges(state,changes,actor){
  if(!actor||!['admin','lead'].includes(actor.role))throw new Error('Daily schedule access denied.');
  if(!Array.isArray(changes)||!changes.length||changes.length>1000)throw new Error('Choose 1–1000 daily changes.');

@@ -17,4 +17,4 @@ Existing mixed Holiday/Low Day/Annual history is preserved. Explicit Planned hol
 
 ## Validation
 
-Unit tests cover strict boundaries, holiday caps and atomic local saves. Isolated PostgreSQL/PGlite checks execute migration 056, all five audit rows, before/during/after funding, authentication/team/date checks, stale writes, batch rollback, credit identity and pending-reservation protection. Browser checks exercise the visible review, allocation, Settings, Alerts and normal daily-save workflows.
+Unit tests cover strict boundaries, holiday caps and atomic local saves. Isolated PostgreSQL/PGlite checks execute migration 056, all five audit rows, before/during/after funding, authentication/team/date checks, stale writes, batch rollback, credit identity and pending-reservation protection. A local regression also checks that working an approved Annual date refunds its original year and propagates renewal carry, and that clearing restores both balances. Browser checks exercise the visible review, allocation, Settings, Alerts and normal daily-save workflows.
