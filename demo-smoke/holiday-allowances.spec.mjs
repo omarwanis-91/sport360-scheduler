@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 
 async function enter(page){
- await page.goto('/');await page.getByRole('button',{name:'Insert the keyword',exact:true}).click();await page.getByLabel('Keyword',{exact:true}).fill(process.env.SPORT360_DEMO_KEYWORD);await page.getByRole('button',{name:'Open Admin demo',exact:true}).click();await page.locator('.schedule-grid').waitFor();
+ await page.goto('/');await page.getByLabel('Keyword',{exact:true}).fill(process.env.SPORT360_DEMO_KEYWORD);await page.getByRole('button',{name:'Open Admin demo',exact:true}).click();await page.locator('.schedule-grid').waitFor();
  const ids=await page.evaluate(()=>{
   const m=window.__SPORT360_DEMO__,s=JSON.parse(localStorage.getItem(m.key));
   s.rotationVersions=s.profiles.map(p=>({id:'allowance-'+p.id,profileId:p.id,effectiveStart:'2026-01-01',pattern:Array(7).fill('morning')}));

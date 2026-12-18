@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 async function fixture(page){
- await page.goto('/');await page.getByRole('button',{name:'Insert the keyword',exact:true}).click();await page.getByLabel('Keyword',{exact:true}).fill(process.env.SPORT360_DEMO_KEYWORD);await page.getByRole('button',{name:'Open Admin demo',exact:true}).click();await page.locator('.schedule-grid').waitFor();
+ await page.goto('/');await page.getByLabel('Keyword',{exact:true}).fill(process.env.SPORT360_DEMO_KEYWORD);await page.getByRole('button',{name:'Open Admin demo',exact:true}).click();await page.locator('.schedule-grid').waitFor();
  const ids=await page.evaluate(()=>{
   const m=window.__SPORT360_DEMO__,s=JSON.parse(localStorage.getItem(m.key)),team=s.departments.find(d=>d.name==='Video Edit').id,people=s.profiles.filter(p=>p.departmentIds.includes(team)),[leader,a,b]=people;
   s.rotationVersions=s.profiles.map(p=>({id:'test-'+p.id,profileId:p.id,effectiveStart:'2026-01-01',pattern:Array(7).fill('morning')}));s.rotationRanges=[];s.scheduleOverrides=[];s.departmentLeads=[];s.departmentLeadRotations=[{id:'test-weekly',departmentId:team,effectiveStart:'2026-01-01',pattern:Array(7).fill(leader.id)}];s.publicHolidays=[];s.vacationRequests=[];s.lowDayCredits=[];s.specialLeave.requests=[];s.specialLeave.days=[];

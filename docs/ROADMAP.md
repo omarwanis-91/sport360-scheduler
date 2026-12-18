@@ -4,6 +4,8 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+Demo entry now uses only the existing keyword; the internal Demo Access persona switcher stays available. This code-only update retains the December 18 baseline, reset generation and saved testing copies. Original-site authentication and pending migrations are unchanged.
+
 The December 18 demo-only follow-up adds End tutorial to active/completed lessons and refreshes the baseline from current live operational data (11 profiles, 13 rotation ranges, 60 overrides, eight Annual requests and one Special Leave request). A user-requested reset generation discards earlier browser testing copies on next open/reload, then retains new independent work. No migration is needed for this refresh; production migration 056 remains pending. Verify Tutorial → End tutorial halfway and at completion, old-copy removal and post-reset persistence.
 
 PR #71 now also includes Holiday-only date flexibility, entitlement caps, resolved Lead/readable review shifts, dated staffing markers with two strictly-below thresholds, and atomic specific-date Weekend-to-work Low Day credits. Original release requires migration 056 and all five audit 046 checks before merge. Demo and tutorial use the same mechanics with the existing private baseline and saved histories. See `docs/HOLIDAY_ONLY_AND_DAILY_WORK.md`. The prior CI profile-tab test regression is corrected in this follow-up.

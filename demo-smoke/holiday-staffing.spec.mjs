@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 
 async function fixture(page,requests=true){
- await page.goto('/');await page.getByRole('button',{name:'Insert the keyword',exact:true}).click();
+ await page.goto('/');
  await page.getByLabel('Keyword',{exact:true}).fill(process.env.SPORT360_DEMO_KEYWORD);
  await page.getByRole('button',{name:'Open Admin demo',exact:true}).click();await page.locator('.schedule-grid').waitFor();
  const result=await page.evaluate(requests=>{

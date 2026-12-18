@@ -1,5 +1,7 @@
 # Project TODO
 
+- [ ] Verify demo-only keyword entry, rejected account API requests, internal persona switching and saved-copy retention. Original sign-in stays unchanged.
+
 - [ ] Verify the December 18 demo refresh: End tutorial during/after lessons restores saved state, older testing copies reset on next open/reload, fresh live baseline matches the private export, and new work persists independently. No production migration is applied for this task.
 
 - [ ] Apply migration 056 and pass all five audit 046 checks before releasing PR #71. Verify Holiday-only before/during/after allocation and caps, Lead labels, bright review shifts, dated staffing details, strict thresholds and one automatic Low Day per specific-date Weekend-to-work save using `docs/HOLIDAY_ONLY_AND_DAILY_WORK.md`. Demo remains isolated and keeps existing histories.

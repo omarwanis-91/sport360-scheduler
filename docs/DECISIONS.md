@@ -768,3 +768,11 @@ Saving a specific-date Scheduler change from Weekend to any working shift create
 End tutorial is visible inside every active coach and completion dialog, as well as the practice banner. It exits practice directly, clears the resumable practice session, removes overlays/highlights and restores the tester's saved demo. Pause/Chapters remain separate resumable actions.
 
 At the user's request, take a fresh read-only operational snapshot from the current live schema without applying pending migrations. Reset prior demo histories for all identities when their browsers next open/reload the demo. Use an explicit stable reset generation, rather than resetting on every code release or visit. Remove old demo copies and their tutorial/draft state, retain unrelated browser storage, and preserve new isolated testing normally afterwards. No production data or credentials are changed.
+
+
+## D-096 - Keyword-Only Demo Entry
+
+**Date:** 2026-12-18
+**Status:** Accepted
+
+Remove account/password sign-in from the demo entry page and server endpoint. The readable existing keyword opens the copied Admin; Demo Access inside remains available for switching personas. Keep current browser testing data, baseline and reset generation unchanged. Previously account-authenticated demo entry sessions must use the keyword again, with saved copies retained. The original website's authentication and permissions are unchanged.

@@ -4,8 +4,7 @@ The demo is https://sport360-scheduler-manager-demo.vercel.app. It is a separate
 
 ## Entry and saved testing copies
 
-- **Your account:** verifies the existing Supabase email/password and opens the matching copied profile. No live session tokens enter the demo app. Unlinked accounts use the keyword fallback.
-- **Insert the keyword:** opens the copied Admin. The keyword is readable while typing and is supplied privately when building, never committed.
+- **Keyword only:** opens the copied Admin; use **Demo Access** inside to switch profiles. Account/password entry is removed from the demo. The keyword is readable while typing and is supplied privately when building, never committed.
 - Each browser, identity and snapshot version has separate local state. Two managers can use the same link and keyword on their own browsers without sharing changes. Signing into another browser or device does not transfer history.
 - There is no automatic two-week reset or expiry. Normal browser storage retains history; clearing site data, private browsing and storage eviction can remove it. Use **Download my testing copy** to keep a JSON backup.
 - Ordinary data refreshes keep earlier copies. For the explicitly requested December 18 reset, `demo/history.mjs` uses generation `2026-12-18-live-reset-1` to remove all previous demo copies, persona drafts and tutorial sessions on each browser’s next open/reload. New testing after that reset persists normally; unrelated origin storage is retained.
@@ -14,12 +13,12 @@ The demo is https://sport360-scheduler-manager-demo.vercel.app. It is a separate
 ## Refresh and deployment
 
 1. Check the latest merged production source and migrations. Obtain an explicitly authorized, read-only operational export shaped as `{exportedAt, tables:{...}}`. Exclude Auth credentials, pending onboarding and claim reservations. Keep the export under ignored `demo-private/` or `work/`.
-2. Set `SPORT360_DEMO_KEYWORD` in the build process environment. Run `npm.cmd run build:demo -- <private export.json> [private portraits.json]`. Portraits are an optional map from profile ID to copied data URL, cached once in IndexedDB and referenced by ID in histories; live signed URLs must not become durable demo dependencies. The local public Supabase configuration is read from `.env.local`; no service-role key is used.
+2. Set `SPORT360_DEMO_KEYWORD` in the build process environment. Run `npm.cmd run build:demo -- <private export.json> [private portraits.json]`. Portraits are an optional map from profile ID to copied data URL, cached once in IndexedDB and referenced by ID in histories; live signed URLs must not become durable demo dependencies. Keyword-only builds require no live Supabase Auth configuration or service-role key.
 3. The build creates ignored `dist-demo/`, using the current production `src/`. Its checked integration patches fail if an expected source hook changes. Production files and the normal build are untouched.
 4. Run `npm.cmd run check`, `npm.cmd run build`, `node --test test/demoAccess.test.cjs` and `SPORT360_DEMO_KEYWORD=... npx playwright test --config=playwright.demo.config.mjs` after building. The demo tests verify isolated writes, returning histories, private paths and live lesson completion. They use the private local seed; do not attach real state to a PR.
 5. Deploy from `dist-demo/` only. Its `.vercel/project.json` is explicitly bound to `sport360-scheduler-manager-demo`. Its `public/` contains code and the entry page; `private/` contains the server-only baseline and keyword hash. Verify unauthenticated private paths are 404 and wrong credentials do not return data. Review a preview before updating the existing demo domain.
 
-The API performs only an Auth password grant when requested. Every operational workflow uses `createLocalStore`; it cannot call production schedule, leave, role or balance RPCs. A keyword success returns a copied Admin, not a live Admin session. Real credentials are neither logged nor saved by the API.
+The API accepts only the keyword and never calls live Auth. Every operational workflow uses `createLocalStore`; it cannot call production schedule, leave, role or balance RPCs. The keyword returns a copied Admin, not a live Admin session. Original-site authentication is unchanged.
 
 ## Guided Tutorial
 
@@ -42,7 +41,7 @@ Lessons highlight real app controls and wait for their result. Input steps inclu
 1. Open the demo in two independent browser profiles; sign in and change one shift in one copy. Confirm the other browser and live site retain their original shift.
 2. Reload the edited browser and confirm its change remains. Download its testing backup.
 3. Open Tutorial and complete shared Requests approval, artist calendar selection, Special Leave, Holiday overflow allocation and Also apply to range. Pause, resume or go Back within a request form; exit practice and confirm normal testing changes are preserved.
-4. Check account sign-in with a manager's own password, then test the visible keyword fallback separately. Check the copied role and department scope in each case.
+4. Check that entry shows only the readable keyword field, rejects wrong keywords and rejects the removed account API method. After entry, use Demo Access to switch Admin/Lead/Employee and verify each copied role and department scope.
 
 Country allowance practice uses the existing holiday declaration form: change a country default, expand Person exceptions and save an individual amount before allocation. Normal testing copies keep their existing grants; code updates enable the new controls without resetting histories. Exports taken after migration 054 should include the private `holiday_person_exceptions` table alongside the holiday tables; older baseline exports contain no such exceptions.
 

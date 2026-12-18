@@ -18,14 +18,6 @@ try {
 } catch { showError('Browser storage is unavailable. Enable site storage to keep your testing history.'); }
 
 function showError(message){error.textContent=message;error.hidden=false;}
-function method(value){
-  document.querySelector('#demo-account').hidden=value!=='account';document.querySelector('#demo-keyword').hidden=value!=='keyword';
-  for(const name of ['account','keyword']){const tab=document.querySelector(`#${name}-tab`);tab.classList.toggle('active',name===value);tab.setAttribute('aria-pressed',String(name===value));}
-  error.hidden=true;
-}
-document.querySelector('#account-tab').onclick=()=>method('account');
-document.querySelector('#keyword-tab').onclick=()=>method('keyword');
-
 async function open(meta,state){
   if(started)return;
   if(!state?.profiles?.length||!state.users?.some(u=>u.id===state.currentUserId))throw new Error('This testing copy could not be loaded. Sign in again.');
@@ -38,7 +30,7 @@ async function open(meta,state){
 }
 async function submit(event){
   event.preventDefault();if(loading)return;loading=true;error.hidden=true;status.textContent='Opening your testing copy…';
-  const form=event.currentTarget,fields=new FormData(form),kind=form.id==='demo-account'?'account':'keyword';
+  const form=event.currentTarget,fields=new FormData(form),kind='keyword';
   form.querySelector('button').disabled=true;
   try {
     const response=await fetch('/api/demo-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:kind,...Object.fromEntries(fields)}),cache:'no-store'});
@@ -46,24 +38,22 @@ async function submit(event){
     await preparePortraits(result.version,result.portraits);
     let key=`sport360-demo-state-v2:${result.version}:${result.userId}`,state=result.state;
     const previous=document.querySelector('#demo-start-copy').value;
-    if(kind==='keyword'&&previous!=='latest'){
+    if(previous!=='latest'){
       const saved=JSON.parse(localStorage.getItem(previous));
       if(saved){state=saved;key=`sport360-demo-state-v2:restored-${previous===legacyKey?'nov19':previous.split(':')[1]}:${result.userId}`;}
     }
     const stored=localStorage.getItem(key);if(stored)state=JSON.parse(stored);
-    // Returning account sign-in always restores that account, never a prior role-preview selection.
-    if(kind==='account')state.currentUserId=result.userId;
     localStorage.setItem(key,JSON.stringify(state));
     const meta={key,version:result.version,exportedAt:result.exportedAt,method:kind,userId:result.userId};
     form.reset();await open(meta,state);
   }catch(e){showError(e.message);}finally{loading=false;form.querySelector('button').disabled=false;status.textContent='';}
 }
-document.querySelector('#demo-account').onsubmit=submit;document.querySelector('#demo-keyword').onsubmit=submit;
+document.querySelector('#demo-keyword').onsubmit=submit;
 try{
   const meta=JSON.parse(localStorage.getItem(activeKey));
   // Code-only updates retain this browser's testing work. A new data snapshot
   // still starts separately and keeps the earlier copy available at the gate.
-  if(meta&&(meta.version==='DEMO_VERSION'||meta.exportedAt==='DEMO_EXPORTED_AT')&&localStorage.getItem(meta.key))await open({...meta,mediaVersion:meta.mediaVersion||meta.version,version:'DEMO_VERSION'},JSON.parse(localStorage.getItem(meta.key)));
+  if(meta?.method==='keyword'&&(meta.version==='DEMO_VERSION'||meta.exportedAt==='DEMO_EXPORTED_AT')&&localStorage.getItem(meta.key))await open({...meta,mediaVersion:meta.mediaVersion||meta.version,version:'DEMO_VERSION'},JSON.parse(localStorage.getItem(meta.key)));
 }catch(e){showError(e.message);}
 
 window.addEventListener('sport360-demo-signout',()=>{localStorage.removeItem(activeKey);location.reload();});

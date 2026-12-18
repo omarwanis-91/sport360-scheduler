@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 const stable=value=>JSON.stringify(JSON.parse(value),(key,value)=>key==='photo'&&String(value).startsWith('blob:')?'copied-portrait':value);
 
 async function enter(page){
-  await page.goto('/');await page.getByRole('button',{name:'Insert the keyword',exact:true}).click();
+  await page.goto('/');
   await page.getByLabel('Keyword',{exact:true}).fill(process.env.SPORT360_DEMO_KEYWORD);
   await page.getByRole('button',{name:'Open Admin demo',exact:true}).click();
     await expect(page.locator('.schedule-grid')).toBeVisible();

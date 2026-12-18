@@ -63,8 +63,7 @@ await cp(path.join(root,'demo/portraits.mjs'),path.join(output,'public/demo-port
 await cp(path.join(root,'demo/history.mjs'),path.join(output,'public/demo-history.mjs'));
 await cp(path.join(root,'demo/api.cjs'),path.join(output,'api/demo-access.js'));
 await cp(path.join(root,'demo/access.cjs'),path.join(output,'server/access.cjs'));
-const env=Object.fromEntries((await readFile(path.join(root,'.env.local'),'utf8')).split(/\r?\n/).filter(l=>/^[A-Z0-9_]+=/.test(l)).map(l=>{const i=l.indexOf('=');return [l.slice(0,i),l.slice(i+1).replace(/^["']|["']$/g,'')];}));
-await writeFile(path.join(output,'private/access.json'),JSON.stringify({keywordHash:createHash('sha256').update(process.env.SPORT360_DEMO_KEYWORD).digest('hex'),supabaseUrl:env.SPORT360_SUPABASE_URL,anonKey:env.SPORT360_SUPABASE_ANON_KEY}));
+await writeFile(path.join(output,'private/access.json'),JSON.stringify({keywordHash:createHash('sha256').update(process.env.SPORT360_DEMO_KEYWORD).digest('hex')}));
 await writeFile(path.join(output,'private/snapshot.json'),JSON.stringify({version,exportedAt:snapshot.exportedAt,state,portraits:photos}));
 await writeFile(path.join(output,'package.json'),JSON.stringify({private:true,engines:{node:'22.x'}}));
 await writeFile(path.join(output,'vercel.json'),JSON.stringify({framework:null,buildCommand:'',outputDirectory:'public',functions:{'api/demo-access.js':{includeFiles:'{private,server}/**',maxDuration:30}},headers:[{source:'/api/(.*)',headers:[{key:'Cache-Control',value:'private, no-store'}]}]},null,2));

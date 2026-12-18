@@ -9,18 +9,11 @@ test('keyword returns copied Admin and rejects an incorrect keyword',async()=>{
   assert.equal(result.state.currentUserId,'admin');
   await assert.rejects(authorize({method:'keyword',keyword:'wrong'},baseline,access));
 });
-test('account checks Auth identity, returns no live credentials and makes no operational request',async()=>{
-  const calls=[];
-  const result=await authorize({method:'account',email:'manager@example.test',password:'test-only'},baseline,access,async(url,options)=>{
-    calls.push({url,options});return {ok:true,json:async()=>({user:{id:'manager'},access_token:'must-not-return',refresh_token:'must-not-return'})};
-  });
-  assert.equal(result.state.currentUserId,'manager');assert.equal(calls.length,1);
-  assert.equal(calls[0].url,'https://example.supabase.co/auth/v1/token?grant_type=password');
-  assert.doesNotMatch(JSON.stringify(result),/must-not-return|test-only/);
-  assert.equal(baseline.state.currentUserId,undefined);
+test('account sign-in is disabled and never contacts live Auth',async(t)=>{
+ const fetch=t.mock.method(globalThis,'fetch',async()=>{throw new Error('Live Auth must not be contacted');});
+ await assert.rejects(authorize({method:'account',email:'manager@example.test',password:'test-only'},baseline,access),/demo keyword/);
+ assert.equal(fetch.mock.callCount(),0);
 });
-test('unlinked and failed accounts cannot enter as another person',async()=>{
-  for(const response of [{ok:false,json:async()=>({})},{ok:true,json:async()=>({user:{id:'unlinked'}})}]){
-    await assert.rejects(authorize({method:'account',email:'nobody@example.test',password:'test-only'},baseline,access,async()=>response));
-  }
+test('missing and unknown access methods cannot open the demo',async()=>{
+ for(const body of [null,{}, {method:'unknown'}])await assert.rejects(authorize(body,baseline,access),/demo keyword/);
 });

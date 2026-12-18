@@ -15,10 +15,9 @@ module.exports=async(req,res)=>{
   if(attempts.size>2000)for(const [key,value]of attempts)if(now-value.start>60000)attempts.delete(key);
   try {
     const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
-    if(!body||JSON.stringify(body).length>5000)throw new Error('Enter your sign-in details.');
+    if(!body||JSON.stringify(body).length>5000)throw new Error('Enter the demo keyword.');
     return res.status(200).json(await authorize(body,baseline,access));
   } catch(error) {
-    const message=/timeout|fetch|abort/i.test(error.message)?'Account sign-in is temporarily unavailable. Try the keyword option.':error.message;
-    return res.status(401).json({error:message});
+    return res.status(401).json({error:error.message});
   }
 };
