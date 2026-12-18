@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resetDemoHistory} from '../demo/history.mjs';
+function storage(entries={}){const data=new Map(Object.entries(entries));return {get length(){return data.size},key:i=>[...data.keys()][i],getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};}
+test('requested reset removes old copies, personas, tutorial sessions and local tools only once',()=>{const s=storage({'sport360-demo-active-v2':'old','sport360-demo-state-v2:old:admin':'edits','sport360-demo-state-v2:old:admin:tutorial-session-v2':'practice','sport360-scheduler-pilot-state-v1':'pilot','sport360-coverage-targets':'targets','unrelated':'keep'});assert.equal(resetDemoHistory(s,'reset1'),true);assert.equal(s.getItem('unrelated'),'keep');assert.equal(s.length,2);s.setItem('sport360-demo-state-v2:new:admin','new testing');assert.equal(resetDemoHistory(s,'reset1'),false);assert.equal(s.getItem('sport360-demo-state-v2:new:admin'),'new testing');assert.equal(resetDemoHistory(s,'reset2'),true);assert.equal(s.getItem('sport360-demo-state-v2:new:admin'),null);});

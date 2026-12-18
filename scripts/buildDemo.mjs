@@ -60,6 +60,7 @@ store=store.replace('      state.publicHolidays ||= [];','      for(const profil
 await writeFile(path.join(output,'public/assets/supabaseStore.js'),store);
 for(const [from,to]of [['login.html','index.html'],['login.mjs','demo-login.mjs'],['demo.css','demo.css']])await writeFile(path.join(output,'public',to),(await readFile(path.join(root,'demo',from),'utf8')).replaceAll('DEMO_VERSION',version).replaceAll('DEMO_EXPORTED_AT',snapshot.exportedAt));
 await cp(path.join(root,'demo/portraits.mjs'),path.join(output,'public/demo-portraits.mjs'));
+await cp(path.join(root,'demo/history.mjs'),path.join(output,'public/demo-history.mjs'));
 await cp(path.join(root,'demo/api.cjs'),path.join(output,'api/demo-access.js'));
 await cp(path.join(root,'demo/access.cjs'),path.join(output,'server/access.cjs'));
 const env=Object.fromEntries((await readFile(path.join(root,'.env.local'),'utf8')).split(/\r?\n/).filter(l=>/^[A-Z0-9_]+=/.test(l)).map(l=>{const i=l.indexOf('=');return [l.slice(0,i),l.slice(i+1).replace(/^["']|["']$/g,'')];}));

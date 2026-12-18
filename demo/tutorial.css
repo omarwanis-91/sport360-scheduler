@@ -90,3 +90,8 @@
 @media(max-width:1050px) { .tutorial-chapters { grid-template-columns:1fr; } .tutorial-intro { align-items:start; } }
 @media(max-width:600px) { .tutorial-heading { align-items:start; flex-direction:column; } .tutorial-intro-icon,.tutorial-overall { display:none; } .tutorial-intro { padding:19px; } .tutorial-lessons button .tutorial-lesson-meta { display:none; } .tutorial-practice-banner { flex-wrap:wrap; } }
 @media(prefers-reduced-motion:reduce) { .tutorial-coach { animation:none; } .tutorial-focus-ring { transition:none; } }
+
+/* Keep an exit action within the active coach and completion dialog. */
+.tutorial-session-actions{display:flex;align-items:center;gap:12px;border-top:1px solid #ffffff0c;margin-top:14px;padding-top:12px}
+.tutorial-session-actions .tutorial-chapters-link{flex:1;width:auto;margin:0;padding:0;border:0}
+.tutorial-session-actions>[data-tutorial-end]{flex:none;white-space:nowrap;font-size:11px;min-height:31px;padding:5px 10px}

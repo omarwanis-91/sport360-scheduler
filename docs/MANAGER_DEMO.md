@@ -1,6 +1,6 @@
 # Manager demo
 
-The demo is https://sport360-scheduler-manager-demo.vercel.app. It is a separate Vercel project; the live site and database remain authoritative. The December 9 refresh uses merged PR #64 and the current read-only operational snapshot, including 11 profiles, 13 bounded rotation ranges, 60 daily overrides, eight Annual requests and one Special Leave request. Newly introduced holiday/request tables are copied even when empty; no illustrative holiday is inserted into the normal testing copy.
+The demo is https://sport360-scheduler-manager-demo.vercel.app. It is a separate Vercel project; the live site and database remain authoritative. The December 18 refresh uses the current read-only production operational snapshot, including 11 profiles, 13 bounded rotation ranges, 60 daily overrides, eight Annual requests and one Special Leave request. Newly introduced holiday/request tables are copied even when empty; no illustrative holiday is inserted into the normal testing copy.
 
 ## Entry and saved testing copies
 
@@ -8,8 +8,8 @@ The demo is https://sport360-scheduler-manager-demo.vercel.app. It is a separate
 - **Insert the keyword:** opens the copied Admin. The keyword is readable while typing and is supplied privately when building, never committed.
 - Each browser, identity and snapshot version has separate local state. Two managers can use the same link and keyword on their own browsers without sharing changes. Signing into another browser or device does not transfer history.
 - There is no automatic two-week reset or expiry. Normal browser storage retains history; clearing site data, private browsing and storage eviction can remove it. Use **Download my testing copy** to keep a JSON backup.
-- A data refresh starts a fresh latest baseline and retains existing copies under **Earlier testing copies** on the entry page. The original November pilot key is never deleted or overwritten.
-- Code-only updates with the same snapshot date retain the active browser's saved work and portrait cache. Only an explicit data refresh starts a new baseline. From December 14, apply fixes to both original and demo until the user says "Stop applying to demo".
+- Ordinary data refreshes keep earlier copies. For the explicitly requested December 18 reset, `demo/history.mjs` uses generation `2026-12-18-live-reset-1` to remove all previous demo copies, persona drafts and tutorial sessions on each browser’s next open/reload. New testing after that reset persists normally; unrelated origin storage is retained.
+- Code-only updates with the same snapshot date retain the active browser's saved work and portrait cache. Only an explicit data refresh starts a new baseline. Increment the reset generation only when the user explicitly requests discarding previous testing histories. From December 14, apply fixes to both original and demo until the user says "Stop applying to demo".
 
 ## Refresh and deployment
 
@@ -23,7 +23,9 @@ The API performs only an Auth password grant when requested. Every operational w
 
 ## Guided Tutorial
 
-The December 18 update teaches ordinary daily Save for automatic Weekend-to-work Low Days, Holiday-only allocation without overflow, and strict-below staffing. Date headers show shift/count markers, with grouped date-specific details in Alerts. The code-only update retains the December 9 baseline and each browser’s saved testing copy.
+**End tutorial** is visible inside every step coach, the practice banner and every completion dialog. It restores the saved testing copy and clears resumable practice. **Pause and return to chapters** keeps a resumable lesson. Neither requires Escape.
+
+The December 18 update teaches ordinary daily Save for automatic Weekend-to-work Low Days, Holiday-only allocation without overflow, and strict-below staffing. Date headers show shift/count markers, with grouped date-specific details in Alerts. The subsequent user-requested December 18 refresh replaces the baseline and resets earlier copies once. Pending production migration 056 is left unapplied; the local demo continues to support the updated mechanics.
 
 Open **Tutorial** in the demo sidebar. Chapters progress from orientation and daily scheduling through the shared Requests inbox, Special Leave, rotations, team structure, Low Days, Holiday Days, events, Analytics and Role Preview, with optional Admin setup practice. Select the desired team before starting.
 

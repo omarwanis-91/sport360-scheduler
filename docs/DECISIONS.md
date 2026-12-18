@@ -758,3 +758,13 @@ An announced holiday's picker uses only its granted Holiday Days, on available w
 Both staffing levels mean strictly below their configured value. Show compact shift/count markers beneath the affected Scheduler/review/allocation date, and group full department/shift/count/threshold details by date in Alerts. Review calendars use resolved department Lead presentation and readable working/leave cells; only weekends are dim.
 
 Saving a specific-date Scheduler change from Weekend to any working shift creates one Low Day atomically, including planned future dates. Editing that working shift preserves its credit identity and expiry. Reverting restores the previous shift and removes only an unused credit; booked, taken and pending replacement histories stay protected. Weekly Rotations remain patterns and generate no automatic credits. Remove the separate Override day off action. Apply mechanics and guided practice to original/demo.
+
+
+## D-095 - Explicit Tutorial Exit and Requested Demo Reset
+
+**Date:** 2026-12-18
+**Status:** Accepted; this requested reset supersedes retaining earlier copies in D-091/D-094
+
+End tutorial is visible inside every active coach and completion dialog, as well as the practice banner. It exits practice directly, clears the resumable practice session, removes overlays/highlights and restores the tester's saved demo. Pause/Chapters remain separate resumable actions.
+
+At the user's request, take a fresh read-only operational snapshot from the current live schema without applying pending migrations. Reset prior demo histories for all identities when their browsers next open/reload the demo. Use an explicit stable reset generation, rather than resetting on every code release or visit. Remove old demo copies and their tutorial/draft state, retain unrelated browser storage, and preserve new isolated testing normally afterwards. No production data or credentials are changed.

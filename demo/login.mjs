@@ -1,4 +1,5 @@
 import {preparePortraits} from './demo-portraits.mjs';
+import {resetDemoHistory} from './demo-history.mjs';
 const activeKey='sport360-demo-active-v2',legacyKey='sport360-scheduler-pilot-state-v1';
 const app=document.querySelector('#app'),gate=document.querySelector('#demo-access');
 const error=document.querySelector('#demo-access-error'),status=document.querySelector('#demo-access-status');
@@ -6,6 +7,7 @@ const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 let loading=false,started=false;
 let copies=[];
 try {
+  if(resetDemoHistory(localStorage))document.querySelector('#demo-reset-note').hidden=false;
   if(localStorage.getItem(legacyKey))copies.push({key:legacyKey,label:'Earlier demo (November 19)'});
   for(let i=0;i<localStorage.length;i++){
     const key=localStorage.key(i);
@@ -70,3 +72,5 @@ window.addEventListener('sport360-demo-backup',()=>{
   const url=URL.createObjectURL(new Blob([state],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download=`sport360-testing-${new Date().toISOString().slice(0,10)}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
+
+window.addEventListener('storage',event=>{if(started&&event.key==='sport360-demo-reset-generation-v1')location.reload();});

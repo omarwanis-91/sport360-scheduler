@@ -4,6 +4,8 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+The December 18 demo-only follow-up adds End tutorial to active/completed lessons and refreshes the baseline from current live operational data (11 profiles, 13 rotation ranges, 60 overrides, eight Annual requests and one Special Leave request). A user-requested reset generation discards earlier browser testing copies on next open/reload, then retains new independent work. No migration is needed for this refresh; production migration 056 remains pending. Verify Tutorial → End tutorial halfway and at completion, old-copy removal and post-reset persistence.
+
 PR #71 now also includes Holiday-only date flexibility, entitlement caps, resolved Lead/readable review shifts, dated staffing markers with two strictly-below thresholds, and atomic specific-date Weekend-to-work Low Day credits. Original release requires migration 056 and all five audit 046 checks before merge. Demo and tutorial use the same mechanics with the existing private baseline and saved histories. See `docs/HOLIDAY_ONLY_AND_DAILY_WORK.md`. The prior CI profile-tab test regression is corrected in this follow-up.
 
 My Profile's Schedule and Leave & balances tabs are implemented for review in PR #71. Identity, department/position, calendar and Upcoming lead the default tab; Days owed and compact balance/statistic/history cards live in a separate bounded dashboard. Access cards are removed. Original/demo and guided practice share the change; no migration. The December 15 PR head passed full CI before this follow-up.
