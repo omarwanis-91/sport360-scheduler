@@ -1,5 +1,6 @@
 import {preparePortraits} from './demo-portraits.mjs';
 import {resetDemoHistory} from './demo-history.mjs';
+import {applyDemoAccessUpdate} from './demo-access-updates.mjs';
 const activeKey='sport360-demo-active-v2',legacyKey='sport360-scheduler-pilot-state-v1';
 const app=document.querySelector('#app'),gate=document.querySelector('#demo-access');
 const error=document.querySelector('#demo-access-error'),status=document.querySelector('#demo-access-status');
@@ -11,7 +12,7 @@ try {
   if(localStorage.getItem(legacyKey))copies.push({key:legacyKey,label:'Earlier demo (November 19)'});
   for(let i=0;i<localStorage.length;i++){
     const key=localStorage.key(i);
-    if(key.startsWith('sport360-demo-state-v2:'))copies.push({key,label:`Saved testing copy · ${key.split(':')[1]}`});
+    if(key.startsWith('sport360-demo-state-v2:')&&key.split(':').length===3)copies.push({key,label:`Saved testing copy · ${key.split(':')[1]}`});
   }
   document.querySelector('#demo-history').hidden=!copies.length;
   document.querySelector('#demo-start-copy').insertAdjacentHTML('beforeend',copies.map(c=>`<option value="${escape(c.key)}">${escape(c.label)}</option>`).join(''));
@@ -37,14 +38,17 @@ async function submit(event){
     const result=await response.json();if(!response.ok)throw new Error(result.error||'Unable to open the demo.');
     await preparePortraits(result.version,result.portraits);
     let key=`sport360-demo-state-v2:${result.version}:${result.userId}`,state=result.state;
+    const active=JSON.parse(localStorage.getItem(activeKey)||'null');
+    if(active?.exportedAt===result.exportedAt&&localStorage.getItem(active.key)){key=active.key;state=JSON.parse(localStorage.getItem(key));}
     const previous=document.querySelector('#demo-start-copy').value;
     if(previous!=='latest'){
       const saved=JSON.parse(localStorage.getItem(previous));
       if(saved){state=saved;key=`sport360-demo-state-v2:restored-${previous===legacyKey?'nov19':previous.split(':')[1]}:${result.userId}`;}
     }
     const stored=localStorage.getItem(key);if(stored)state=JSON.parse(stored);
+    state=applyDemoAccessUpdate(localStorage,key,state,result.accessUpdate);
     localStorage.setItem(key,JSON.stringify(state));
-    const meta={key,version:result.version,exportedAt:result.exportedAt,method:kind,userId:result.userId};
+    const meta={key,version:result.version,exportedAt:result.exportedAt,method:kind,userId:result.userId,accessRevision:result.accessUpdate?.revision||''};
     form.reset();await open(meta,state);
   }catch(e){showError(e.message);}finally{loading=false;form.querySelector('button').disabled=false;status.textContent='';}
 }
@@ -53,7 +57,10 @@ try{
   const meta=JSON.parse(localStorage.getItem(activeKey));
   // Code-only updates retain this browser's testing work. A new data snapshot
   // still starts separately and keeps the earlier copy available at the gate.
-  if(meta?.method==='keyword'&&(meta.version==='DEMO_VERSION'||meta.exportedAt==='DEMO_EXPORTED_AT')&&localStorage.getItem(meta.key))await open({...meta,mediaVersion:meta.mediaVersion||meta.version,version:'DEMO_VERSION'},JSON.parse(localStorage.getItem(meta.key)));
+  if(meta?.method==='keyword'&&(meta.version==='DEMO_VERSION'||meta.exportedAt==='DEMO_EXPORTED_AT')&&localStorage.getItem(meta.key)){
+    if((meta.accessRevision||'')==='DEMO_ACCESS_REVISION')await open({...meta,mediaVersion:meta.mediaVersion||meta.version,version:'DEMO_VERSION'},JSON.parse(localStorage.getItem(meta.key)));
+    else status.textContent='Enter the keyword once to refresh demo access. Your testing work is kept.';
+  }
 }catch(e){showError(e.message);}
 
 window.addEventListener('sport360-demo-signout',()=>{localStorage.removeItem(activeKey);location.reload();});

@@ -17,3 +17,10 @@ test('account sign-in is disabled and never contacts live Auth',async(t)=>{
 test('missing and unknown access methods cannot open the demo',async()=>{
  for(const body of [null,{}, {method:'unknown'}])await assert.rejects(authorize(body,baseline,access),/demo keyword/);
 });
+
+test('approved access correction is returned only after the keyword is verified',async()=>{
+ const accessUpdate={revision:'approved-1',roles:[{userId:'manager',role:'lead'}]};
+ const result=await authorize({method:'keyword',keyword:'fixture-keyword'},{...baseline,accessUpdate},access);
+ assert.deepEqual(result.accessUpdate,accessUpdate);
+ await assert.rejects(authorize({method:'keyword',keyword:'wrong'},{...baseline,accessUpdate},access));
+});

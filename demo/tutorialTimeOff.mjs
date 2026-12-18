@@ -109,7 +109,7 @@ export function updateTimeOffChapters(chapters,c,b){
     click('#enter-public-holiday','Add a holiday','Admin declares the holiday once, before allocating individual working shifts.',()=>!!q('#wf-holiday')),
     fill('#wf-holiday [name="name"]','Practice announcement','Name the holiday'),
     read('#wf-holiday .country-choices','Choose countries and days','Country allowances default to the full official range. Lower a country’s count, including zero, when its agreement differs. Scheduled weekends never consume entitlement; hybrids receive it once.'),
-    fill('#wf-holiday [name="startDate"]',c.date,'Set the official start'),fill('#wf-holiday [name="endDate"]',c.nextDate,'Set the official end'),
+    fill('#wf-holiday [name="startDate"]',c.date,'Set the official start','Only the official dates appear in the Scheduler Holidays row. Individual days taken before or after do not extend it.'),fill('#wf-holiday [name="endDate"]',c.nextDate,'Set the official end'),
     read('#wf-holiday .holiday-person-exceptions','Optional person exceptions','Expand this section only for an individual agreement. Tick a person and set their days; it replaces their country’s allowance for this holiday. Unticked people use their country default.'),
     click('#wf-holiday button.primary','Choose shifts in a draft','Nothing is saved yet. Cancel discards this declaration; Finish later deliberately saves it without allocations.',()=>!!q('[data-wf-save-allocation]'))
   ];

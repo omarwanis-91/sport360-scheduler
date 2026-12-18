@@ -4,6 +4,8 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+PR #71 follow-up limits Scheduler's holiday timeline to official dates and fixes stale Requests person filters with a View all requests empty-state action. The user approved a specific Employee-to-Lead correction for the existing Motion Graphics manager; live Admin UI saved that role without changing membership or balances. The demo receives the same targeted correction once per saved copy after keyword verification, preserving the December 18 baseline date and new testing work. No additional migration; the existing migration 056/audit 046 release gate remains.
+
 Demo entry now uses only the existing keyword; the internal Demo Access persona switcher stays available. This code-only update retains the December 18 baseline, reset generation and saved testing copies. Original-site authentication and pending migrations are unchanged.
 
 The December 18 demo-only follow-up adds End tutorial to active/completed lessons and refreshes the baseline from current live operational data (11 profiles, 13 rotation ranges, 60 overrides, eight Annual requests and one Special Leave request). A user-requested reset generation discards earlier browser testing copies on next open/reload, then retains new independent work. No migration is needed for this refresh; production migration 056 remains pending. Verify Tutorial → End tutorial halfway and at completion, old-copy removal and post-reset persistence.

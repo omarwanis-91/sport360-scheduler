@@ -4,6 +4,8 @@ The demo is https://sport360-scheduler-manager-demo.vercel.app. It is a separate
 
 ## Entry and saved testing copies
 
+The December 18 request-visibility follow-up includes a specifically approved Lead access correction. Existing active copies ask for the keyword once, retain their current saved key and all operational edits, then apply only the approved role correction once per copy. The reset generation and snapshot date do not change. Fresh copies include the corrected role. Optional private build argument three supplies `{revision,roles:[{userId,role}]}` matching the corrected baseline; identities stay in the server-only baseline, not public source.
+
 - **Keyword only:** opens the copied Admin; use **Demo Access** inside to switch profiles. Account/password entry is removed from the demo. The keyword is readable while typing and is supplied privately when building, never committed.
 - Each browser, identity and snapshot version has separate local state. Two managers can use the same link and keyword on their own browsers without sharing changes. Signing into another browser or device does not transfer history.
 - There is no automatic two-week reset or expiry. Normal browser storage retains history; clearing site data, private browsing and storage eviction can remove it. Use **Download my testing copy** to keep a JSON backup.

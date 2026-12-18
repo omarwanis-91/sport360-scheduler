@@ -1,5 +1,7 @@
 # Project TODO
 
+- [ ] Verify PR #71 official holiday dates and department Requests visibility: before/after person bookings must not extend the Holidays row; switch Admin/Lead/Employee with a prior person filter, use View all requests when Pending is empty, and check Annual/Special review scope. Demo access correction must retain testing edits after one keyword re-entry. Live Motion Graphics Lead correction was explicitly approved and saved; migration 056 remains unapplied.
+
 - [ ] Verify demo-only keyword entry, rejected account API requests, internal persona switching and saved-copy retention. Original sign-in stays unchanged.
 
 - [ ] Verify the December 18 demo refresh: End tutorial during/after lessons restores saved state, older testing copies reset on next open/reload, fresh live baseline matches the private export, and new work persists independently. No production migration is applied for this task.

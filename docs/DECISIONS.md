@@ -776,3 +776,12 @@ At the user's request, take a fresh read-only operational snapshot from the curr
 **Status:** Accepted
 
 Remove account/password sign-in from the demo entry page and server endpoint. The readable existing keyword opens the copied Admin; Demo Access inside remains available for switching personas. Keep current browser testing data, baseline and reset generation unchanged. Previously account-authenticated demo entry sessions must use the keyword again, with saved copies retained. The original website's authentication and permissions are unchanged.
+
+## D-097 - Official Holiday Timeline and Scoped Request Visibility
+
+**Date:** 2026-12-18
+**Status:** Accepted
+
+Scheduler's Holidays row shows an announcement only on its official dates. Linked individual Holiday Day bookings before/after remain on person tiles and never expand the row; standalone legacy holidays retain their recorded dates. Existing country/department scope remains.
+
+Requests clears its Person filter when the signed-in demo persona changes and discards filters outside the current accessible roster. Empty status lists offer View all requests. Keep server role/team authorization unchanged: a Manager position alone does not grant Lead access. An explicitly approved individual role correction may update live access and the demo baseline. Existing demo copies receive that correction once after keyword verification, preserving operational edits and the current reset generation.

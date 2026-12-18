@@ -2,6 +2,8 @@
 
 ## Current Shape
 
+Scheduler separates official announcement dates from linked individual holiday bookings when rendering its timeline. Shared Requests sanitizes the Person filter against the current accessible roster and resets it on identity changes. Server RLS/RPCs remain authoritative. Demo builds can carry a private, approved access correction; keyword verification returns it and a per-copy revision applies only the specified roles once without resetting testing work.
+
 Sport360 Scheduler is a desktop-first static web application built with vanilla JavaScript, HTML, and CSS. A small Node server serves local files. Supabase provides authentication, PostgreSQL data, RLS policies, and RPC functions.
 
 There is no frontend framework or bundler. A dependency-free Node build copies the deployable static files into `dist/` for hosting.

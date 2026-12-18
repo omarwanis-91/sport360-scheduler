@@ -2054,8 +2054,11 @@ function holidaysForDepartment(departmentId, date) {
 }
 
 function scheduleHolidaysForDate(date, profiles) {
-  const holidays = holidaysForDepartment(ui.selectedDepartmentId, date);
-  const announced = timeOffUI?.enabled() ? state.timeOff.announcements.filter(h => !h.removedAt && h.dates.includes(date)
+  const declarations = timeOffUI?.enabled() ? state.timeOff.announcements : [];
+  const declarationIds = new Set(declarations.map(h => h.id));
+  // Grant bookings remain on person tiles; they never extend the official timeline.
+  const holidays = holidaysForDepartment(ui.selectedDepartmentId, date).filter(h => !declarationIds.has(h.batchId));
+  const announced = timeOffUI?.enabled() ? declarations.filter(h => !h.removedAt && h.dates.includes(date)
     && state.timeOff.grants.some(g => g.holidayId === h.id && profiles.some(p => p.id === g.profileId))) : [];
   return [...new Map([...holidays, ...announced.map(h => ({...h, announcement: true}))].map(h => [h.name, h])).values()];
 }
