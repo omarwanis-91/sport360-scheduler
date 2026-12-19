@@ -720,3 +720,68 @@ Admin sets day counts beside selected countries in Add holiday, before Choose sh
 **Status:** Accepted; refines staffing threshold ordering in D-087
 
 Use explicit per-shift on/off controls and interpret a 0/0 threshold pair as off. A standalone Danger zero remains active. Allow equal positive Warning/Danger values and prioritize Danger. Arrange related Settings beside each other on wide desktops. Holiday column selection toggles the eligible displayed shifts as one group. Replace the one-date lead dropdown with a schedule grid covering affected dates and teams, saving selected replacements atomically while permitting skipped dates. Retain normal Scheduler staging, permissions, working availability and unchanged underlying shifts. Team Alerts uses padded panels, shared holiday dates and compact names, counters, icons and date chips instead of repeated descriptions. Apply these changes and tutorial updates to original and demo.
+
+
+## D-091 - Weekly Holiday Allocation and Action-Oriented Alerts
+
+**Date:** 2026-12-14
+**Status:** Accepted; refines the Days owed presentation in D-090
+
+Show no more than one Monday–Sunday week in holiday allocation, navigated with arrows. Opening a person's planning action retains their department colleagues for coverage context; Assigning explicitly selects one person or all eligible people. Keep selections across weeks/departments and save together. Remove the allocation From/Through inputs and horizontal browsing.
+
+Replace mixed-height holiday credit cards with aligned planning rows, one selected holiday and separate Low Days tab. Use plain statuses and a single planning message instead of competing available/assigned counters. Show detailed dates and return actions on demand. Keep existing grant counts, funding order, deadlines, permissions and protected history. Apply to original and demo, including guided practice.
+
+## D-092 - Operational Toolbar and Embedded Profile Layouts
+
+**Date:** 2026-12-15
+**Status:** Accepted
+
+Use the available Requests toolbar width: status controls left, person filter right, wrapping at narrow widths. Add the same Day Off Type eye control to Rotations without hiding the editable cell overlay or changing saved patterns. Display scoped holiday names in their own Scheduler row, like Events, instead of repeating them inside date headers. Day-off tiles and funding remain unchanged.
+
+Embedded profile credits use a compact layout sized to their container; detailed rows remain in Team Alerts. Give request summaries consistent padding. Demo Access displays a name and secondary role/title rather than clipped emails, retaining its native selector and writable demo persona behavior. Role Preview remains read-only. Apply to original/demo; no migration.
+
+## D-093 - Schedule-First Personal Profile and Leave Workspace
+
+**Date:** 2026-12-16
+**Status:** Accepted; supersedes the narrow personal credit placement in D-092
+
+My Profile opens on Schedule, showing the name/photo/contact, department and position, calendar and Upcoming shifts. Remove the Access card. Place Days owed, Annual balances, monthly statistics, Special Leave and request history in a second Leave & balances tab. Give Days owed the wider column and keep numerical balances in compact cards beside related panels, rather than a wide table or stretched empty sections. Stack panels at narrow widths. Keep calendar month and request drafts across tab changes; artist calendar picking opens Schedule automatically. Apply to original/demo and guided practice. No balance or authorization changes.
+
+
+## D-094 - Holiday-Only Planning and Automatic Daily Weekend Credits
+
+**Date:** 2026-12-18
+**Status:** Accepted; supersedes Holiday overflow in D-086 and inclusive Danger in D-090
+
+An announced holiday's picker uses only its granted Holiday Days, on available working dates before, during or after the official dates. Exhausted entitlement blocks additional selection; it never consumes Low Days or creates Annual requests. Dates after the recorded deadline still require late holiday approval. Explicit Planned holiday leave retains its separate, disclosed Annual-until-announced workflow. Existing mixed records keep their recorded identities and funding.
+
+Both staffing levels mean strictly below their configured value. Show compact shift/count markers beneath the affected Scheduler/review/allocation date, and group full department/shift/count/threshold details by date in Alerts. Review calendars use resolved department Lead presentation and readable working/leave cells; only weekends are dim.
+
+Saving a specific-date Scheduler change from Weekend to any working shift creates one Low Day atomically, including planned future dates. Editing that working shift preserves its credit identity and expiry. Reverting restores the previous shift and removes only an unused credit; booked, taken and pending replacement histories stay protected. Weekly Rotations remain patterns and generate no automatic credits. Remove the separate Override day off action. Apply mechanics and guided practice to original/demo.
+
+
+## D-095 - Explicit Tutorial Exit and Requested Demo Reset
+
+**Date:** 2026-12-18
+**Status:** Accepted; this requested reset supersedes retaining earlier copies in D-091/D-094
+
+End tutorial is visible inside every active coach and completion dialog, as well as the practice banner. It exits practice directly, clears the resumable practice session, removes overlays/highlights and restores the tester's saved demo. Pause/Chapters remain separate resumable actions.
+
+At the user's request, take a fresh read-only operational snapshot from the current live schema without applying pending migrations. Reset prior demo histories for all identities when their browsers next open/reload the demo. Use an explicit stable reset generation, rather than resetting on every code release or visit. Remove old demo copies and their tutorial/draft state, retain unrelated browser storage, and preserve new isolated testing normally afterwards. No production data or credentials are changed.
+
+
+## D-096 - Keyword-Only Demo Entry
+
+**Date:** 2026-12-18
+**Status:** Accepted
+
+Remove account/password sign-in from the demo entry page and server endpoint. The readable existing keyword opens the copied Admin; Demo Access inside remains available for switching personas. Keep current browser testing data, baseline and reset generation unchanged. Previously account-authenticated demo entry sessions must use the keyword again, with saved copies retained. The original website's authentication and permissions are unchanged.
+
+## D-097 - Official Holiday Timeline and Scoped Request Visibility
+
+**Date:** 2026-12-18
+**Status:** Accepted
+
+Scheduler's Holidays row shows an announcement only on its official dates. Linked individual Holiday Day bookings before/after remain on person tiles and never expand the row; standalone legacy holidays retain their recorded dates. Existing country/department scope remains.
+
+Requests clears its Person filter when the signed-in demo persona changes and discards filters outside the current accessible roster. Empty status lists offer View all requests. Keep server role/team authorization unchanged: a Manager position alone does not grant Lead access. An explicitly approved individual role correction may update live access and the demo baseline. Existing demo copies receive that correction once after keyword verification, preserving operational edits and the current reset generation.

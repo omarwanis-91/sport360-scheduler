@@ -18,7 +18,8 @@ export function validateStaffingRules(rules){
   }).filter(r=>r.warningBelow!==null||r.dangerAtOrBelow!==null);
 }
 export function staffingLevel(rule,count){
-  if(rule.dangerAtOrBelow!=null&&count<=rule.dangerAtOrBelow)return 'danger';
+  // The legacy storage key is retained; both thresholds are strictly below.
+  if(rule.dangerAtOrBelow!=null&&count<rule.dangerAtOrBelow)return 'danger';
   if(rule.warningBelow!=null&&count<rule.warningBelow)return 'warning';
   return '';
 }

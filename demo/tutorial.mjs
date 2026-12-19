@@ -160,7 +160,7 @@ export function createManagerTutorial(bridge) {
       <span>${bridge.icons.scheduler}<strong>Tutorial practice</strong><span>${escape(session.context.actorName)} · ${session.context.admin ? 'Admin practice' : session.context.artist ? 'Artist practice' : 'Manager with Lead access'}</span></span>
       <div>${session.paused ? '<button class="ghost" data-tutorial-continue>Resume step</button>' : ""}
         <button class="ghost" data-tutorial-chapters>Chapters</button>
-        <button class="ghost" data-tutorial-exit>Exit practice</button>
+        <button class="ghost" data-tutorial-exit>End tutorial</button>
       </div>
     </div>`;
   }
@@ -321,7 +321,7 @@ export function createManagerTutorial(bridge) {
           ${step.kind === "observe" ? '<button class="primary" data-tutorial-next>Continue</button>' : '<span class="tutorial-action-hint">Follow the highlighted control</span>'}
         </footer>
         ${step.kind === "observe" ? "" : '<div class="tutorial-skip-row"><button class="ghost" data-tutorial-skip>Skip step</button><span>Applies the example action in this practice copy.</span></div>'}
-        <button class="tutorial-chapters-link" data-tutorial-go-chapters>Pause and return to chapters</button>
+        <div class="tutorial-session-actions"><button class="tutorial-chapters-link" data-tutorial-go-chapters>Pause and return to chapters</button><button class="ghost" data-tutorial-end>End tutorial</button></div>
       </section>`;
     const coach = overlay.querySelector(".tutorial-coach");
     coach.dataset.lesson = current.id;
@@ -331,6 +331,7 @@ export function createManagerTutorial(bridge) {
     coach.dataset.value = descriptor.value || "";
     coach.dataset.selector = typeof step.target === "string" ? step.target : step.target();
     overlay.querySelector("[data-tutorial-pause]").addEventListener("click", pause);
+    overlay.querySelector("[data-tutorial-end]").addEventListener("click", () => endPractice("scheduler"));
     overlay.querySelector("[data-tutorial-go-chapters]").addEventListener("click", showChapters);
     overlay.querySelector("[data-tutorial-skip]")?.addEventListener("click", skipStep);
     overlay.querySelector("[data-tutorial-next]")?.addEventListener("click", () => {
@@ -554,13 +555,14 @@ export function createManagerTutorial(bridge) {
         <p>${escape(current.result)}</p>
         ${session.skipped?.length ? `<p class="tutorial-example-summary">Example actions were applied for ${session.skipped.length} skipped steps.</p>` : ""}
         <div class="tutorial-complete-actions">
-          ${next ? `<button class="primary" data-tutorial-next-lesson>Next lesson ${bridge.icons.chevron}</button>` : '<button class="primary" data-tutorial-finish>Return to your demo</button>'}
+          ${next ? `<button class="primary" data-tutorial-next-lesson>Next lesson ${bridge.icons.chevron}</button>` : ''}
+          <button class="${next ? 'ghost' : 'primary'}" data-tutorial-finish>End tutorial</button>
           <button class="ghost" data-tutorial-all-chapters>Chapters</button>
           <button class="ghost" data-tutorial-replay>Replay lesson</button>
         </div>
       </section>`;
     overlay.querySelector("[data-tutorial-next-lesson]")?.addEventListener("click", () => start(next.id));
-    overlay.querySelector("[data-tutorial-finish]")?.addEventListener("click", () => endPractice("tutorial"));
+    overlay.querySelector("[data-tutorial-finish]")?.addEventListener("click", () => endPractice("scheduler"));
     overlay.querySelector("[data-tutorial-all-chapters]").addEventListener("click", () => endPractice("tutorial"));
     overlay.querySelector("[data-tutorial-replay]").addEventListener("click", () => start(current.id));
     overlay.querySelector("button")?.focus();

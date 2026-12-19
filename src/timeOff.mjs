@@ -1,4 +1,4 @@
-import {scheduleFor,addDays} from './scheduleLogic.mjs';
+import {scheduleFor,addDays,parseDate} from './scheduleLogic.mjs';
 import {countryEligible} from './countries.mjs';
 import {deductDemoAnnual,propagateDemoAnnualCarry} from './annualBalances.mjs';
 import {decideDemoSpecialLeave} from './specialLeave.mjs';
@@ -10,6 +10,7 @@ export function initializeTimeOff(state){
   for(const key of ['announcements','policies','grants','requests','events'])flow[key]||=[];
   flow.holidayLifecycle=true;
   flow.holidayAllowances=true;
+  flow.holidayOnly=true;flow.automaticDailyWork=true;
   return flow;
 }
 export function resolveHolidayAllowances(state,input){
@@ -31,6 +32,19 @@ export function resolveHolidayAllowances(state,input){
   return {dates,countries,countryAllowances,personExceptions,people:eligible.map(p=>({profileId:p.id,days:personExceptions.find(e=>e.profileId===p.id)?.days??countryAllowances[p.basedIn]??dates.length}))};
 }
 export const timeOffReserved=(flow,kind,id,exclude)=>flow.requests.some(r=>r.id!==exclude&&r.days.some(d=>d.status==='pending'&&d.source===kind&&(kind==='low_day'?d.creditId:d.grantId)===id));
+export function holidayWeekDates(date){
+  const start=addDays(date,-((parseDate(date).getDay()+6)%7));
+  return Array.from({length:7},(_,i)=>addDays(start,i));
+}
+export function holidayPlanningBalance(flow,profileId,holidayId,today){
+  const holiday=flow.announcements.find(h=>h.id===holidayId);
+  const units=holiday&&!holiday.removedAt?flow.grants.filter(g=>g.profileId===profileId&&g.holidayId===holidayId):[];
+  const booked=units.filter(g=>g.assignedDate).sort((a,b)=>a.assignedDate.localeCompare(b.assignedDate));
+  const pending=units.filter(g=>!g.assignedDate&&(timeOffReserved(flow,'holiday',g.id)||timeOffReserved(flow,'late_holiday',g.id)));
+  const free=units.filter(g=>!g.assignedDate&&!pending.some(p=>p.id===g.id));
+  const used=booked.filter(g=>g.assignedDate<today);
+  return {units,booked,pending,free,used,total:units.length,status:free.length?'unplanned':pending.length?'review':booked.length&&used.length===booked.length?'used':'scheduled',deadline:[...free,...pending].map(g=>g.dueDate).sort()[0]||units[0]?.dueDate};
+}
 export function timeOffEligible(state,profileId,date,exclude){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return false;
   if(state.timeOff?.requests.some(r=>r.id!==exclude&&r.profileId===profileId&&r.days.some(d=>d.date===date&&['pending','approved','worked'].includes(d.status))))return false;
@@ -52,11 +66,12 @@ export function planTimeOff(state,input,exclude){
       grant=flow.grants.filter(g=>g.profileId===profile.id&&!g.assignedDate&&!used.has(g.id)&&!timeOffReserved(flow,'holiday',g.id,exclude)&&!timeOffReserved(flow,'late_holiday',g.id,exclude)&&(!input.holidayId||g.holidayId===input.holidayId))
         .sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.id.localeCompare(b.id)).find(g=>{
           const h=flow.announcements.find(h=>h.id===g.holidayId);
-          return h&&!h.removedAt&&(input.intent!=='planned_holiday'||h.dates.includes(date))&&(h.dates.includes(date)||date>h.dates.at(-1));
+          return h&&!h.removedAt&&(input.intent!=='planned_holiday'||h.dates.includes(date))&&(input.intent==='holiday'||h.dates.includes(date)||date>h.dates.at(-1));
         });
       if(grant){source=date>grant.dueDate?'late_holiday':'holiday';used.add(grant.id);}
     }
-    if(!grant&&['holiday','low_day'].includes(input.intent)){
+    if(input.intent==='holiday'&&!grant)throw new Error('No Holiday Days remain for these selections. Clear a selected day or return an unused booking first.');
+    if(!grant&&input.intent==='low_day'){
       credit=state.lowDayCredits.filter(c=>c.profileId===profile.id&&c.reason!=='holiday_shortfall'&&!c.holidayGrantId&&!c.replacementDate&&!used.has(c.id)&&!timeOffReserved(flow,'low_day',c.id,exclude)&&date>c.workedDate&&date<=c.dueDate).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.id.localeCompare(b.id))[0];
       if(credit){source='low_day';used.add(credit.id);}
     }

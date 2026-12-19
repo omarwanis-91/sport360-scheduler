@@ -1,5 +1,6 @@
+import {saveDemoDailyChanges} from './dailyChanges.mjs';
 import {staffingShifts,validateStaffingRules,staffingCoverage,weekdayDate} from "./staffing.mjs";
-import {renderStaffingWarnings,renderStaffingSettings} from "./staffingView.mjs";
+import {renderStaffingWarnings,renderStaffingDateMarkers,renderStaffingSettings} from "./staffingView.mjs";
 import {applyDemoTimeOff} from "./timeOff.mjs";
 import {createTimeOffUI} from "./timeOffView.mjs";
 import { countries, countryEligible, countryFlag, countryLabel } from "./countries.mjs";
@@ -123,6 +124,7 @@ const ui = {
   rangeDays: appConfig.defaultScheduleDays,
   startDate: todayIso,
   calendarMonth: todayIso.slice(0, 7),
+  myProfileTab: "schedule",
   profileViewId: null,
   requestFilter: "pending",
   requestsTab: "annual",
@@ -1097,9 +1099,13 @@ function render() {
       ` : `
         <div class="sidebar-card">
           <span class="eyebrow">Demo Access</span>
-          <select id="user-switcher">
-            ${state.users.map((user) => `<option value="${user.id}" ${state.currentUserId === user.id ? "selected" : ""}>${user.role.toUpperCase()} - ${user.email}</option>`).join("")}
-          </select>
+          <div class="demo-user-switcher">
+            <div class="demo-user-display" aria-hidden="true"><strong>${escapeHtml(currentProfile()?.name || currentUser()?.email || "Choose person")}</strong><span>${escapeHtml([currentUser()?.role === "admin" ? "Admin" : currentUser()?.role === "lead" ? "Lead" : "Employee", currentProfile()?.title].filter(Boolean).join(" · "))}</span></div>
+            <span class="demo-user-chevron" aria-hidden="true">${icons.chevron}</span>
+            <select id="user-switcher" aria-label="Demo Access">
+              ${state.users.map((user) => `<option value="${user.id}" ${state.currentUserId === user.id ? "selected" : ""}>${escapeHtml(byId(state.profiles,user.profileId)?.name || state.profiles.find(p=>p.userId===user.id)?.name || user.email)} · ${user.role === "admin" ? "Admin" : user.role === "lead" ? "Lead" : "Employee"}</option>`).join("")}
+            </select>
+          </div>
         </div>
         <button class="ghost wide" id="reset-demo">Reset demo data</button>
       ` : `
@@ -1595,24 +1601,30 @@ function renderMyProfile() {
     `;
   }
   const upcoming = datesBetween(todayIso, addDays(todayIso, 6));
+  const leave = ui.myProfileTab === "leave";
   return `
-    ${renderTopbar("My Profile", "Your profile, annual balance, and upcoming shifts.", `<button class="primary" data-open-drawer="profile" data-profile-id="${profile.id}">Edit My Profile</button>`)}
-    <section class="my-profile-layout">
-      <div class="my-profile-overview">
-        ${renderProfileHero(profile)}
-        ${renderProfileQuickStats(profile)}
-        ${renderProfileInfoCards(profile, "compact")}
-      </div>
-      <div class="my-profile-side">
-        ${timeOffUI?.enabled()?timeOffUI.renderProfile(profile):state.lowDaysEnabled ? renderMyLowDays(profile) : ""}
-        <section class="list-panel my-shifts">
-          <span class="eyebrow">Upcoming</span>
-          ${upcoming.map((date) => renderUpcomingShiftRow(profile, date)).join("")}
-        </section>
-      </div>
-      ${renderPersonMonthCalendar(profile, "page")}
+    ${renderTopbar("My Profile", "Your personal schedule and leave.", `<button class="primary" data-open-drawer="profile" data-profile-id="${profile.id}">Edit My Profile</button>`)}
+    ${renderProfileHero(profile, true)}
+    <div class="my-profile-tabs" role="tablist" aria-label="My Profile sections">
+      ${[["schedule", "Schedule", icons.scheduler], ["leave", "Leave & balances", icons.vacation]].map(([key,title,icon])=>`<button type="button" role="tab" id="my-profile-${key}-tab" data-my-profile-tab="${key}" aria-controls="my-profile-${key}-panel" aria-selected="${(key==='leave')===leave}" tabindex="${(key==='leave')===leave?0:-1}">${icon||icons.scheduler}<span>${title}</span></button>`).join("")}
+    </div>
+    <section id="my-profile-${leave?'leave':'schedule'}-panel" role="tabpanel" aria-labelledby="my-profile-${leave?'leave':'schedule'}-tab" tabindex="0">
+      ${leave ? renderMyProfileLeave(profile) : `<div class="my-profile-layout my-profile-schedule">
+        <div class="my-profile-side"><section class="list-panel my-shifts"><span class="eyebrow">Upcoming</span>${upcoming.map(date=>renderUpcomingShiftRow(profile,date)).join("")}</section></div>
+        ${renderPersonMonthCalendar(profile,"page")}
+      </div>`}
     </section>
   `;
+}
+
+function renderMyProfileLeave(profile) {
+  const workflow = timeOffUI?.enabled();
+  return `<div class="profile-leave-dashboard">
+    <div class="profile-leave-credits">${workflow ? timeOffUI.renderProfile(profile,{part:'credits',layout:'page'}) : state.lowDaysEnabled ? renderMyLowDays(profile) : '<section class="list-panel"><h2>Days owed</h2><p class="hint">No replacement days recorded.</p></section>'}</div>
+    <div class="profile-leave-summary">${renderAnnualHistory(profile,true)}${renderProfileQuickStats(profile,'month')}</div>
+    ${renderProfileSpecialLeave(profile)}
+    ${workflow ? timeOffUI.renderProfile(profile,{part:'requests'}) : `<section class="list-panel profile-time-off-requests"><h2>Annual requests</h2>${vacationRequestsForProfile(profile.id).slice(0,6).map(r=>`<button class="vacation-mini ${r.status}" data-open-drawer="request-detail" data-request-id="${r.id}"><strong>${r.status}</strong><span>${r.startDate} to ${r.endDate}</span></button>`).join("")||'<p class="hint">No annual requests recorded.</p>'}</section>`}
+  </div>`;
 }
 
 function renderProfilePage() {
@@ -1683,7 +1695,11 @@ function renderUpcomingShiftRow(profile, date) {
   `;
 }
 
-function renderProfileHero(profile) {
+function renderProfileHero(profile, personal = false) {
+  if (personal) return `<article class="profile-hero-card personal-profile-hero">
+    <div class="avatar xlarge">${avatar(profile)}</div><div class="personal-profile-identity"><h2>${profileName(profile)}</h2><p>${escapeHtml(profile.title)}</p><span class="profile-contact">${escapeHtml(profile.email)}</span></div>
+    <dl class="profile-identity-facts"><div><dt>Department</dt><dd>${escapeHtml(profileDepartmentNames(profile).join(", ")||"No department")}</dd></div><div><dt>Position</dt><dd>${escapeHtml(hierarchyLevelLabel(profile.seniorityLevel))}</dd></div><div><dt>Based in</dt><dd class="profile-country">${countryFlag(profile.basedIn)}${countryLabel(profile.basedIn)}</dd></div></dl>
+  </article>`;
   const departments = profileDepartmentNames(profile);
   const departmentSummary = departments.join(", ") || "No department";
   const role = profile.userId ? roleForProfile(profile) : "unclaimed";
@@ -1704,7 +1720,7 @@ function renderProfileHero(profile) {
   `;
 }
 
-function renderProfileQuickStats(profile) {
+function renderProfileQuickStats(profile, mode = "summary") {
   const monthStart = `${ui.calendarMonth}-01`;
   const monthEnd = `${addMonths(ui.calendarMonth, 1)}-01`;
   const monthDates = datesBetween(monthStart, addDays(monthEnd, -1));
@@ -1712,6 +1728,7 @@ function renderProfileQuickStats(profile) {
   const workDays = monthSchedules.filter((schedule) => schedule.kind === "working" && schedule.id !== "ground").length;
   const leaveDays = monthSchedules.filter((schedule) => schedule.kind === "leave").length;
   const manualDays = monthDates.filter((date) => isManualOverrideSchedule(scheduleFor(profile.id, date))).length;
+  if (mode === "month") return `<section class="list-panel profile-month-stats"><h3>${parseDate(monthStart).toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</h3><div class="profile-stat-grid">${[["Work days",workDays],["Leave days",leaveDays],["Manual changes",manualDays]].map(([title,count])=>`<article><span>${title}</span><strong>${count}</strong></article>`).join("")}</div></section>`;
   return `
     <div class="profile-stat-grid">
       <article><span>Annual</span><strong class="${profile.remainingVacationDays < 0 ? "annual-negative" : ""}">${profile.remainingVacationDays}</strong><em>${profile.yearlyVacationDays} allowance + ${profile.annualCarriedDays || 0} carried</em></article>
@@ -1726,8 +1743,12 @@ function countryChoices(name, selected, disabled = false, multiple = false) {
     ${countries.map(([id,label]) => `<label><input type="${multiple ? "checkbox" : "radio"}" name="${name}" value="${id}" ${selected.includes(id) ? "checked" : ""} ${multiple ? "" : "required"}>${countryFlag(id)}<span>${label}</span></label>`).join("")}</fieldset>`;
 }
 
-function renderAnnualHistory(profile) {
+function renderAnnualHistory(profile, cards = false) {
   const balances = (state.annualBalances || []).filter(b => b.profileId === profile.id).sort((a,b) => b.year-a.year);
+  if (cards) {
+    const years = balances.length ? balances : [{year:profile.annualBalanceYear||Number(todayIso.slice(0,4)),allowance:profile.yearlyVacationDays,carried:profile.annualCarriedDays||0,remaining:profile.remainingVacationDays}];
+    return `<section class="annual-history list-panel annual-balance-cards"><h3>Annual balances</h3>${years.map(b=>`<article class="annual-year-card"><h4>${b.year}</h4><dl>${[["Allowance",b.allowance],["Carried in",b.carried||0],["Total entitlement",b.allowance+(b.carried||0)],["Days left",b.remaining]].map(([title,value])=>`<div><dt>${title}</dt><dd class="${title==='Days left'&&value<0?'annual-negative':''}">${value}${title==='Days left'&&value<0?'<small>Negative balance</small>':''}</dd></div>`).join("")}</dl></article>`).join("")}</section>`;
+  }
   if (!balances.length) return "";
   return `<section class="annual-history list-panel"><h3>Annual balances</h3>
     <table aria-label="Annual balances by year"><thead><tr><th>Year</th><th>Allowance</th><th>Carried in</th><th>Total entitlement</th><th>Days left</th></tr></thead>
@@ -1741,7 +1762,6 @@ function requestsForSummary(){
 
 function renderProfileInfoCards(profile, density = "regular") {
   const departmentSummary = profileDepartmentNames(profile).join(", ") || "None";
-  const role = profile.userId ? roleForProfile(profile) : "Unclaimed";
   const rotation = latestRotationForProfile(profile.id);
   const nextWorkingDate = datesBetween(todayIso, addDays(todayIso, 30)).find((date) => {
     const schedule = scheduleFor(profile.id, date);
@@ -1756,11 +1776,6 @@ function renderProfileInfoCards(profile, density = "regular") {
         <div class="profile-card-head"><span>Departments</span><em>${departmentSummary}</em></div>
         <strong>${profile.title}</strong>
         <small>${profile.email}</small><span class="profile-country">${countryFlag(profile.basedIn)}${countryLabel(profile.basedIn)}</span>
-      </article>
-      <article class="profile-info-card">
-        <div class="profile-card-head"><span>Access</span><em>${profile.userId ? "linked" : "waiting"}</em></div>
-        <strong>${role}</strong>
-        <small>${profile.userId ? "Sign-in account is connected." : "Can claim with matching email."}</small>
       </article>
       <article class="profile-info-card">
         <div class="profile-card-head"><span>Rotation</span><em>${rotation?.effectiveStart || "none"}</em></div>
@@ -1935,7 +1950,7 @@ function renderScheduler() {
             <output aria-label="Schedule zoom level" title="${ui.rangeDays}-day range">${ui.rangeDays === 7 ? "200" : ui.rangeDays === 14 ? "100" : "50"}%</output>
             <button class="ghost icon-button" id="zoom-in-range" aria-label="Zoom in" title="Zoom in" ${ui.rangeDays === 7 ? "disabled" : ""}>${icons.plus}</button>
           </div>
-          <button type="button" class="ghost" id="toggle-day-off-type" aria-pressed="${!ui.hideDayOffTypes}">${ui.hideDayOffTypes ? icons.eyeOff : icons.eye}<span>Day Off Type</span></button>
+          ${renderDayOffTypeToggle()}
           <button type="button" class="ghost" id="toggle-override-effects" aria-pressed="${!ui.hideOverrideEffects}" title="Show or hide the red override outline and dot">${ui.hideOverrideEffects ? icons.eyeOff : icons.eye}<span>Override Effects</span></button>
           ${!ui.holidaySelection && canManageDepartment(ui.selectedDepartmentId) ? ui.schedulerEditMode ? `
             <button class="primary" id="save-scheduler-edit" ${ui.schedulerLeadDrafts.length ? "" : "disabled"}>${icons.lead} Save</button>
@@ -1956,6 +1971,7 @@ function renderScheduler() {
           <strong>${profiles.length} profiles</strong>
         </div>
         ${dates.map((date) => renderDateHead(date, profiles)).join("")}
+        ${renderScheduleHolidayRow(dates, profiles)}
         ${renderScheduleEventRow(dates)}
         ${renderDepartmentScheduleRows(department, profiles, (profile) => renderProfileRow(profile, dates))}
       </div>
@@ -2009,18 +2025,18 @@ function renderDateHead(date, profiles) {
   const leadLabel = leads.length > 1
     ? `${leads.length} leads`
     : leads[0]?.profile ? `Lead: ${leads[0].profile.name.split(" ")[0]}` : leadInfo.label || "No lead";
-  const holiday = holidayForDepartment(ui.selectedDepartmentId, date) || (timeOffUI?.enabled()?state.timeOff.announcements.find(h=>!h.removedAt&&h.dates.includes(date)&&state.timeOff.grants.some(g=>g.holidayId===h.id&&profiles.some(p=>p.id===g.profileId))):null);
+  const holidays = scheduleHolidaysForDate(date, profiles);
   const selected = ui.holidaySelection && profiles.length > 0
     && profiles.filter(profile=>countryEligible(profile,ui.holidaySelection.eligibleCountries)).every((profile) => ui.holidaySelection.cells.has(`${date}/${profile.id}`));
   const action = ui.holidaySelection
     ? `data-holiday-date aria-pressed="${selected}" ${profiles.length ? "" : "disabled"}`
     : `data-open-drawer="${drawerType}" data-department-id="${leadDepartmentId}"`;
   return `
-    <button class="date-head ${isToday ? "today" : ""} ${leadInfo.missing ? "lead-missing" : ""} ${isWeekStart(date) ? "week-start" : ""}" ${action} data-date="${date}" aria-label="${formatDay(date)} ${formatDate(date)}${isToday ? ". Today" : ""}. ${ui.holidaySelection ? "Toggle this date for all people shown" : leadLabel}${canEditLead ? ". Edit daily lead" : ""}${holiday ? `. Public holiday, ${escapeHtml(holiday.name)}` : ""}">
+    <button class="date-head ${isToday ? "today" : ""} ${leadInfo.missing ? "lead-missing" : ""} ${isWeekStart(date) ? "week-start" : ""}" ${action} data-date="${date}" aria-label="${formatDay(date)} ${formatDate(date)}${isToday ? ". Today" : ""}. ${ui.holidaySelection ? "Toggle this date for all people shown" : leadLabel}${canEditLead ? ". Edit daily lead" : ""}${holidays.length ? `. Public holidays, ${escapeHtml(holidays.map(h=>h.name).join(", "))}` : ""}">
       <span>${formatDay(date)}${isToday ? `<small>Today</small>` : ""}</span>
       <strong>${formatDate(date)}</strong>
+      ${renderStaffingDateMarkers(state,staffingRows([date],[],profiles.map(p=>p.id)))}
       ${canEditLead && !ui.holidaySelection ? `<em class="day-lead-edit-label">${icons.lead} ${leadInfo.missing ? "Pick lead" : "Edit lead"}</em>` : ""}
-      ${holiday && !canEditLead ? `<em class="holiday-date-label" title="${escapeHtml(holiday.name)}">${escapeHtml(holiday.name)}</em>` : ""}
     </button>
   `;
 }
@@ -2035,6 +2051,28 @@ function holidaysForDepartment(departmentId, date) {
   return (state.publicHolidays || []).filter((holiday) => holiday.date === date && (
     holiday.organizationWide || holiday.departmentIds.some((id) => scope.includes(id))
     || profiles.some((profile) => holidayAppliesToProfile(state, holiday, profile.id))));
+}
+
+function scheduleHolidaysForDate(date, profiles) {
+  const declarations = timeOffUI?.enabled() ? state.timeOff.announcements : [];
+  const declarationIds = new Set(declarations.map(h => h.id));
+  // Grant bookings remain on person tiles; they never extend the official timeline.
+  const holidays = holidaysForDepartment(ui.selectedDepartmentId, date).filter(h => !declarationIds.has(h.batchId));
+  const announced = timeOffUI?.enabled() ? declarations.filter(h => !h.removedAt && h.dates.includes(date)
+    && state.timeOff.grants.some(g => g.holidayId === h.id && profiles.some(p => p.id === g.profileId))) : [];
+  return [...new Map([...holidays, ...announced.map(h => ({...h, announcement: true}))].map(h => [h.name, h])).values()];
+}
+
+function renderScheduleHolidayRow(dates, profiles) {
+  const days = dates.map(date => scheduleHolidaysForDate(date, profiles));
+  if (!days.some(items => items.length)) return "";
+  return `<div class="schedule-holidays-heading">Holidays</div>${dates.map((date, index) => {
+    const items = days[index], classes = `schedule-holidays-cell ${isWeekStart(date) ? "week-start" : ""}`;
+    if (!items.length) return `<div class="${classes}" aria-hidden="true"></div>`;
+    const names = escapeHtml(items.map(h => h.name).join(", "));
+    return `<button class="${classes} has-holidays" data-open-drawer="coverage" data-date="${date}" title="${names}"
+      aria-label="${formatDay(date)} ${formatDate(date)} holidays: ${names}">${escapeHtml(items[0].name)}${items.length > 1 ? ` <small>+${items.length - 1}</small>` : ""}</button>`;
+  }).join("")}`;
 }
 
 function renderScheduleEventRow(dates) {
@@ -2908,11 +2946,15 @@ function renderDepartmentDetailRow(department, dates, depth = 0) {
   `;
 }
 
+function renderDayOffTypeToggle() {
+  return `<button type="button" class="ghost day-off-type-toggle" id="toggle-day-off-type" aria-pressed="${!ui.hideDayOffTypes}">${ui.hideDayOffTypes ? icons.eyeOff : icons.eye}<span>Day Off Type</span></button>`;
+}
+
 function renderRotations() {
   restoreRotationDrafts();
   const department = byId(state.departments, ui.selectedDepartmentId);
   return `
-    ${renderTopbar("Rotations", "Weekly rotation templates by department. Each column maps to a real weekday.", `<div class="top-actions"><select id="department-select">${departmentOptions(ui.selectedDepartmentId)}</select></div>`)}
+    ${renderTopbar("Rotations", "Weekly rotation templates by department. Each column maps to a real weekday.", `<div class="top-actions">${renderDayOffTypeToggle()}<select id="department-select">${departmentOptions(ui.selectedDepartmentId)}</select></div>`)}
     <div class="rotation-workspace">${renderRotationWorkspace(department)}</div>
   `;
 }
@@ -3071,7 +3113,7 @@ function renderRotationWorkspace(department = byId(state.departments, ui.selecte
         <button class="ghost" id="paste-department-rotation" ${ui.rotationClipboard && profiles.length ? "" : "disabled"}>${icons.paste} Paste to department</button>
       </section>
     ` : ""}
-    <section class="rotation-board">
+    <section class="rotation-board ${ui.hideDayOffTypes ? "hide-day-off-types" : ""}">
       <div class="rotation-grid">
         <div class="rotation-head">
           <span>People</span>
@@ -3881,11 +3923,12 @@ function negativeAnnualBalances(profiles) {
 }
 
 function staffingDepartments(){return visibleDepartments().filter(d=>!d.isContainer&&!state.departments.some(c=>c.parentDepartmentId===d.id));}
-function staffingWarnings(dates,absences=[],profileIds=absences.map(a=>a.profileId)){
+function staffingRows(dates,absences=[],profileIds=absences.map(a=>a.profileId)){
   const teams=new Set(state.profiles.filter(p=>profileIds.includes(p.id)).flatMap(p=>profileTeamIds(state,p)));
   const departmentIds=staffingDepartments().filter(d=>teams.has(d.id)).map(d=>d.id);
-  return renderStaffingWarnings(state,staffingCoverage(state,{dates,absences,departmentIds}));
+  return staffingCoverage(state,{dates,absences,departmentIds});
 }
+function staffingWarnings(dates,absences=[],profileIds=absences.map(a=>a.profileId)){return renderStaffingWarnings(state,staffingRows(dates,absences,profileIds));}
 function renderTeamStaffing(){
   if(!state.staffing?.enabled)return '';
   const scope=ui.peopleDepartmentId==='all'?staffingDepartments():staffingDepartments().filter(d=>departmentScopeIds(ui.peopleDepartmentId).includes(d.id));
@@ -3959,7 +4002,7 @@ function renderWorkedDayAction(profile, date) {
     const request=state.timeOff.requests.find(r=>r.profileId===profile.id&&r.days.some(d=>d.date===date&&['pending','approved','worked'].includes(d.status)));
     const grant=state.timeOff.grants.find(g=>g.profileId===profile.id&&g.assignedDate===date);
     const review=request?`<button type="button" class="ghost wide" data-wf-review="${request.id}">Review time-off request</button>`:'';
-    const work=canOverrideDayOff(profile,date)?`<button type="button" class="ghost wide" data-open-drawer="low-day-work" data-profile-id="${profile.id}" data-date="${date}">Override day off</button>`:'';
+    const work='';
     if(grant)return review+(canManageProfileDepartment(profile)&&!isRolePreviewActive()?`<button type="button" class="ghost wide" data-wf-return-grant="${grant.id}">Return holiday day to balance</button>`:'')+work;
     if(request&&['vacation','low_day'].includes(scheduleFor(profile.id,date).id))return review+work;
   }
@@ -3980,7 +4023,7 @@ function renderWorkedDayAction(profile, date) {
     if (!message) return "";
     return `<div class="shift-low-day-context"><strong>Low Days</strong><p class="hint">${escapeHtml(message)}</p></div>`;
   }
-  return `<button type="button" class="primary wide" data-open-drawer="low-day-work" data-profile-id="${profile.id}" data-date="${date}">Override day off</button>`;
+  return `<p class="hint">Saving a working shift here automatically creates its Low Day.</p>`;
 }
 
 function lowDayWorkDrawer() {
@@ -4290,14 +4333,15 @@ function coverageDrawer() {
   const groups = coverageGroupsForDate(profiles, ui.drawer.date);
   const target = coverageTargetForDepartment(department);
   const events = scopedEvents(departmentScopeIds(department.id), ui.drawer.date, ui.drawer.date);
-  const holidays = holidaysForDepartment(department.id, ui.drawer.date);
+  const holidays = scheduleHolidaysForDate(ui.drawer.date, profiles);
   return `
     <div class="drawer-stack">
       <p class="hint">${formatDay(ui.drawer.date)}, ${formatDate(ui.drawer.date)} coverage for ${department.name}.</p>
+      ${renderStaffingWarnings(state,staffingRows([ui.drawer.date],[],profiles.map(p=>p.id)))}
       ${events.length ? `<section aria-label="Events on this date">${renderEventRows(events, true)}</section>` : ""}
       ${holidays.length ? `<section aria-label="Public holidays on this date">${holidays.map((holiday) => `<div class="calendar-workflow-row">
         <div><strong>${escapeHtml(holiday.name)}</strong></div>
-        ${canManageSystemSettings() ? `<button type="button" class="danger"
+        ${!holiday.announcement && canManageSystemSettings() ? `<button type="button" class="danger"
           ${holiday.batchId ? `data-open-drawer="holiday-selection-remove" data-batch-id="${holiday.batchId}"`
             : `data-open-drawer="holiday-remove" data-holiday-id="${holiday.id}"`}>Remove holiday</button>` : ""}
       </div>`).join("")}</section>` : ""}
@@ -4335,7 +4379,7 @@ function shiftDrawer() {
   const schedule = scheduleFor(profile.id, ui.drawer.date);
   const lead = leadForProfileDate(profile, ui.selectedDepartmentId, ui.drawer.date);
   const canEdit = canManageProfileDepartment(profile) && editableDate(ui.drawer.date)
-    && !protectedDailyShift(profile.id, ui.drawer.date);
+    && (!protectedDailyShift(profile.id, ui.drawer.date) || canOverrideDayOff(profile,ui.drawer.date) || !!workedDayCredit(state,profile.id,ui.drawer.date));
   const workCredit = workedDayCredit(state, profile.id, ui.drawer.date);
   const canClearWorked = (timeOffUI?.enabled()&&state.timeOff.grants.some(g=>g.profileId===profile.id&&g.workedDate===ui.drawer.date)&&canManageLowDay(profile)) || state.holidayEntitlementsEnabled && workCredit && !workCredit.replacementDate
     && canManageLowDay(profile) && editableDate(ui.drawer.date);
@@ -4903,7 +4947,7 @@ function leadDrawer() {
   const teams=[...new Set(rows.map(r=>r.departmentId))],people=leadCandidates(departmentId),canEdit=!isRolePreviewActive()&&(ui.schedulerEditMode||replacement)&&canManageDepartment(departmentId);
   const picked=date=>Object.hasOwn(choices,departmentId+'/'+date)?choices[departmentId+'/'+date]:replacement?undefined:(schedulerLeadDraftForDate(departmentId,date)||dailyLeadOverrideForDate(departmentId,date))?.profileId||'';
   return `<div id="lead-grid-editor" class="drawer-stack"><div class="lead-grid-toolbar"><div class="filter-group">${teams.map(id=>`<button type="button" class="segment ${id===departmentId?'active':''}" data-lead-team="${id}">${escapeHtml(byId(state.departments,id)?.name)}</button>`).join('')}</div><span class="hint">${Object.keys(choices).length} / ${rows.length} selected</span></div>
-    <form id="lead-form" class="drawer-stack"><div class="time-off-grid-scroll"><table class="time-off-grid lead-choice-grid"><thead><tr><th>People</th>${dates.map(date=>`<th data-lead-date="${date}">${weekdayDate(date)}${!replacement?`<button type="button" class="ghost ${picked(date)===''?'active':''}" data-lead-weekly="${date}" title="Use weekly rotation (${escapeHtml(departmentLeadForDateLogic(state,departmentId,date,{useDailyOverride:false}).profile?.name||'Unassigned')})" ${canEdit&&editableDate(date)?'':'disabled'}>Weekly rotation</button>`:''}</th>`).join('')}</tr></thead><tbody>${people.map(p=>`<tr><th>${profileName(p)}</th>${dates.map(date=>{const shift=scheduleFor(p.id,date),selected=picked(date)===p.id,allowed=canEdit&&editableDate(date)&&isScheduleLeadAvailable(shift);return `<td><button type="button" class="time-off-cell ${shift.id} ${selected?'selected':''}" data-lead-pick="${p.id}" data-date="${date}" aria-pressed="${selected}" ${allowed?'':'disabled'}><span class="shift-icon">${selected?icons.lead:statusIcons[shift.id]||icons.scheduler}</span><strong>${selected?'Lead':escapeHtml(displayStatusLabel(shift))}</strong></button></td>`;}).join('')}</tr>`).join('')}</tbody></table></div><div class="time-off-controls"><button class="primary" ${canEdit&&Object.keys(choices).length&&!isMutationPending()?'':'disabled'}>${replacement?'Save leads':'Stage leads'}</button>${replacement?'<button class="ghost" id="skip-lead-replacement" type="button">Skip for now</button>':''}</div></form></div>`;
+    <form id="lead-form" class="drawer-stack"><div class="time-off-grid-scroll"><table class="time-off-grid lead-choice-grid"><thead><tr><th>People</th>${dates.map(date=>`<th data-lead-date="${date}">${weekdayDate(date)}${!replacement?`<button type="button" class="ghost ${picked(date)===''?'active':''}" data-lead-weekly="${date}" title="Use weekly rotation (${escapeHtml(departmentLeadForDateLogic(state,departmentId,date,{useDailyOverride:false}).profile?.name||'Unassigned')})" ${canEdit&&editableDate(date)?'':'disabled'}>Weekly rotation</button>`:''}</th>`).join('')}</tr></thead><tbody>${people.map(p=>`<tr><th>${profileName(p)}</th>${dates.map(date=>{const shift=scheduleFor(p.id,date),presentation=shiftPresentation(p,date,departmentId),selected=picked(date)===p.id,allowed=canEdit&&editableDate(date)&&isScheduleLeadAvailable(shift);return `<td><button type="button" class="time-off-cell ${selected?'lead':presentation.visualId} ${selected?'selected':''}" data-lead-pick="${p.id}" data-date="${date}" aria-pressed="${selected}" ${allowed?'':'disabled'}><span class="shift-icon">${selected?icons.lead:presentation.icon}</span><strong>${selected?'Lead':escapeHtml(presentation.label)}</strong></button></td>`;}).join('')}</tr>`).join('')}</tbody></table></div><div class="time-off-controls"><button class="primary" ${canEdit&&Object.keys(choices).length&&!isMutationPending()?'':'disabled'}>${replacement?'Save leads':'Stage leads'}</button>${replacement?'<button class="ghost" id="skip-lead-replacement" type="button">Skip for now</button>':''}</div></form></div>`;
 }
 function bindLeadGrid(){
   const editor=document.querySelector('#lead-grid-editor');if(!editor)return;
@@ -5366,6 +5410,9 @@ function bindEvents() {
   document.querySelector(".team-department-picker")?.addEventListener("toggle",event=>{ui.teamDepartmentsOpen=event.currentTarget.open;});
   bindProfileModal();
   bindAnalyticsEvents();
+  const profileTabs = [...document.querySelectorAll('[data-my-profile-tab]')];
+  const activateProfileTab = tab => {ui.myProfileTab=tab.dataset.myProfileTab;render();document.getElementById(`my-profile-${ui.myProfileTab}-tab`)?.focus({preventScroll:true});};
+  profileTabs.forEach((tab,index)=>{tab.addEventListener('click',()=>activateProfileTab(tab));tab.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();activateProfileTab(event.key==='Home'?profileTabs[0]:event.key==='End'?profileTabs.at(-1):profileTabs[(index+1)%profileTabs.length]);}});});
   document.querySelectorAll("[data-exit-role-preview]").forEach((button) => {
     button.addEventListener("click", exitRolePreview);
   });
@@ -5435,7 +5482,7 @@ function bindEvents() {
     ui.hideDayOffTypes = !ui.hideDayOffTypes;
     event.currentTarget.setAttribute("aria-pressed", String(!ui.hideDayOffTypes));
     event.currentTarget.querySelector("svg").outerHTML=ui.hideDayOffTypes ? icons.eyeOff : icons.eye;
-    document.querySelector(".scheduler-shell").classList.toggle("hide-day-off-types", ui.hideDayOffTypes);
+    document.querySelector(".scheduler-shell, .rotation-board")?.classList.toggle("hide-day-off-types", ui.hideDayOffTypes);
   });
   document.querySelector("#toggle-override-effects")?.addEventListener("click",(event)=>{
     ui.hideOverrideEffects=!ui.hideOverrideEffects;
@@ -5704,6 +5751,7 @@ function bindEvents() {
     ui.holidaySelection = null;
     noticeQueue.length = 0;
     state.currentUserId = event.target.value;
+    ui.myProfileTab = "schedule";
     const firstDepartment = visibleDepartments()[0];
     ui.selectedDepartmentId = firstDepartment?.id || "";
     ui.peopleDepartmentId = "all";
@@ -6527,6 +6575,11 @@ async function saveEvent(event, remove) {
   });
 }
 
+async function persistDailyChanges(changes){
+ if(dataStore.mode==='demo'){saveDemoDailyChanges(state,changes,{role:effectiveRole(),profileId:currentProfile()?.id,managedIds:state.profiles.filter(canManageProfileDepartment).map(p=>p.id),today:todayIso});await saveState();}
+ else {await dataStore.saveDailyChanges(changes);await reloadState({preserveDepartment:true,background:true});}
+}
+
 async function saveShiftOverride(event) {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
@@ -6537,7 +6590,7 @@ async function saveShiftOverride(event) {
   const rangeStart = startDate <= endDate ? startDate : endDate;
   const rangeEnd = startDate <= endDate ? endDate : startDate;
   const targetDates = datesBetween(rangeStart, rangeEnd).filter(editableDate);
-  if (targetDates.some((date) => protectedDailyShift(profile.id, date))) {
+  if (!state.lowDaysEnabled && targetDates.some((date) => protectedDailyShift(profile.id, date))) {
     notify("The range includes Annual, a public holiday, or a Low Days shift. Review that date individually.", "error");
     return;
   }
@@ -6570,6 +6623,10 @@ async function saveShiftOverride(event) {
     success: "Daily change saved.",
     failure: "The daily change could not be saved."
   }, async () => {
+    if(state.lowDaysEnabled){
+      const changes=payloads.map(({payload})=>({...payload,expectedStatusId:scheduleFor(profile.id,payload.date).id}));
+      await persistDailyChanges(changes);openLeadReplacement(leadAssignmentsToReplace);render();return;
+    }
     for (const item of payloads) {
       await dataStore.upsertScheduleOverride(item.payload);
       if (item.existing) Object.assign(item.existing, item.payload);
@@ -6621,6 +6678,7 @@ async function clearWorkedDay(event) {
   await runMutation("low-day-clear", {
     pending: "Clearing worked shift…", success: "Worked shift and unused credit cleared.", failure: "The worked shift could not be cleared."
   }, async () => {
+    if(state.timeOff?.automaticDailyWork){await persistDailyChanges([{profileId,date,clear:true,expectedStatusId:scheduleFor(profileId,date).id}]);openLeadReplacement(leadAssignments);return;}
     const result = dataStore.mode === "demo" ? clearDemoWorkedDay(state, credit) : await dataStore.clearWorkedDay(credit);
     if(result.workflowChanged){await reloadState({preserveDepartment:true,background:true});ui.drawer=null;openLeadReplacement(leadAssignments);return;}
     state.lowDayCredits = state.lowDayCredits.filter((item) => item.id !== credit.id);
@@ -7306,6 +7364,10 @@ async function saveDayBulkOverrides(event) {
     success: "Daily changes saved.",
     failure: "The daily changes could not be saved."
   }, async () => {
+    if(state.lowDaysEnabled){
+      const changes=[...cleared.map(o=>({profileId:o.profileId,date,clear:true,expectedStatusId:scheduleFor(o.profileId,date).id})),...changed.map(({payload})=>({...payload,expectedStatusId:scheduleFor(payload.profileId,date).id}))];
+      if(changes.length)await persistDailyChanges(changes);ui.drawer=null;render();return;
+    }
     for (const existing of cleared) {
       state.scheduleOverrides = state.scheduleOverrides.filter((entry) => entry.id !== existing.id);
       audit("schedule.override_cleared", "schedule_override", existing.id, `${existing.date} returned to rotation`);
@@ -7500,7 +7562,7 @@ async function timeOffCommandRestore(grantId){
 }
 timeOffUI=createTimeOffUI({
  departments:staffingDepartments,allocationDepartment:()=>ui.peopleDepartmentId!=="all"?ui.peopleDepartmentId:ui.selectedDepartmentId,staffing:staffingWarnings,
- schedule:scheduleFor,
+ schedule:scheduleFor,presentation:shiftPresentation,staffingRows,staffingMarkers:rows=>renderStaffingDateMarkers(state,rows),
  impact:(p,dates)=>{const people=visibleProfiles().filter(person=>profileDepartmentIds(person).some(id=>profileDepartmentIds(p).includes(id)));const department=byId(state.departments,p.departmentId);return dates.map(date=>{const before=coverageForDate(people,date).available,shift=scheduleFor(p.id,date);return {date,before,after:Math.max(0,before-(shift.kind==='working'&&shift.id!=='ground'?1:0)),target:coverageTargetForDepartment(department),events:scopedEvents(profileDepartmentIds(p),date,date).map(e=>e.title)};});},
  icons,state:()=>state,ui:()=>ui,profile:currentProfile,userId:()=>currentUser()?.id,today:todayIso,
  supervisor:()=>isAdmin()||isLead(),admin:isAdmin,readonly:isRolePreviewActive,

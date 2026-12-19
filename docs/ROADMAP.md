@@ -4,7 +4,23 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
-Staffing on/off controls, full-width Settings columns, holiday date-column toggling, a multi-date lead assignment grid and compact Team Alerts are implemented for review in original/demo. Migration 055 and all five audit 045 checks gate the original release. PR #69 merged after migration 054/audit 044 confirmation. See `docs/COMPACT_OPERATIONS.md`.
+On December 19, the user confirmed migration 056 and all five audit 046 checks passed, and authorized merging PR #71. The full CI suite passed for implementation head `d6b5737`; the release gate is satisfied. Verify the original deployment after merge; the manager demo already has the matching mechanics, official-date holiday row and approved scoped access correction, with testing histories preserved.
+
+PR #71 follow-up limits Scheduler's holiday timeline to official dates and fixes stale Requests person filters with a View all requests empty-state action. The user approved a specific Employee-to-Lead correction for the existing Motion Graphics manager; live Admin UI saved that role without changing membership or balances. The demo receives the same targeted correction once per saved copy after keyword verification, preserving the December 18 baseline date and new testing work. No additional migration; the existing migration 056/audit 046 release gate remains.
+
+Demo entry now uses only the existing keyword; the internal Demo Access persona switcher stays available. This code-only update retains the December 18 baseline, reset generation and saved testing copies. Original-site authentication and pending migrations are unchanged.
+
+The December 18 demo-only follow-up adds End tutorial to active/completed lessons and refreshes the baseline from current live operational data (11 profiles, 13 rotation ranges, 60 overrides, eight Annual requests and one Special Leave request). A user-requested reset generation discards earlier browser testing copies on next open/reload, then retains new independent work. No migration is needed for this refresh; production migration 056 remains pending. Verify Tutorial → End tutorial halfway and at completion, old-copy removal and post-reset persistence.
+
+PR #71 now also includes Holiday-only date flexibility, entitlement caps, resolved Lead/readable review shifts, dated staffing markers with two strictly-below thresholds, and atomic specific-date Weekend-to-work Low Day credits. Original release requires migration 056 and all five audit 046 checks before merge. Demo and tutorial use the same mechanics with the existing private baseline and saved histories. See `docs/HOLIDAY_ONLY_AND_DAILY_WORK.md`. The prior CI profile-tab test regression is corrected in this follow-up.
+
+My Profile's Schedule and Leave & balances tabs are implemented for review in PR #71. Identity, department/position, calendar and Upcoming lead the default tab; Days owed and compact balance/statistic/history cards live in a separate bounded dashboard. Access cards are removed. Original/demo and guided practice share the change; no migration. The December 15 PR head passed full CI before this follow-up.
+
+The PR #71 UI review also includes distributed Requests filters, a shared Rotations day-off display toggle, a dedicated Scheduler holiday row, compact profile credits/request padding and readable Demo Access identity. Original and demo share this follow-up; no migration. The prior PR #71 head passed full CI before this follow-up.
+
+Weekly holiday allocation and the Days owed workspace are implemented for review in original/demo. Department context, seven-day arrow navigation, retained selections, aligned planning statuses and on-demand booking details replace date-range allocation and the card wall. No migration is required. See `docs/WEEKLY_HOLIDAYS_AND_ALERTS.md`. PR #70 merged after migration 055 and all five audit 045 checks were confirmed.
+
+Staffing on/off controls, full-width Settings columns, holiday date-column toggling and the multi-date lead assignment grid shipped in PR #70 after migration 055/audit 045 confirmation. PR #69 merged after migration 054/audit 044 confirmation. See `docs/COMPACT_OPERATIONS.md`.
 
 PR #68 merged on 2026-12-14 after successful checks. Settings panels now have inner padding and bounded form widths in original and demo; no migration was needed.
 

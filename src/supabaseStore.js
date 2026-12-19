@@ -330,6 +330,7 @@ function createRemoteStore(client) {
     async upsertScheduleOverride(override) {
       await client.upsert("schedule_overrides", toDbOverride(override), "profile_id,shift_date");
     },
+    async saveDailyChanges(changes) { return client.rpc("save_daily_schedule_changes",{p_changes:changes}); },
     async confirmLowDay({ profileId, date, statusId, note }) {
       const result = await client.rpc("confirm_low_day_work", {
         p_profile: profileId, p_date: date, p_status: statusId, p_note: note

@@ -187,9 +187,8 @@ test("shift details fit the drawer and show only the selected person's Annual ac
   await expect(drawer).toHaveCSS("overflow-x", "hidden");
   await expect.poll(() => drawer.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  await button(page, "Override day off").click();
   await page.getByRole("radio", { name: "On Ground", exact: true }).press("Space");
-  await button(page, "Save Worked Day").click();
+  await button(page, "Save Daily Change").click();
   await expect(cell).toHaveClass(/ground/);
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), stateKey);
   expect(saved.lowDayCredits.filter((credit) => credit.workedDate === annualDate)).toHaveLength(1);
@@ -224,9 +223,8 @@ test("My Profile puts the bright working calendar on the right and Scheduler ope
   await button(page, "Scheduler").click();
   await page.getByLabel("Schedule start date", { exact: true }).fill(workedDate);
   await page.locator(`.schedule-grid .shift-cell[data-profile-id="emp-001"][data-date="${workedDate}"]`).click();
-  await button(page, "Override day off").click();
-  await expect(page.locator(".drawer")).toContainText("2026-12-10");
-  await expect(button(page, "Save Worked Day")).toBeVisible();
+  await expect(button(page, "Save Daily Change")).toBeVisible();
+  await expect(button(page, "Override day off")).toHaveCount(0);
 });
 
 test("team events appear on Scheduler and Annual approval, with no rotation or shift changes", async ({ page }) => {

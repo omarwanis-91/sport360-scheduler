@@ -292,4 +292,40 @@ await login(artist);await assert.rejects(()=>saveLeads(leadInput),/locked/);awai
 await login(admin);await saveLeads([{departmentId:edit,date:'2027-11-01',profileId:''}]);assert.ok(!(await allLeads()).some(r=>r.row.department_id===edit&&r.row.lead_date==='2027-11-01'));
 await db.exec('reset role');const leadGridAudit=await rows(file('../supabase/audit/045_staffing_toggles_and_lead_grid_audit.sql'));assert.equal(leadGridAudit.length,5);assert.deepEqual(leadGridAudit.filter(r=>!r.passed),[]);
 console.log('Staffing zero/off/equal thresholds, atomic lead batches, availability, role/team/date guards and unchanged balances passed.');
+
+await db.exec(file('../supabase/migrations/056_holiday_only_and_automatic_daily_work.sql'));
+const dailySave=changes=>rows('select public.save_daily_schedule_changes($1::jsonb) result',[JSON.stringify(changes)]);
+await db.exec('reset role');await db.exec(`update public.rotation_versions set pattern=array_fill('morning'::text,array[7]) where profile_id='${pe}';delete from public.rotation_ranges where profile_id='${pe}';`);
+await login(admin);
+const inspectDaily=async(q,p=[])=>{await db.exec('reset role');const result=await rows(q,p);await login(admin);return result;};
+for(const [day,status] of [['2028-01-01','morning'],['2028-01-02','midday'],['2028-01-03','night'],['2028-01-04','ground']]){
+ await db.exec('reset role');await db.exec(`insert into public.schedule_overrides(profile_id,shift_date,status_id) values('${pe}','${day}','weekend');`);await login(admin);
+ await dailySave([{profileId:pe,date:day,statusId:status,expectedStatusId:'weekend'}]);
+ assert.equal((await inspectDaily('select count(*)::int n from public.low_day_credits where profile_id=$1 and worked_date=$2',[pe,day]))[0].n,1);
+}
+const autoBefore=(await inspectDaily('select id,due_date::text from public.low_day_credits where profile_id=$1 and worked_date=$2',[pe,'2028-01-01']))[0];
+await dailySave([{profileId:pe,date:'2028-01-01',statusId:'night',expectedStatusId:'morning'}]);
+assert.deepEqual((await inspectDaily('select id,due_date::text from public.low_day_credits where profile_id=$1 and worked_date=$2',[pe,'2028-01-01']))[0],autoBefore);
+await assert.rejects(()=>dailySave([{profileId:pe,date:'2028-01-01',statusId:'morning',expectedStatusId:'weekend'}]),/changed/);
+await dailySave([{profileId:pe,date:'2028-01-01',clear:true,expectedStatusId:'night'}]);
+assert.equal((await inspectDaily('select status_id from public.schedule_overrides where profile_id=$1 and shift_date=$2',[pe,'2028-01-01']))[0].status_id,'weekend');
+assert.equal((await inspectDaily('select count(*)::int n from public.low_day_credits where profile_id=$1 and worked_date=$2',[pe,'2028-01-01']))[0].n,0);
+const pendingAutomatic=(await request(pe,['2028-01-05'],'low_day')).requestId;
+await assert.rejects(()=>dailySave([{profileId:pe,date:'2028-01-02',statusId:'weekend',expectedStatusId:'midday'}]),/pending replacement/);
+await command('cancel',{requestId:pendingAutomatic});
+const autoCount=async()=>Number((await inspectDaily('select count(*) n from public.low_day_credits'))[0].n);
+const beforeBatch=await autoCount();await assert.rejects(()=>dailySave([{profileId:pe,date:'2028-01-01',statusId:'morning',expectedStatusId:'weekend'},{profileId:outsider,date:'2028-01-06',statusId:'bad',expectedStatusId:'empty'}]));assert.equal(await autoCount(),beforeBatch);
+await login(manager);await assert.rejects(()=>dailySave([{profileId:outsider,date:'2028-01-05',statusId:'morning',expectedStatusId:'empty'}]),/locked/);await assert.rejects(()=>dailySave([{profileId:pe,date:'2026-11-20',statusId:'morning',expectedStatusId:'weekend'}]),/locked/);
+await login(artist);await assert.rejects(()=>dailySave([{profileId:pe,date:'2028-01-01',statusId:'morning',expectedStatusId:'weekend'}]),/access/);
+await login(admin);
+const holidayOnly=await command('announce',{name:'Flexible Holiday',dates:['2028-12-18','2028-12-19','2028-12-20'],countries:['EGY','UAE','KSA']});
+const holidayOnlyId=holidayOnly.holidayId;
+assert.ok(holidayOnlyId);
+const holidayBalanceBefore=(await inspectDaily('select remaining_days from public.annual_balance_years where profile_id=$1 and balance_year=2026',[pe]));
+const flexible=await command('submit',{profileId:pe,intent:'holiday',holidayId:holidayOnlyId,dates:['2028-12-16','2028-12-18','2028-12-21'],chargeYear:2026});
+assert.equal((await inspectDaily("select count(*)::int n from public.time_off_days where request_id=$1 and source='holiday'",[flexible.requestId]))[0].n,3);
+await assert.rejects(()=>command('submit',{profileId:pe,intent:'holiday',holidayId:holidayOnlyId,dates:['2028-12-22'],chargeYear:2026}),/No Holiday Days/);
+assert.deepEqual(await inspectDaily('select remaining_days from public.annual_balance_years where profile_id=$1 and balance_year=2026',[pe]),holidayBalanceBefore);
+await db.exec('reset role');const dailyAudit=await rows(file('../supabase/audit/046_holiday_only_and_automatic_daily_work_audit.sql'));assert.equal(dailyAudit.length,5);assert.deepEqual(dailyAudit.filter(r=>!r.passed),[]);
+console.log('Holiday-only pre/during/post allocation, quota protection, atomic weekend credits, edits/restoration and scoped daily saves passed.');
 await db.close();

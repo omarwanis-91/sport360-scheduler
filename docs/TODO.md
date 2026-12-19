@@ -1,10 +1,28 @@
 # Project TODO
 
+- [x] December 19: user confirmed migration 056/all five audit 046 checks and authorized PR #71 merge. Full CI passed for implementation head `d6b5737`.
+- [ ] Verify the original deployment after PR #71 merges: weekly holiday allocation, My Profile tabs, Holiday-only limits, automatic daily Weekend-to-work credits, official holiday dates, and scoped Requests. The demo already runs the matching implementation and retains testing work.
+
+- [ ] Verify PR #71 official holiday dates and department Requests visibility: before/after person bookings must not extend the Holidays row; switch Admin/Lead/Employee with a prior person filter, use View all requests when Pending is empty, and check Annual/Special review scope. Demo access correction must retain testing edits after one keyword re-entry. Live Motion Graphics Lead correction was explicitly approved and saved; migration 056 remains unapplied.
+
+- [ ] Verify demo-only keyword entry, rejected account API requests, internal persona switching and saved-copy retention. Original sign-in stays unchanged.
+
+- [ ] Verify the December 18 demo refresh: End tutorial during/after lessons restores saved state, older testing copies reset on next open/reload, fresh live baseline matches the private export, and new work persists independently. No production migration is applied for this task.
+
+- [x] Apply migration 056 and pass all five audit 046 checks before releasing PR #71. User confirmation received December 19. Use `docs/HOLIDAY_ONLY_AND_DAILY_WORK.md` for post-release workflow checks; demo histories stay preserved.
+
+- [ ] Review/release weekly Holiday planning and the Days owed workspace in original/demo. Verify department context, one-week arrows, cross-week selections, planning statuses, filters, booking details/return protection and artist self-service using `docs/WEEKLY_HOLIDAYS_AND_ALERTS.md`. No SQL migration.
+- [x] Migration 055 and all five audit 045 checks confirmed; PR #70 merged and original/demo verified.
+
 This file tracks current priorities. Reorder and update it as work progresses. Completed items should move to the completed section rather than disappearing immediately.
 
 ## Now
 
-- [ ] Release staffing toggles and lead grid: apply migration 055, pass all five audit 045 rows, review the PR and verify original/demo using `docs/COMPACT_OPERATIONS.md`.
+- [ ] Review/release PR #71 My Profile tabs in original/demo: Schedule identity/department/position/calendar/Upcoming; Leave & balances credit space and compact cards; no Access card; keyboard tabs, retained month and artist calendar picking. No migration.
+
+- [ ] Review PR #71 follow-up in original/demo: Requests filter placement, Rotations eye toggle/editability, scoped holiday row, compact My Profile credits/request padding and two-line Demo Access. Verify narrow containers, unchanged balances and guided practice. No migration.
+
+- [x] Release staffing toggles and lead grid: migration 055/audit 045 confirmed, PR #70 merged, original/demo verified using `docs/COMPACT_OPERATIONS.md`.
 
 - [x] Merge PR #68 after passing checks; verify compact Settings panels and threshold saving in original/demo. No migration required.
 - [x] User confirmed migration 054/all five audit 044 rows; PR #69 merged and original/demo allowance controls were verified.

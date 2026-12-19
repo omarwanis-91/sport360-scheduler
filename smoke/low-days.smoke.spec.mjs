@@ -33,11 +33,9 @@ function shift(page, date, person = "emp-001") {
 test("a worked day earns one credit and a booking can be cancelled without losing the previous shift", async ({ page }) => {
   await startOn(page, "2026-10-18");
   await shift(page, "2026-10-18").click();
-  await navigate(page, "Override day off");
-  await expect(page.locator(".drawer")).toContainText("2026-11-17");
   await page.getByRole("radio", { name: "Morning", exact: true }).press("Space");
-  await navigate(page, "Save Worked Day");
-  await expect(page.locator(".app-notice")).toContainText("Take the replacement by 2026-11-17");
+  await navigate(page, "Save Daily Change");
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("sport360-scheduler-state")).lowDayCredits[0].dueDate)).toBe("2026-11-17");
   await expect(shift(page, "2026-10-18")).toHaveClass(/morning/);
   await shift(page, "2026-10-18").click();
   await expect(page.getByRole("button", { name: "View Low Days credit" })).toBeVisible();
@@ -59,6 +57,7 @@ test("a worked day earns one credit and a booking can be cancelled without losin
   await expect(page.getByRole("tabpanel", { name: "Alerts" })).toContainText("Booked");
 
   await navigate(page, "My Profile");
+  await page.locator("#my-profile-leave-tab").click();
   await expect(page.getByRole("region", { name: "Low Days" })).toContainText("Replacement on 2026-11-11");
   await navigate(page, "Scheduler");
   await page.locator("#department-select").selectOption("ops");
@@ -109,13 +108,13 @@ test("Admin can select a range, dates and individual shifts and see uneven holid
   await expect(page.getByRole("dialog")).toContainText("2026-11-23");
   await navigate(page, "Save Public Holiday");
   const header = page.locator('.date-head[data-date="2026-11-12"]');
-  await expect(header).toContainText("Observed Holiday");
+  await expect(page.locator('.schedule-holidays-cell[data-date="2026-11-12"]')).toContainText("Observed Holiday");
   await expect(shift(page, "2026-11-12")).toHaveClass(/public_holiday/);
   await expect(shift(page, "2026-11-12").locator(".shift-label")).toHaveText("Observed Holiday");
   await expect(shift(page, "2026-11-12")).toContainText("Public Holiday");
   await expect(shift(page, "2026-11-13", "emp-002")).not.toHaveClass(/public_holiday/);
   await page.locator("#department-select").selectOption("support");
-  await expect(header).not.toContainText("Observed Holiday");
+  await expect(page.locator('.schedule-holidays-cell[data-date="2026-11-12"]')).toHaveCount(0);
   await page.locator("#department-select").selectOption("ops");
   await navigate(page, "Low Days");
   const holidayAlert = page.getByRole("region", { name: "Uneven public holidays" });
@@ -281,6 +280,7 @@ test("employees see their own Low Days and cannot manage holiday selections", as
   await page.reload();
   await expect(page.getByRole("button", { name: "Enter Public Holiday", exact: true })).toHaveCount(0);
   await navigate(page, "My Profile");
+  await page.locator("#my-profile-leave-tab").click();
   const personal = page.getByRole("region", { name: "Low Days" });
   await expect(personal).toContainText("Overdue");
   await expect(personal).not.toContainText("2026-11-17");

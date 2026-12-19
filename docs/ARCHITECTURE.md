@@ -2,6 +2,8 @@
 
 ## Current Shape
 
+Scheduler separates official announcement dates from linked individual holiday bookings when rendering its timeline. Shared Requests sanitizes the Person filter against the current accessible roster and resets it on identity changes. Server RLS/RPCs remain authoritative. Demo builds can carry a private, approved access correction; keyword verification returns it and a per-copy revision applies only the specified roles once without resetting testing work.
+
 Sport360 Scheduler is a desktop-first static web application built with vanilla JavaScript, HTML, and CSS. A small Node server serves local files. Supabase provides authentication, PostgreSQL data, RLS policies, and RPC functions.
 
 There is no frontend framework or bundler. A dependency-free Node build copies the deployable static files into `dist/` for hosting.
@@ -298,7 +300,7 @@ Future explicitly planned holiday dates reconcile on announcement. Pending stays
 
 ## Independent Manager Demo
 
-`scripts/buildDemo.mjs` creates a separate deployable project from the current production source and a private read-only operational export. `demo/snapshot.mjs` maps database rows, including migration 051 parent/child request links, funding units and restoration snapshots, into the local adapter. Missing workflow tables fail the build. Public assets contain no operational seed; the server-only access endpoint returns the copied baseline after keyword or account verification. Account tokens are discarded and operational writes always use the local adapter.
+`scripts/buildDemo.mjs` creates a separate deployable project from the current production source and a private read-only operational export. `demo/snapshot.mjs` maps database rows, including migration 051 parent/child request links, funding units and restoration snapshots, into the local adapter. Missing workflow tables fail the build. Public assets contain no operational seed; the server-only access endpoint returns the copied baseline after keyword verification. No account/password sign-in is exposed by the demo; operational writes always use the local adapter.
 
 Histories are keyed by browser, snapshot version and identity; older histories remain selectable. Copied portraits use IndexedDB and stable references. The guided Tutorial forks a recoverable practice state and includes the shared request UI's private draft/selection state in Back/Pause/Resume snapshots. It restores the original store and data on exit. Demo hooks are applied to generated assets only; production source has no tutorial or authentication bypass. See `docs/MANAGER_DEMO.md` for refresh, deployment and verification.
 
@@ -318,3 +320,41 @@ The holiday form prepares a local preview flow with virtual grants. Its draft li
 
 
 Migration 055 relaxes staffing order to Danger ≤ Warning, normalizes disabled and zero/zero rows, and adds the authenticated atomic `save_daily_lead_assignments` RPC. It locks departments/profiles, rechecks scope and dates, validates working availability (excluding On Ground/leave/holiday/weekends), then saves the entire batch without changing shift or leave records. The Lead Assignment modal presents affected dates as columns and people as rows, with per-department selection and stable local redraws. Ordinary daily lead edits still stage into the Scheduler save; replacements save selected dates together and leave skipped dates unresolved. Holiday column actions toggle all eligible displayed shifts. Alerts groups official dates once per holiday and shows compact person/count/date cards with consistent panel padding. See `docs/COMPACT_OPERATIONS.md`.
+
+
+## Weekly Holiday Planning and Days Owed Workspace
+
+Holiday allocation renders a Monday–Sunday week with previous/next and This week controls. Department membership determines visible context; the independent Assigning filter determines editable grantees. People without grants remain visible as read-only context. Existing person/date keyed selections persist across weeks and departments; Save still uses the existing atomic command. Review calendars are unchanged.
+
+Days owed uses Holiday Days/Low Days tabs, holiday/person/status filters and equal-height planning rows. `holidayPlanningBalance` derives free, pending, booked and used units from the existing ledger without changing it. Main rows state days left to plan, awaiting approval, scheduled or used. Booking dates, pending request links, legacy Low Day booking actions and protected return controls live in a focused detail modal. Scope still comes from the existing production reader and managed profile checks. No migration or new entitlement policy is introduced.
+
+The demo tutorial includes weekly browsing and on-demand booking details. Recoverable UI snapshots include the new workspace filters/detail state, merging defaults for older practice snapshots. Code-only deployment retains the existing snapshot date and browser histories.
+
+Requests separates status controls and the person filter across a wrapping toolbar. Scheduler holiday names occupy a distinct green timeline row beside Events; date headers retain accessible holiday context. The row combines scoped legacy bookings and active declarations, deduplicates names and opens coverage details. Rotation and Scheduler share a session-local Day Off Type eye toggle, hiding only visual off-day contents and preserving rotation edit targets and geometry.
+
+Personal Days owed uses a compact layout with no redundant person/status filters. Container queries prevent narrow embedded ledgers from overflowing at desktop viewport sizes. Time-off request summaries have explicit inner padding. Demo Access retains its native keyboard-operable selector with a two-line name and role/title display; persona switching and saved-copy behavior are unchanged.
+
+## My Profile Tabs
+
+My Profile uses two session-local accessible tabs. Schedule renders the shared identity header, department/position/location facts, Upcoming list and month calendar. Leave & balances uses a bounded two-column dashboard: personal Days owed gets the wider column, Annual balances use compact year cards, and monthly statistics, Special Leave and request history use adjacent panels. The shared Access info card is removed; roles and permissions still come from the same authority.
+
+`timeOffUI.renderProfile` accepts presentation-only part/layout options to place credits and request history independently without duplicating them. A request calendar-picking action always activates My Profile's Schedule tab for an artist. Month, draft, credit funding, scoped records and existing commands survive tab switches; demo practice snapshots include the tab through the normal UI snapshot.
+
+
+## Holiday-Only Planning and Atomic Daily Saves
+
+Migration 056 changes the private `time_off_plan` so explicit Holiday requests reserve only available grants, regardless of official start, and reject overflow. Planned-holiday matching, late replacement approval, existing history and scoped commands retain their prior protections. The scoped workflow reader adds `holidayOnly` and `automaticDailyWork` capabilities through a private delegate.
+
+`save_daily_schedule_changes` authenticates a claimed Admin/Lead, locks the existing holiday/time-off advisory keys and sorted profiles, checks team/date scope and expected current status, then saves the batch atomically. A Weekend-to-working save inserts one credit with prior override snapshot and configured expiry. Working edits retain that credit; reversion rejects booked/pending credits and delegates protected restoration. Existing worked Annual/holiday restoration stays guarded. `dailyChanges.mjs` mirrors this transaction on a cloned demo state. Specific-date and bulk Scheduler saves use this RPC; recurring Rotations do not.
+
+The shared request grid uses `shiftPresentation` for Lead labels and ordinary divs for read-only context, avoiding disabled-button dimming. Allocation keeps working context readable even when unselectable. Staffing computes strict comparisons for both thresholds, retaining the legacy `dangerAtOrBelow` JSON/database names and stored values. Date markers are compact summaries; Alerts/coverage details group department, shift, counts and thresholds under dates.
+
+
+## Explicit Demo Refresh and Tutorial Exit
+
+`demo/history.mjs` provides a stable reset generation. On entry, a changed generation removes only prior demo/persona keys, their namespaced drafts/tutorials and known legacy demo tools, then records completion. Routine code updates retain the generation and new work. Tabs running the new entry code reload when another tab changes the generation. A browser already running old code adopts the reset on its next open/reload; there is no remote access to its localStorage. The December 18 refresh uses a SELECT-only export from the existing live schema and current portrait assets, excluding Auth credentials and onboarding/claim records. Pending migration 056 is not applied by export or demo deployment.
+
+Active tutorial coaches and every lesson completion have a visible End tutorial action using the existing `endPractice` restoration path. It removes the practice session and restores the prior saved demo/view; Pause and Chapters still retain resumable practice.
+
+
+Demo entry is keyword-only. The server verifies the existing keyword hash and returns the copied Admin without calling Supabase Auth. The demo build no longer includes the public Supabase URL/anon key in its access configuration. Its internal persona switcher remains available, and keyword sessions keep their saved state across this code-only update. Former account entry sessions return to the gate; their saved histories remain available.
