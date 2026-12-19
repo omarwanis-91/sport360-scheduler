@@ -4,6 +4,8 @@ This document is the durable phased plan for Sport360 Scheduler. It records what
 
 ## Current Position
 
+On December 19, the user confirmed migration 056 and all five audit 046 checks passed, and authorized merging PR #71. The full CI suite passed for implementation head `d6b5737`; the release gate is satisfied. Verify the original deployment after merge; the manager demo already has the matching mechanics, official-date holiday row and approved scoped access correction, with testing histories preserved.
+
 PR #71 follow-up limits Scheduler's holiday timeline to official dates and fixes stale Requests person filters with a View all requests empty-state action. The user approved a specific Employee-to-Lead correction for the existing Motion Graphics manager; live Admin UI saved that role without changing membership or balances. The demo receives the same targeted correction once per saved copy after keyword verification, preserving the December 18 baseline date and new testing work. No additional migration; the existing migration 056/audit 046 release gate remains.
 
 Demo entry now uses only the existing keyword; the internal Demo Access persona switcher stays available. This code-only update retains the December 18 baseline, reset generation and saved testing copies. Original-site authentication and pending migrations are unchanged.

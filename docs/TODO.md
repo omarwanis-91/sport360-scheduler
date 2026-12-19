@@ -1,12 +1,15 @@
 # Project TODO
 
+- [x] December 19: user confirmed migration 056/all five audit 046 checks and authorized PR #71 merge. Full CI passed for implementation head `d6b5737`.
+- [ ] Verify the original deployment after PR #71 merges: weekly holiday allocation, My Profile tabs, Holiday-only limits, automatic daily Weekend-to-work credits, official holiday dates, and scoped Requests. The demo already runs the matching implementation and retains testing work.
+
 - [ ] Verify PR #71 official holiday dates and department Requests visibility: before/after person bookings must not extend the Holidays row; switch Admin/Lead/Employee with a prior person filter, use View all requests when Pending is empty, and check Annual/Special review scope. Demo access correction must retain testing edits after one keyword re-entry. Live Motion Graphics Lead correction was explicitly approved and saved; migration 056 remains unapplied.
 
 - [ ] Verify demo-only keyword entry, rejected account API requests, internal persona switching and saved-copy retention. Original sign-in stays unchanged.
 
 - [ ] Verify the December 18 demo refresh: End tutorial during/after lessons restores saved state, older testing copies reset on next open/reload, fresh live baseline matches the private export, and new work persists independently. No production migration is applied for this task.
 
-- [ ] Apply migration 056 and pass all five audit 046 checks before releasing PR #71. Verify Holiday-only before/during/after allocation and caps, Lead labels, bright review shifts, dated staffing details, strict thresholds and one automatic Low Day per specific-date Weekend-to-work save using `docs/HOLIDAY_ONLY_AND_DAILY_WORK.md`. Demo remains isolated and keeps existing histories.
+- [x] Apply migration 056 and pass all five audit 046 checks before releasing PR #71. User confirmation received December 19. Use `docs/HOLIDAY_ONLY_AND_DAILY_WORK.md` for post-release workflow checks; demo histories stay preserved.
 
 - [ ] Review/release weekly Holiday planning and the Days owed workspace in original/demo. Verify department context, one-week arrows, cross-week selections, planning statuses, filters, booking details/return protection and artist self-service using `docs/WEEKLY_HOLIDAYS_AND_ALERTS.md`. No SQL migration.
 - [x] Migration 055 and all five audit 045 checks confirmed; PR #70 merged and original/demo verified.
